@@ -1,0 +1,377 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/utils/cn";
+import { useActiveDoc, useActiveIndex, useApp } from "@/store";
+import { searchIndex, type SearchFilters } from "@/core/search";
+import type { MessageType } from "@/core/types";
+import { messageExcerpt } from "./Conversation";
+import { CategoryGlyph, accentFor } from "@/components/messages";
+import { IconAlert, IconArrowLeft, IconClose, IconFilter, IconSearch } from "@/components/icons";
+import { Callout, Highlight, Sheet, Switch } from "@/components/ui";
+
+const TYPE_OPTIONS: { value: MessageType; label: string }[] = [
+  { value: "text", label: "Text" },
+  { value: "image", label: "Images" },
+  { value: "video", label: "Video" },
+  { value: "gif", label: "GIF" },
+  { value: "audio", label: "Audio" },
+  { value: "sticker", label: "Stickers" },
+  { value: "document", label: "Documents" },
+  { value: "contact", label: "Contacts" },
+  { value: "location", label: "Locations" },
+  { value: "system", label: "System" },
+];
+
+export default function SearchScreen() {
+  const doc = useActiveDoc();
+  const index = useActiveIndex();
+  const filters = useApp((s) => s.filters);
+  const setFilters = useApp((s) => s.setFilters);
+  const setScreen = useApp((s) => s.setScreen);
+  const setFocusMessage = useApp((s) => s.setFocusMessage);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [draft, setDraft] = useState(filters.query);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setFilters({ query: draft }), 180);
+    return () => window.clearTimeout(timer);
+  }, [draft, setFilters]);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const results = useMemo(() => {
+    if (!doc || !index) return null;
+    const hasQuery = filters.query.trim().length > 0;
+    const hasFilter =
+      filters.participantIds.length > 0 ||
+      filters.types.length > 0 ||
+      filters.dateFrom !== undefined ||
+      filters.dateTo !== undefined ||
+      filters.mediaState !== "any" ||
+      !filters.includeSystemEvents;
+    if (!hasQuery && !hasFilter) return null;
+    return searchIndex(index, doc.messages, filters, 400);
+  }, [doc, index, filters]);
+
+  if (!doc || !index) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center">
+        <IconSearch size={26} />
+        <h1 className="mt-3 text-[19px]">Nothing to search yet</h1>
+        <p className="mt-2 text-[13.4px] text-[var(--text-3)]">Import an export first; the index is built from the reconstructed records only.</p>
+        <button type="button" className="btn btn-primary mt-5" onClick={() => setScreen("landing")}>
+          Go to import
+        </button>
+      </div>
+    );
+  }
+
+  const activeFilterCount =
+    filters.participantIds.length +
+    filters.types.length +
+    (filters.dateFrom !== undefined ? 1 : 0) +
+    (filters.dateTo !== undefined ? 1 : 0) +
+    (filters.mediaState !== "any" ? 1 : 0) +
+    (filters.includeSystemEvents ? 0 : 1) +
+    (filters.searchFilenames ? 0 : 1);
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="z-20 flex-none border-b border-[var(--line)] bg-[var(--surface)] safe-top">
+        <div className="mx-auto max-w-[1080px] px-3 py-2.5">
+          <div className="flex items-center gap-2">
+            <button type="button" className="icon-btn" onClick={() => setScreen("conversation")} aria-label="Back to conversation">
+              <IconArrowLeft />
+            </button>
+            <div className="relative min-w-0 flex-1">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)]">
+                <IconSearch size={17} />
+              </span>
+              <input
+                ref={inputRef}
+                type="search"
+                inputMode="search"
+                className="input pl-9 pr-9"
+                placeholder="Search messages, senders and filenames"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                aria-label="Search query"
+              />
+              {draft ? (
+                <button
+                  type="button"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)] hover:text-[var(--text)]"
+                  onClick={() => {
+                    setDraft("");
+                    setFilters({ query: "" });
+                  }}
+                  aria-label="Clear search"
+                >
+                  <IconClose size={17} />
+                </button>
+              ) : null}
+            </div>
+            <button type="button" className="icon-btn relative" onClick={() => setSheetOpen(true)} aria-label={`Search filters, ${activeFilterCount} active`}>
+              <IconFilter />
+              {activeFilterCount > 0 ? (
+                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-bold leading-none text-[var(--on-brand)]">
+                  {activeFilterCount}
+                </span>
+              ) : null}
+            </button>
+          </div>
+          <p className="mt-1.5 pl-11 text-[11.8px] text-[var(--text-3)]">
+            Use quotes for an exact phrase. Matching is case-insensitive and accent-insensitive. Nothing is sent anywhere.
+          </p>
+        </div>
+      </header>
+
+      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[1080px] px-3 py-4">
+          {results === null ? (
+            <div className="space-y-4">
+              <Callout tone="brand" icon={<IconSearch size={18} />} title={`${index.totalMessages.toLocaleString()} records indexed in ${index.builtInMs.toLocaleString()} ms`}>
+                Type a term to search message text, sender names and attachment filenames, or open filters to browse by participant, date or media type.
+              </Callout>
+              <div>
+                <span className="label">Quick filters</span>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="chip" onClick={() => setFilters({ types: ["image", "video", "gif"] })}>
+                    Messages with photos or video
+                  </button>
+                  <button type="button" className="chip" onClick={() => setFilters({ mediaState: "missing-media" })}>
+                    Missing media
+                  </button>
+                  <button type="button" className="chip" onClick={() => setFilters({ types: ["system"] })}>
+                    System and group events
+                  </button>
+                  {doc.participants.map((p) => (
+                    <button key={p.id} type="button" className="chip" onClick={() => setFilters({ participantIds: [p.id] })}>
+                      {p.displayName.length > 22 ? `${p.displayName.slice(0, 21)}…` : p.displayName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.6px] text-[var(--text-3)]">
+                <span className="font-semibold text-[var(--text-2)] tabular-nums">{results.hits.length.toLocaleString()} result(s)</span>
+                <span className="tabular-nums">scanned {results.scanned.toLocaleString()} records in {results.durationMs.toLocaleString()} ms</span>
+                {results.truncated ? <span className="tag tag-warn">capped at 400</span> : null}
+              </div>
+
+              {results.hits.length === 0 ? (
+                <div className="space-y-3">
+                  <Callout tone="warn" icon={<IconAlert size={18} />} title="No record matched">
+                    Nothing in this export matched the current query and filters. Attachment content is not searched: only filenames and message text
+                    exist in the export.
+                  </Callout>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setSheetOpen(true)}>
+                    <IconFilter size={15} /> Review filters
+                  </button>
+                </div>
+              ) : (
+                <ul className="space-y-2">
+                  {results.hits.map((hit) => {
+                    const message = doc.messages[hit.sequence];
+                    if (!message) return null;
+                    return (
+                      <li key={hit.messageId}>
+                        <button
+                          type="button"
+                          className="card w-full p-3 text-left transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:shadow-[var(--shadow-2)]"
+                          onClick={() => {
+                            setFocusMessage(message.id);
+                            setScreen("conversation");
+                          }}
+                        >
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span className="truncate text-[13px] font-semibold" style={{ color: accentFor(message.senderId, doc.participants) }}>
+                              {message.senderName ?? (message.isSystemEvent ? "System event" : "No sender in source")}
+                            </span>
+                            <span className="flex-none text-[11.4px] tabular-nums text-[var(--text-3)]">
+                              {message.timestampIso ? message.timestampIso.slice(0, 16).replace("T", " ") : message.rawTimestamp}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[13.4px] leading-snug text-[var(--text-2)]">
+                            <Highlight text={messageExcerpt(message, 160)} ranges={hit.ranges.map(([s, e]) => [Math.min(s, 160), Math.min(e, 160)] as [number, number])} />
+                          </p>
+                          {message.attachments.length > 0 ? (
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              {message.attachments.map((attachment) => (
+                                <span
+                                  key={attachment.id}
+                                  className={cn(
+                                    "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.4px]",
+                                    attachment.status === "matched"
+                                      ? "border-[var(--line)] bg-[var(--surface-2)] text-[var(--text-2)]"
+                                      : attachment.status === "missing"
+                                        ? "border-dashed border-[var(--warn)] text-[var(--warn)]"
+                                        : "border-[var(--line)] text-[var(--text-3)]",
+                                  )}
+                                >
+                                  <CategoryGlyph category={attachment.category} size={12} />
+                                  <Highlight text={attachment.filename || attachment.status} ranges={hit.filenameRanges} />
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                          <div className="mt-1.5 text-[11.2px] text-[var(--text-3)]">
+                            record #{message.sequence + 1} · source line {message.sourceLineStart}
+                            {message.diagnostics.length > 0 ? ` · ${message.diagnostics.length} note(s)` : ""}
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      <Sheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        title="Search filters"
+        description="Filters apply to the reconstructed records only"
+        footer={
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-primary flex-1" onClick={() => setSheetOpen(false)}>
+              Show results
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setDraft("");
+                setFilters({
+                  query: "",
+                  participantIds: [],
+                  dateFrom: undefined,
+                  dateTo: undefined,
+                  types: [],
+                  mediaState: "any",
+                  includeSystemEvents: true,
+                  searchFilenames: true,
+                } satisfies SearchFilters);
+              }}
+            >
+              Reset
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          <div>
+            <span className="label">Participant</span>
+            <div className="flex flex-wrap gap-2">
+              {doc.participants.map((p) => {
+                const on = filters.participantIds.includes(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="chip"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setFilters({ participantIds: on ? filters.participantIds.filter((id) => id !== p.id) : [...filters.participantIds, p.id] })
+                    }
+                  >
+                    {p.displayName}
+                  </button>
+                );
+              })}
+              {doc.participants.length === 0 ? <span className="text-[12.8px] text-[var(--text-3)]">No senders in this export</span> : null}
+            </div>
+          </div>
+
+          <div>
+            <span className="label">Date range</span>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="hint mb-1 block" htmlFor="date-from">
+                  From
+                </label>
+                <input
+                  id="date-from"
+                  type="date"
+                  className="input"
+                  value={filters.dateFrom ? new Date(filters.dateFrom).toISOString().slice(0, 10) : ""}
+                  onChange={(event) => setFilters({ dateFrom: event.target.value ? Date.parse(`${event.target.value}T00:00:00Z`) : undefined })}
+                />
+              </div>
+              <div>
+                <label className="hint mb-1 block" htmlFor="date-to">
+                  To
+                </label>
+                <input
+                  id="date-to"
+                  type="date"
+                  className="input"
+                  value={filters.dateTo ? new Date(filters.dateTo).toISOString().slice(0, 10) : ""}
+                  onChange={(event) => setFilters({ dateTo: event.target.value ? Date.parse(`${event.target.value}T23:59:59Z`) : undefined })}
+                />
+              </div>
+            </div>
+            {doc.detection.dateOrderAmbiguous ? (
+              <p className="mt-2 text-[12.2px] text-[var(--warn)]">
+                The date convention for this export is ambiguous, so date filtering may include or exclude records unexpectedly.
+              </p>
+            ) : null}
+          </div>
+
+          <div>
+            <span className="label">Message type</span>
+            <div className="flex flex-wrap gap-2">
+              {TYPE_OPTIONS.map((option) => {
+                const on = filters.types.includes(option.value);
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className="chip"
+                    aria-pressed={on}
+                    onClick={() => setFilters({ types: on ? filters.types.filter((t) => t !== option.value) : [...filters.types, option.value] })}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <span className="label">Media state</span>
+            <div className="flex flex-wrap gap-2">
+              {(["any", "with-media", "without-media", "missing-media"] as const).map((state) => (
+                <button key={state} type="button" className="chip" aria-pressed={filters.mediaState === state} onClick={() => setFilters({ mediaState: state })}>
+                  {state === "any" ? "Any" : state === "with-media" ? "Has matched media" : state === "without-media" ? "No media" : "Media missing"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+            <Switch
+              checked={filters.includeSystemEvents}
+              onChange={(next) => setFilters({ includeSystemEvents: next })}
+              label="Include system and group events"
+              description="Encryption notices, membership changes and deleted-message markers"
+            />
+            <Switch
+              checked={filters.searchFilenames}
+              onChange={(next) => setFilters({ searchFilenames: next })}
+              label="Also search attachment filenames"
+              description="Matches names like IMG-20240512-WA0001.jpg"
+            />
+          </div>
+        </div>
+      </Sheet>
+    </div>
+  );
+}

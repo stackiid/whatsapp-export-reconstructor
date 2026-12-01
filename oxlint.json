@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "pedantic": "off",
+    "style": "off",
+    "perf": "warn"
+  },
+  "rules": {
+    "no-console": "warn",
+    "no-debugger": "error",
+    "no-eval": "error",
+    "no-implied-eval": "error",
+    "no-inner-declarations": "error",
+    "no-prototype-builtins": "warn",
+    "no-unused-vars": "warn",
+    "react/jsx-key": "error",
+    "react/no-danger-with-children": "error",
+    "react-hooks/exhaustive-deps": "warn",
+    "react-hooks/rules-of-hooks": "error"
+  },
+  "ignorePatterns": ["dist", "node_modules", "coverage", "playwright-report", "test-results"],
+  "env": {
+    "browser": true,
+    "es2022": true
+  }
+}

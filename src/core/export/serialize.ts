@@ -1,0 +1,272 @@
+/**
+ * Export serializers: TXT, JSON, HTML.
+ *
+ * All output is generated from the normalized document. Imported text is
+ * escaped everywhere; nothing from the archive is ever injected as markup.
+ */
+
+import { SCHEMA_VERSION, type ChatDocument, type ChatMessage } from "../types";
+import { registry } from "../resources";
+import type { ExportOptions } from "./options";
+
+export const EXPORT_FILE_BASE = "conversation";
+
+export function selectMessages(doc: ChatDocument, options: ExportOptions): ChatMessage[] {
+  const { selection } = options;
+  return doc.messages.filter((m) => {
+    if (!options.includeSystemEvents && m.isSystemEvent) return false;
+    if (selection.mode === "all") return true;
+    if (selection.mode === "date-range") {
+      if (m.timestampMs === undefined) return false;
+      if (selection.dateFrom !== undefined && m.timestampMs < selection.dateFrom) return false;
+      if (selection.dateTo !== undefined && m.timestampMs > selection.dateTo) return false;
+      return true;
+    }
+    if (selection.mode === "participants") {
+      if (!m.senderId) return options.includeSystemEvents && m.isSystemEvent;
+      return (selection.participantIds ?? []).includes(m.senderId);
+    }
+    if (selection.mode === "selected") return (selection.messageIds ?? []).includes(m.id);
+    return true;
+  });
+}
+
+export function exportFileName(doc: ChatDocument, ext: string, options: ExportOptions): string {
+  const safe = doc.title
+    .normalize("NFKD")
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .slice(0, 48)
+    .toLowerCase();
+  const stamp = new Date().toISOString().slice(0, 10);
+  return `${safe || EXPORT_FILE_BASE}-${stamp}-${options.appearance}.${ext}`;
+}
+
+export function toTxt(doc: ChatDocument, messages: ChatMessage[]): string {
+  const lines: string[] = [];
+  lines.push(`# ${doc.title}`);
+  lines.push(`# Reconstructed locally by WhatsApp Export Reconstructor on ${new Date().toISOString()}`);
+  lines.push(`# Source platform: ${doc.sourcePlatform} | Date convention: ${doc.dateConvention} | Records: ${messages.length}`);
+  lines.push(`# Participants: ${doc.participants.map((p) => p.displayName).join(", ") || "none identified"}`);
+  lines.push("");
+  let lastDay = "";
+  for (const m of messages) {
+    const day = m.timestampIso ? m.timestampIso.slice(0, 10) : "";
+    if (day && day !== lastDay) {
+      lastDay = day;
+      lines.push("", `--- ${day} ---`, "");
+    }
+    const who = m.isSystemEvent ? (m.systemActor ? `${m.systemActor} (system)` : "system") : (m.senderName ?? "unknown sender");
+    const ts = m.rawTimestamp || m.timestampIso || "undated";
+    const attach = m.attachments
+      .map((a) => `[${a.category}:${a.status}${a.filename ? ` ${a.filename}` : ""}]`)
+      .join(" ");
+    lines.push(`[${ts}] ${who}: ${m.body}${attach ? ` ${attach}` : ""}`);
+  }
+  lines.push("");
+  lines.push("# Attachment status legend: matched = file found in archive, missing = referenced but absent,");
+  lines.push("#                          ambiguous = several candidates, unsupported = present but no browser renderer.");
+  return lines.join("\n");
+}
+
+export function toJson(doc: ChatDocument, messages: ChatMessage[]): string {
+  const payload = {
+    schemaVersion: SCHEMA_VERSION,
+    generator: {
+      name: "WhatsApp Export Reconstructor",
+      processedLocally: true,
+      exportedAt: new Date().toISOString(),
+      note: "All identifiers prefixed p-/m-/a-/c- are generated locally and are not WhatsApp identifiers.",
+    },
+    conversation: {
+      id: doc.id,
+      title: doc.title,
+      kind: doc.kind,
+      sourcePlatform: doc.sourcePlatform,
+      dateConvention: doc.dateConvention,
+      firstTimestamp: doc.firstTimestampIso ?? null,
+      lastTimestamp: doc.lastTimestampIso ?? null,
+      participants: doc.participants.map((p) => ({
+        id: p.id,
+        displayName: p.displayName,
+        firstSeenSequence: p.firstSeenSequence ?? null,
+        messageCount: p.messageCount,
+      })),
+      detection: {
+        platform: doc.detection.platform,
+        platformConfidence: doc.detection.platformConfidence,
+        platformEvidence: doc.detection.platformEvidence,
+        dateOrder: doc.detection.dateOrder,
+        dateOrderAmbiguous: doc.detection.dateOrderAmbiguous,
+        dateOrderEvidence: doc.detection.dateOrderEvidence,
+        clock: doc.detection.clock,
+        encoding: doc.detection.encoding,
+        boundaryPattern: doc.detection.boundaryPatternId,
+      },
+      importSummary: doc.importSummary,
+    },
+    messages: messages.map((m) => ({
+      id: m.id,
+      sequence: m.sequence,
+      rawTimestamp: m.rawTimestamp,
+      timestampIso: m.timestampIso ?? null,
+      timestampPrecision: m.timestampPrecision,
+      senderId: m.senderId ?? null,
+      senderName: m.senderName ?? null,
+      systemActor: m.systemActor ?? null,
+      type: m.type,
+      body: m.body,
+      isSystemEvent: m.isSystemEvent,
+      sourceLines: [m.sourceLineStart, m.sourceLineEnd],
+      diagnostics: m.diagnostics,
+      attachments: m.attachments.map((a) => ({
+        id: a.id,
+        filename: a.filename || null,
+        originalPath: a.originalPath ?? null,
+        mimeType: a.mimeType ?? null,
+        category: a.category,
+        status: a.status,
+        statusReason: a.statusReason,
+        size: a.size ?? null,
+      })),
+    })),
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+export interface HtmlExportResult {
+  html: string;
+  embeddedMedia: number;
+  skippedMedia: string[];
+}
+
+export async function toHtml(
+  doc: ChatDocument,
+  messages: ChatMessage[],
+  options: ExportOptions,
+  onProgress?: (done: number, total: number) => void,
+): Promise<HtmlExportResult> {
+  const dark = options.theme === "dark";
+  const faithful = options.appearance === "faithful";
+  const skippedMedia: string[] = [];
+  let embeddedMedia = 0;
+
+  const palette = faithful
+    ? dark
+      ? { bg: "#0b141a", in: "#202c33", out: "#005c4b", text: "#e9edef", meta: "#8696a0", chip: "#182229" }
+      : { bg: "#efeae2", in: "#ffffff", out: "#d9fdd3", text: "#111b21", meta: "#667781", chip: "#ffffff" }
+    : dark
+      ? { bg: "#0e1512", in: "#1b2320", out: "#123b31", text: "#e8efec", meta: "#8aa39b", chip: "#16211d" }
+      : { bg: "#f6f8f7", in: "#ffffff", out: "#e6f4ef", text: "#0b141a", meta: "#5b6b67", chip: "#ffffff" };
+
+  const parts: string[] = [];
+  parts.push(`<!doctype html><html lang="en"><head><meta charset="utf-8">`);
+  parts.push(`<meta name="viewport" content="width=device-width,initial-scale=1">`);
+  parts.push(`<title>${escapeHtml(doc.title)} — reconstructed chat</title>`);
+  parts.push(`<style>
+:root{color-scheme:${dark ? "dark" : "light"}}
+*{box-sizing:border-box}
+body{margin:0;background:${palette.bg};color:${palette.text};font:15px/1.45 "IBM Plex Sans",Helvetica,Arial,sans-serif;padding:0}
+.wrap{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+header.doc{border-bottom:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};padding-bottom:16px;margin-bottom:20px}
+h1{font-size:22px;margin:0 0 6px;letter-spacing:-0.01em}
+.meta{color:${palette.meta};font-size:13px}
+.day{display:flex;justify-content:center;margin:20px 0 12px}
+.day span{background:${palette.chip};color:${palette.meta};border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600}
+.row{display:flex;margin:2px 0}
+.row.out{justify-content:flex-end}
+.bubble{max-width:78%;background:${palette.in};border-radius:8px;padding:6px 9px 8px;position:relative;box-shadow:0 1px 0 ${dark ? "#00000040" : "#0000000f"}}
+.row.out .bubble{background:${palette.out}}
+.sender{font-size:12.5px;font-weight:600;margin-bottom:2px}
+.body{white-space:pre-wrap;word-break:break-word}
+.stamp{font-size:11px;color:${palette.meta};text-align:right;margin-top:3px}
+.sys{display:flex;justify-content:center;margin:6px 0}
+.sys div{background:${palette.chip};color:${palette.meta};font-size:12.5px;border-radius:8px;padding:5px 10px;max-width:86%;text-align:center}
+.att{margin-top:6px;border:1px solid ${dark ? "#33443f" : "#e2e8e5"};border-radius:6px;padding:8px;font-size:13px;background:${dark ? "#0f1a17" : "#fbfcfb"}}
+.att.missing{border-style:dashed;color:${palette.meta}}
+.att img{max-width:260px;display:block;border-radius:4px}
+.att audio,.att video{width:260px;max-width:100%;display:block}
+footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};padding-top:12px;color:${palette.meta};font-size:12px}
+.legend{margin-top:8px}
+</style></head><body><div class="wrap">`);
+
+  parts.push(`<header class="doc"><h1>${escapeHtml(doc.title)}</h1>`);
+  parts.push(`<div class="meta">${doc.kind === "group" ? "Group conversation" : doc.kind === "direct" ? "One-to-one conversation" : "Conversation type not determinable"} · ${messages.length.toLocaleString()} records · ${doc.participants.length} participant(s)</div>`);
+  parts.push(`<div class="meta">Source platform: ${doc.sourcePlatform} · date convention: ${doc.dateConvention} · encoding: ${doc.importSummary.encoding}</div>`);
+  parts.push(`<div class="meta">Participants: ${escapeHtml(doc.participants.map((p) => p.displayName).join(", ") || "none identified")}</div></header>`);
+
+  let lastDay = "";
+  for (let i = 0; i < messages.length; i += 1) {
+    const m = messages[i];
+    const day = m.timestampIso ? m.timestampIso.slice(0, 10) : "";
+    if (day && day !== lastDay) {
+      lastDay = day;
+      parts.push(`<div class="day"><span>${escapeHtml(day)}</span></div>`);
+    }
+    if (m.isSystemEvent && !m.senderName) {
+      parts.push(`<div class="sys"><div>${escapeHtml(m.body || "System event")}</div></div>`);
+      continue;
+    }
+    const mine = options.meId !== undefined && m.senderId === options.meId;
+    parts.push(`<div class="row ${mine ? "out" : "in"}"><div class="bubble">`);
+    if (m.senderName && (doc.kind === "group" || mine)) {
+      parts.push(`<div class="sender">${escapeHtml(m.senderName)}</div>`);
+    }
+    for (const a of m.attachments) {
+      const cls = a.status === "matched" ? "att" : `att ${a.status}`;
+      let inner = "";
+      const entry = a.entryId ? doc.messages.length >= 0 ? findEntry(a.entryId) : null : null;
+      if (options.includeMedia && a.status !== "missing" && entry) {
+        const dataUrl = await registry.getDataUrl(entry);
+        if (dataUrl) {
+          embeddedMedia += 1;
+          const mime = entry.mime ?? "";
+          if (mime.startsWith("image/") && !entry.flags.includes("active-content")) {
+            inner = `<img src="${dataUrl}" alt="${escapeHtml(a.filename || "attachment")}">`;
+          } else if (mime.startsWith("video/")) {
+            inner = `<video controls src="${dataUrl}"></video>`;
+          } else if (mime.startsWith("audio/")) {
+            inner = `<audio controls src="${dataUrl}"></audio>`;
+          } else {
+            inner = `<a href="${dataUrl}" download="${escapeHtml(a.filename)}">Download ${escapeHtml(a.filename)}</a>`;
+          }
+        } else {
+          skippedMedia.push(a.filename || entry.name);
+        }
+      }
+      parts.push(
+        `<div class="${cls}">${inner}<div>${escapeHtml(a.filename || `${a.category} attachment`)} · ${a.status}${a.status === "missing" ? ` — ${escapeHtml(a.statusReason)}` : ""}</div></div>`,
+      );
+    }
+    if (m.body) parts.push(`<div class="body">${escapeHtml(m.body)}</div>`);
+    parts.push(`<div class="stamp">${escapeHtml(m.rawTimestamp)}</div>`);
+    parts.push(`</div></div>`);
+    onProgress?.(i + 1, messages.length);
+    if (i % 200 === 0) await Promise.resolve();
+  }
+
+  parts.push(`<footer class="doc"><div>Reconstructed locally in your browser. No message content left this device.</div>`);
+  parts.push(`<div class="legend">Attachment status: matched · missing · ambiguous · unsupported. Media embedded: ${embeddedMedia}. Skipped: ${skippedMedia.length}.</div>`);
+  parts.push(`<div class="legend">Diagnostics recorded during import: ${doc.importSummary.diagnostics.length}.</div></footer>`);
+  parts.push(`</div></body></html>`);
+
+  return { html: parts.join(""), embeddedMedia, skippedMedia };
+}
+
+// Entry lookup is provided by the caller through registration below.
+let entryLookup: ((id: string) => import("../types").ArchiveEntry | null) | null = null;
+export function registerEntryLookup(fn: (id: string) => import("../types").ArchiveEntry | null): void {
+  entryLookup = fn;
+}
+function findEntry(id: string) {
+  return entryLookup ? entryLookup(id) : null;
+}

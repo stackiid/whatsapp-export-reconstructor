@@ -1,0 +1,11 @@
+# Served at https://<actual-domain>/robots.txt
+# The production domain is not known yet; update the Sitemap line at deploy time.
+User-agent: *
+Allow: /
+
+# This application processes imported chat archives entirely in the visitor's
+# browser. There are no private or user-generated URLs to disallow, no upload
+# endpoint, and no API surface.
+Disallow:
+
+Sitemap: https://REPLACE-WITH-PRODUCTION-DOMAIN/sitemap.xml

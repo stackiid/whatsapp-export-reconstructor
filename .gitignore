@@ -1,0 +1,41 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Private chat data must never be committed.
+# The supplied reference archive, extracted chats and derived private fixtures
+# are all excluded by default.
+Chats.zip
+*.zip
+!public/**/*.zip
+chats/
+exports/
+private/
+tests/fixtures/private/
+tests/fixtures/*.real.*
+*.db
+*.crypt14
+*.crypt15
+
+# Test and tooling artifacts
+coverage/
+playwright-report/
+test-results/
+.vitest/
+*.log
+npm-debug.log*
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Environment files. This is a static frontend: it must never hold secrets.
+# Only genuinely public values belong here, and .env.example documents them.
+.env
+.env.*
+!.env.example

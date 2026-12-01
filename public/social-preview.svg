@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="WhatsApp Export Reconstructor social preview">
+  <rect width="1200" height="630" fill="#0b141a" />
+  <g fill="#697d76" fill-opacity="0.35">
+    <pattern id="dots" width="30" height="30" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.6" />
+    </pattern>
+    <rect x="0" y="0" width="560" height="630" fill="url(#dots)" />
+  </g>
+
+  <g fill="none" stroke="#e8efec" stroke-opacity="0.85" stroke-width="3">
+    <rect x="620" y="120" width="300" height="120" rx="22" />
+    <rect x="760" y="272" width="330" height="132" rx="22" />
+    <rect x="600" y="436" width="268" height="104" rx="22" />
+  </g>
+  <rect x="760" y="272" width="330" height="132" rx="22" fill="#00a884" />
+  <path d="M900 320h50M900 344h86M900 368h32" stroke="#04211b" stroke-width="9" stroke-linecap="round" />
+
+  <g stroke="#00a884" stroke-width="3" fill="none" stroke-opacity="0.75">
+    <path d="M640 150h150M640 176h96" stroke-linecap="round" />
+    <path d="M620 466h130M620 492h78" stroke-linecap="round" />
+  </g>
+
+  <rect x="80" y="486" width="360" height="4" fill="#00a884" />
+  <g fill="#e8efec">
+    <rect x="80" y="120" width="10" height="86" rx="5" />
+    <rect x="104" y="120" width="10" height="86" rx="5" />
+    <rect x="128" y="120" width="10" height="86" rx="5" />
+  </g>
+  <g fill="#9fb3ac">
+    <rect x="80" y="246" width="230" height="8" rx="4" />
+    <rect x="80" y="272" width="300" height="8" rx="4" />
+    <rect x="80" y="298" width="180" height="8" rx="4" />
+    <rect x="80" y="338" width="260" height="8" rx="4" />
+    <rect x="80" y="364" width="140" height="8" rx="4" />
+  </g>
+  <g fill="#00a884">
+    <circle cx="88" cy="540" r="8" />
+  </g>
+  <rect x="112" y="534" width="212" height="12" rx="6" fill="#9fb3ac" />
+</svg>
