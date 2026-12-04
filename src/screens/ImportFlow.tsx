@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/utils/cn";
 import { formatDateOrder, formatPlatform, useApp, type ArchiveRecord } from "@/store";
+import { buildLibraryRows, filterRows, sortRows, type LibraryArchiveInfo, type LibraryHealth, type LibraryRow, type LibrarySort } from "@/core/workspace";
 import { formatBytes } from "@/core/archive";
 import { STAGE_ORDER } from "@/core/pipeline";
 import { healthReportFileName, healthReportToJson, healthReportToText } from "@/core/health";
@@ -10,14 +11,16 @@ import {
   IconAlert,
   IconArchive,
   IconArrowRight,
-  IconCheck,
+  IconChart,
   IconChats,
+  IconCheck,
   IconClose,
   IconDoc,
   IconImage,
   IconInfo,
   IconLayers,
   IconRefresh,
+  IconSearch,
   IconShield,
   IconSticker,
   IconUpload,
@@ -532,6 +535,73 @@ function IconAudioIcon() {
 
 /* ----------------------------------------------------------------- library */
 
+const SORT_LABELS: Record<LibrarySort, string> = {
+  name: "Name",
+  "import-date": "Import date (newest first)",
+  "message-count": "Message count",
+  platform: "Platform",
+};
+
+const HEALTH_LABELS: Record<LibraryHealth, string> = {
+  healthy: "Healthy",
+  warnings: "Warnings",
+  problems: "Problems",
+  failed: "Failed",
+  unknown: "Unknown",
+};
+
+const HEALTH_TAG: Record<LibraryHealth, string> = {
+  healthy: "tag-ok",
+  warnings: "tag-warn",
+  problems: "tag-danger",
+  failed: "tag-danger",
+  unknown: "tag-muted",
+};
+
+function ConversationCard({ row, doc, index, onOpen }: { row: LibraryRow; doc: ChatDocument; index: number; onOpen: () => void }) {
+  return (
+    <Reveal delay={Math.min(index, 8) * 30}>
+      <button
+        type="button"
+        className="card flex w-full items-start gap-4 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-[var(--shadow-2)]"
+        onClick={onOpen}
+      >
+        <span className="mt-0.5 flex h-10 w-10 flex-none items-center justify-center rounded-[10px] bg-[var(--brand-soft)] text-[var(--brand-ink)]">
+          {doc.kind === "group" ? <IconUsers size={19} /> : <IconChatIcon />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="truncate text-[15.5px] font-semibold">{doc.title}</span>
+            <span className="tag tag-muted">{doc.kind}</span>
+            <span className="tag tag-muted">{formatPlatform(doc.sourcePlatform)}</span>
+            <span className={cn("tag", HEALTH_TAG[row.health])}>Archive health: {HEALTH_LABELS[row.health]}</span>
+            {doc.detection.dateOrderAmbiguous ? <span className="tag tag-warn">date ambiguous</span> : null}
+          </span>
+          <span className="mt-1 block truncate text-[12.6px] text-[var(--text-3)]">
+            {row.participants.slice(0, 90) || "No senders identified"}
+          </span>
+          <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.4px] text-[var(--text-2)]">
+            <span className="tabular-nums">{row.messageCount.toLocaleString()} records</span>
+            <span className="tabular-nums">{doc.participants.length} participants</span>
+            <span className="tabular-nums text-[var(--ok)]">{row.mediaCount} media matched</span>
+            {doc.importSummary.attachmentsMissing > 0 ? <span className="tabular-nums text-[var(--warn)]">{doc.importSummary.attachmentsMissing} missing</span> : null}
+            <span>
+              {row.firstDate ?? "—"} → {row.lastDate ?? "—"}
+            </span>
+          </span>
+          <span className="mt-1 block text-[11.8px] text-[var(--text-3)]">
+            {row.importedAt ? `Imported ${new Date(row.importedAt).toLocaleString()}` : "Import time unknown"}
+            {row.lastOpenedAt ? ` · last opened ${new Date(row.lastOpenedAt).toLocaleString()}` : " · not opened yet"}
+          </span>
+        </span>
+        <span className="mt-1 flex-none text-[var(--text-3)]">
+          <IconArrowRight size={18} />
+        </span>
+      </button>
+    </Reveal>
+  );
+}
+
 export function LibraryView() {
   const conversations = useApp((s) => s.conversations);
   const setActiveConversation = useApp((s) => s.setActiveConversation);
@@ -540,7 +610,38 @@ export function LibraryView() {
   const inventory = useApp((s) => s.inventory);
   const archives = useApp((s) => s.archives);
   const removeArchive = useApp((s) => s.removeArchive);
+  const marks = useApp((s) => s.marks);
+  const sort = useApp((s) => s.librarySort);
+  const filter = useApp((s) => s.libraryFilter);
+  const setSort = useApp((s) => s.setLibrarySort);
+  const setFilter = useApp((s) => s.setLibraryFilter);
+  const storageMode = useApp((s) => s.storageMode);
   const importedCount = archives.filter((a) => a.status === "imported").length;
+  const [grouped, setGrouped] = useState(true);
+
+  const archiveInfo = useMemo<LibraryArchiveInfo[]>(
+    () =>
+      archives
+        .filter((a) => a.status === "imported")
+        .map((a) => ({ id: a.id, fileName: a.fileName, importedAt: a.importedAt, health: a.report?.status ?? "unknown", conversationIds: a.conversationIds })),
+    [archives],
+  );
+  const rows = useMemo(() => sortRows(filterRows(buildLibraryRows(conversations, archiveInfo, marks), filter), sort), [conversations, archiveInfo, marks, filter, sort]);
+  const docById = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations]);
+  const platforms = useMemo(() => [...new Set(conversations.map((c) => c.sourcePlatform))].sort(), [conversations]);
+  const filtersActive = filter.platform !== "all" || filter.health !== "all" || filter.text.trim() !== "";
+
+  const open = (id: string) => {
+    setActiveConversation(id);
+    setScreen("conversation");
+  };
+
+  const groups = useMemo(() => {
+    if (!grouped || archiveInfo.length < 2) return [{ key: "all", title: "", rows }];
+    return archiveInfo
+      .map((a) => ({ key: a.id, title: a.fileName, rows: rows.filter((r) => r.archiveId === a.id) }))
+      .filter((g) => g.rows.length > 0);
+  }, [grouped, archiveInfo, rows]);
 
   return (
     <div>
@@ -550,55 +651,109 @@ export function LibraryView() {
       />
       <main className="mx-auto max-w-[1080px] space-y-3 px-4 py-6">
         <Callout tone="brand" icon={<IconChats size={18} />}>
-          Each conversation text file was parsed separately with its own detection evidence.
+          Each conversation text file was parsed separately with its own detection evidence. Everything stays in this tab
+          {storageMode === "indexeddb" ? ", plus the local browser storage you opted into" : " and is gone when you close it"}.
         </Callout>
         <ArchivePanel archives={archives} onRemove={removeArchive} />
-        {conversations.map((doc, index) => (
-          <Reveal key={doc.id} delay={index * 40}>
-            <button
-              type="button"
-              className="card flex w-full items-start gap-4 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-[var(--shadow-2)]"
-              onClick={() => {
-                setActiveConversation(doc.id);
-                setScreen("conversation");
-              }}
-            >
-              <span className="mt-0.5 flex h-10 w-10 flex-none items-center justify-center rounded-[10px] bg-[var(--brand-soft)] text-[var(--brand-ink)]">
-                {doc.kind === "group" ? <IconUsers size={19} /> : <IconChatIcon />}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-[15.5px] font-semibold">{doc.title}</span>
-                  <span className="tag tag-muted">{doc.kind}</span>
-                  <span className="tag tag-muted">{formatPlatform(doc.sourcePlatform)}</span>
-                  {doc.detection.dateOrderAmbiguous ? <span className="tag tag-warn">date ambiguous</span> : null}
-                </span>
-                <span className="mt-1 block truncate text-[12.6px] text-[var(--text-3)]">
-                  {doc.participants.map((p) => p.displayName).join(", ").slice(0, 90) || "No senders identified"}
-                </span>
-                <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.4px] text-[var(--text-2)]">
-                  <span className="tabular-nums">{doc.importSummary.messageCount.toLocaleString()} records</span>
-                  <span className="tabular-nums">{doc.participants.length} participants</span>
-                  <span className="tabular-nums text-[var(--ok)]">{doc.importSummary.attachmentsMatched} media matched</span>
-                  {doc.importSummary.attachmentsMissing > 0 ? (
-                    <span className="tabular-nums text-[var(--warn)]">{doc.importSummary.attachmentsMissing} missing</span>
-                  ) : null}
-                  <span>
-                    {doc.firstTimestampIso ? doc.firstTimestampIso.slice(0, 10) : "—"} → {doc.lastTimestampIso ? doc.lastTimestampIso.slice(0, 10) : "—"}
-                  </span>
-                </span>
-              </span>
-              <span className="mt-1 flex-none text-[var(--text-3)]">
-                <IconArrowRight size={18} />
-              </span>
+
+        <section className="card space-y-3 p-4" aria-label="Library controls">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <div>
+              <label htmlFor="lib-text" className="hint mb-1 block">
+                Filter by title, participant or archive
+              </label>
+              <input id="lib-text" type="search" className="input" value={filter.text} onChange={(e) => setFilter({ text: e.target.value })} placeholder="Type to filter" />
+            </div>
+            <div>
+              <label htmlFor="lib-sort" className="hint mb-1 block">
+                Sort by
+              </label>
+              <select id="lib-sort" className="input" value={sort} onChange={(e) => setSort(e.target.value as LibrarySort)}>
+                {(Object.keys(SORT_LABELS) as LibrarySort[]).map((k) => (
+                  <option key={k} value={k}>
+                    {SORT_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="lib-health" className="hint mb-1 block">
+                Archive status
+              </label>
+              <select id="lib-health" className="input" value={filter.health} onChange={(e) => setFilter({ health: e.target.value as LibraryHealth | "all" })}>
+                <option value="all">All</option>
+                {(["healthy", "warnings", "problems"] as const).map((k) => (
+                  <option key={k} value={k}>
+                    {HEALTH_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Platform filter">
+            <span className="text-[12px] font-semibold text-[var(--text-3)]">Platform</span>
+            <button type="button" className="chip" aria-pressed={filter.platform === "all"} onClick={() => setFilter({ platform: "all" })}>
+              All
             </button>
-          </Reveal>
+            {platforms.map((p) => (
+              <button key={p} type="button" className="chip" aria-pressed={filter.platform === p} onClick={() => setFilter({ platform: p })}>
+                {formatPlatform(p)}
+              </button>
+            ))}
+            {archiveInfo.length > 1 ? (
+              <button type="button" className="chip ml-auto" aria-pressed={grouped} onClick={() => setGrouped((g) => !g)}>
+                Group by archive
+              </button>
+            ) : null}
+          </div>
+          <p className="text-[12.2px] text-[var(--text-3)]" aria-live="polite">
+            Showing {rows.length} of {conversations.length} conversation{conversations.length === 1 ? "" : "s"}
+            {filtersActive ? " (filters active)" : ""}.
+          </p>
+        </section>
+
+        {groups.map((group) => (
+          <section key={group.key} aria-label={group.title || "Conversations"} className="space-y-3">
+            {group.title ? <h2 className="pt-2 text-[13px] font-semibold text-[var(--text-2)]">{group.title}</h2> : null}
+            {group.rows.map((row, index) => {
+              const doc = docById.get(row.conversationId);
+              return doc ? <ConversationCard key={row.conversationId} row={row} doc={doc} index={index} onOpen={() => open(row.conversationId)} /> : null;
+            })}
+          </section>
         ))}
+        {rows.length === 0 ? (
+          <Callout tone="warn" title="No conversation matches these filters">
+            <button type="button" className="btn btn-outline btn-sm mt-2" onClick={() => setFilter({ platform: "all", health: "all", text: "" })}>
+              Clear filters
+            </button>
+          </Callout>
+        ) : null}
 
         <Divider />
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-outline" onClick={() => setScreen("review")}>
             <IconInfo size={16} /> Detection & inventory
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => {
+              if (!useApp.getState().activeConversationId && conversations[0]) setActiveConversation(conversations[0].id);
+              if (conversations.length > 1) useApp.getState().setSearchScope("all");
+              setScreen("search");
+            }}
+          >
+            <IconSearch size={16} /> Search{conversations.length > 1 ? " all conversations" : ""}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => {
+              if (!useApp.getState().activeConversationId && conversations[0]) setActiveConversation(conversations[0].id);
+              setScreen("analytics");
+            }}
+          >
+            <IconChart size={16} /> Analytics
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => setScreen("landing")}>
             <IconUpload size={16} /> Import another archive

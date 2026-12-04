@@ -7,6 +7,7 @@
 
 const DB_NAME = "wxr-local";
 const STORE = "archive";
+const STATE_STORE = "state";
 const KEY = "last-archive";
 
 function openDb(): Promise<IDBDatabase> {
@@ -15,10 +16,11 @@ function openDb(): Promise<IDBDatabase> {
       reject(new Error("IndexedDB is not available in this browser"));
       return;
     }
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, 2);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+      if (!db.objectStoreNames.contains(STATE_STORE)) db.createObjectStore(STATE_STORE);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local storage"));
@@ -84,13 +86,58 @@ export async function clearStored(): Promise<void> {
   try {
     const db = await openDb();
     await new Promise<void>((resolve) => {
-      const tx = db.transaction(STORE, "readwrite");
+      const tx = db.transaction([STORE, STATE_STORE], "readwrite");
       tx.objectStore(STORE).clear();
+      tx.objectStore(STATE_STORE).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     });
     db.close();
   } catch {
     /* nothing stored, nothing to clear */
+  }
+}
+
+/**
+ * Small JSON values (reader marks, search history) stored alongside the archive.
+ * Same opt-in rule applies: callers only write when the user enabled persistence.
+ * Browser storage is not encrypted.
+ */
+export async function saveState(key: string, value: unknown): Promise<boolean> {
+  try {
+    const db = await openDb();
+    return await new Promise<boolean>((resolve) => {
+      const tx = db.transaction(STATE_STORE, "readwrite");
+      tx.objectStore(STATE_STORE).put(value, key);
+      tx.oncomplete = () => {
+        db.close();
+        resolve(true);
+      };
+      tx.onerror = tx.onabort = () => {
+        db.close();
+        resolve(false);
+      };
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function loadState(key: string): Promise<unknown> {
+  try {
+    const db = await openDb();
+    return await new Promise<unknown>((resolve) => {
+      const request = db.transaction(STATE_STORE, "readonly").objectStore(STATE_STORE).get(key);
+      request.onsuccess = () => {
+        db.close();
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        db.close();
+        resolve(undefined);
+      };
+    });
+  } catch {
+    return undefined;
   }
 }

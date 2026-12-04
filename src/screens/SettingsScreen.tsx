@@ -4,6 +4,7 @@ import { useActiveDoc, useApp, type Appearance, type StorageMode, type Theme } f
 import { registry } from "@/core/resources";
 import { formatBytes } from "@/core/archive";
 import { clearStored } from "@/core/storage";
+import { readStorageUsage, type StorageUsage } from "@/core/workspace";
 import { IconAlert, IconArrowLeft, IconCheck, IconCode, IconLock, IconShield, IconTrash } from "@/components/icons";
 import { Callout, Divider, KeyValue, Segmented, Sheet, Stat } from "@/components/ui";
 
@@ -19,6 +20,29 @@ function SettingsHeader({ title, onBack }: { title: string; onBack: () => void }
         </h1>
       </div>
     </header>
+  );
+}
+
+export function StorageUsagePanel() {
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
+  const storageMode = useApp((s) => s.storageMode);
+  useEffect(() => {
+    let alive = true;
+    void readStorageUsage().then((u) => {
+      if (alive) setUsage(u);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [storageMode]);
+  return (
+    <p className="hint" aria-live="polite" data-testid="storage-usage">
+      {usage === null
+        ? "Checking browser storage usage…"
+        : usage.supported && usage.usageBytes !== undefined
+          ? `This site is using about ${formatBytes(usage.usageBytes)} of browser storage${usage.quotaBytes ? ` out of roughly ${formatBytes(usage.quotaBytes)} available` : ""}. The figure covers everything this origin stores, not only this app's archive, and is an estimate.`
+          : "This browser does not report storage usage."}
+    </p>
   );
 }
 
@@ -95,9 +119,10 @@ export default function SettingsScreen() {
             <Callout tone={storageMode === "memory" ? "brand" : "warn"} icon={storageMode === "memory" ? <IconLock size={18} /> : <IconAlert size={18} />}>
               {storageMode === "memory"
                 ? "Nothing is written to disk by this app. Reloading the tab means importing the archive again."
-                : "IndexedDB will hold the archive you selected so a reload can restore it. IndexedDB is browser storage, not an encrypted vault: anyone with access to this browser profile can read it."}
+                : "IndexedDB will hold the archive you selected so a reload can restore it, plus your reader marks (pins, favorites, bookmarks), reading positions and, if you switched it on, search history. IndexedDB is browser storage, not an encrypted vault: anyone with access to this browser profile can read it."}
             </Callout>
             {storageNote ? <p className="hint">{storageNote}</p> : null}
+            <StorageUsagePanel />
             <button
               type="button"
               className="btn btn-outline btn-sm"

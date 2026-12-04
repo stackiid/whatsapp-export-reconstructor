@@ -3,7 +3,10 @@ import { registry } from "@/core/resources";
 import { archiveIdFor, ImportCancelled, runImport, toFailure, STAGE_ORDER, STAGE_LABELS, type ImportContext, type PerSourceOverride } from "@/core/pipeline";
 import { sha256OfBlob } from "@/core/integrity";
 import { buildFailureReport, buildHealthReport, type ArchiveHealthReport } from "@/core/health";
-import { clearStored, loadArchive, saveArchive, storageAvailable } from "@/core/storage";
+import { clearStored, loadArchive, loadState, saveArchive, saveState, storageAvailable } from "@/core/storage";
+import { sanitizeMarks, setReadingPosition as setReadingPositionPure, toggleMark, touchOpened, type MarkKind, type MarksState } from "@/core/marks";
+import { addHistory, sanitizeHistory } from "@/core/searchHistory";
+import { EMPTY_LIBRARY_FILTER, type LibraryFilter, type LibrarySort } from "@/core/workspace";
 import { buildIndex, EMPTY_FILTERS, type SearchFilters, type SearchIndex } from "@/core/search";
 import {
   DEFAULT_LIMITS,
@@ -27,6 +30,7 @@ export type Screen =
   | "conversation"
   | "search"
   | "gallery"
+  | "analytics"
   | "export"
   | "settings"
   | "privacy"
@@ -44,6 +48,8 @@ export interface ArchiveRecord {
   fileSize: number;
   sha256?: string;
   status: "imported" | "duplicate" | "failed" | "cancelled";
+  /** ISO time this record was created in the current session. */
+  importedAt?: string;
   /** Set when status is "duplicate": the file name of the archive it duplicates. */
   duplicateOf?: string;
   failure?: ImportFailure;
@@ -91,6 +97,15 @@ interface AppState extends SessionData {
   meId: string | undefined;
   overrides: Record<string, PerSourceOverride>;
 
+  marks: MarksState;
+  searchScope: "active" | "all";
+  /** Folded search terms highlighted in the reader after jumping from a search result. */
+  readerHighlight: string[];
+  rememberSearches: boolean;
+  searchHistory: string[];
+  librarySort: LibrarySort;
+  libraryFilter: LibraryFilter;
+
   importing: boolean;
   stages: StageState[];
   failure: ImportFailure | null;
@@ -121,10 +136,21 @@ interface AppState extends SessionData {
   setViewer: (attachmentId: string | null) => void;
   toggleSelectMode: () => void;
   toggleSelected: (id: string) => void;
+  setSelection: (ids: string[]) => void;
   clearSelection: () => void;
   setToast: (toast: AppState["toast"]) => void;
   setOverride: (sourcePath: string, override: PerSourceOverride) => void;
 
+  toggleMarkOn: (kind: MarkKind, messageId: string) => void;
+  setReadingPosition: (messageId: string) => void;
+  setSearchScope: (scope: "active" | "all") => void;
+  setReaderHighlight: (terms: string[]) => void;
+  setRememberSearches: (on: boolean) => void;
+  recordSearch: (query: string) => void;
+  clearSearchHistory: () => void;
+  setLibrarySort: (sort: LibrarySort) => void;
+  setLibraryFilter: (filter: Partial<LibraryFilter>) => void;
+  loadPersisted: () => Promise<void>;
   importFile: (file: File) => Promise<void>;
   importFiles: (files: File[], options?: { append?: boolean }) => Promise<void>;
   removeArchive: (archiveId: string) => void;
@@ -135,6 +161,16 @@ interface AppState extends SessionData {
 }
 
 let cancelRef = false;
+
+function persistMarks(get: () => AppState): void {
+  if (get().storageMode === "indexeddb") void saveState("marks", get().marks);
+}
+
+function persistHistory(get: () => AppState): void {
+  if (get().storageMode !== "indexeddb") return;
+  void saveState("remember-searches", get().rememberSearches);
+  void saveState("search-history", get().searchHistory);
+}
 
 export const useApp = create<AppState>()((set, get) => ({
   ...emptySession(),
@@ -148,6 +184,13 @@ export const useApp = create<AppState>()((set, get) => ({
   limits: DEFAULT_LIMITS,
   meId: undefined,
   overrides: {},
+  marks: {},
+  searchScope: "active",
+  readerHighlight: [],
+  rememberSearches: false,
+  searchHistory: [],
+  librarySort: "import-date",
+  libraryFilter: EMPTY_LIBRARY_FILTER,
 
   importing: false,
   stages: initialStages(),
@@ -179,6 +222,9 @@ export const useApp = create<AppState>()((set, get) => ({
         set({ storageMode: "memory", storageNote: "This browser blocked IndexedDB, so memory-only mode stays on." });
         return;
       }
+      await get().loadPersisted();
+      persistMarks(get);
+      persistHistory(get);
       const file = get().file;
       if (file) {
         const result = await saveArchive(file);
@@ -199,7 +245,9 @@ export const useApp = create<AppState>()((set, get) => ({
   setActiveConversation: (id) => {
     const state = get();
     const doc = state.conversations.find((c) => c.id === id);
+    const opened = touchOpened(state.marks, id, new Date().toISOString());
     set({
+      marks: opened,
       activeConversationId: id,
       focusMessageId: null,
       selectMode: false,
@@ -213,6 +261,7 @@ export const useApp = create<AppState>()((set, get) => ({
   setViewer: (attachmentId) => set({ viewerAttachmentId: attachmentId }),
 
   toggleSelectMode: () => set((s) => ({ selectMode: !s.selectMode, selectedIds: s.selectMode ? [] : s.selectedIds })),
+  setSelection: (ids) => set({ selectedIds: [...new Set(ids)] }),
   toggleSelected: (id) =>
     set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((x) => x !== id) : [...s.selectedIds, id] })),
   clearSelection: () => set({ selectedIds: [] }),
@@ -224,6 +273,60 @@ export const useApp = create<AppState>()((set, get) => ({
   cancelImport: () => {
     cancelRef = true;
     set({ cancelRequested: true });
+  },
+
+  toggleMarkOn: (kind, messageId) => {
+    const convId = get().activeConversationId;
+    if (!convId) return;
+    const marks = toggleMark(get().marks, convId, kind, messageId);
+    if (marks === get().marks) {
+      set({ toast: { text: "Pin limit reached. Unpin a message first.", tone: "warn" } });
+      return;
+    }
+    set({ marks });
+    persistMarks(get);
+  },
+
+  setReadingPosition: (messageId) => {
+    const convId = get().activeConversationId;
+    if (!convId) return;
+    // Reading position is only remembered when the user opted into local persistence.
+    if (get().storageMode !== "indexeddb") return;
+    set({ marks: setReadingPositionPure(get().marks, convId, messageId) });
+    persistMarks(get);
+  },
+
+  setSearchScope: (scope) => set({ searchScope: scope }),
+  setReaderHighlight: (terms) => set({ readerHighlight: terms }),
+
+  setRememberSearches: (on) => {
+    set({ rememberSearches: on, searchHistory: on ? get().searchHistory : [] });
+    persistHistory(get);
+  },
+
+  recordSearch: (query) => {
+    if (!get().rememberSearches) return;
+    set({ searchHistory: addHistory(get().searchHistory, query) });
+    persistHistory(get);
+  },
+
+  clearSearchHistory: () => {
+    set({ searchHistory: [] });
+    persistHistory(get);
+  },
+
+  setLibrarySort: (sort) => set({ librarySort: sort }),
+  setLibraryFilter: (filter) => set((s) => ({ libraryFilter: { ...s.libraryFilter, ...filter } })),
+
+  loadPersisted: async () => {
+    if (get().storageMode !== "indexeddb") return;
+    const [rawMarks, rawHistory, rawRemember] = await Promise.all([loadState("marks"), loadState("search-history"), loadState("remember-searches")]);
+    const stored = sanitizeMarks(rawMarks);
+    set((s) => ({
+      marks: { ...stored, ...s.marks },
+      rememberSearches: rawRemember === true ? true : s.rememberSearches,
+      searchHistory: rawRemember === true ? sanitizeHistory(rawHistory) : s.searchHistory,
+    }));
   },
 
   importFile: async (file) => get().importFiles([file]),
@@ -314,6 +417,7 @@ export const useApp = create<AppState>()((set, get) => ({
           fileSize: file.size,
           sha256: result.integrity.sha256,
           status: "imported",
+          importedAt: new Date().toISOString(),
           conversationIds: result.conversations.map((c) => c.id),
           entryIds,
           report: buildHealthReport(result),
@@ -366,6 +470,7 @@ export const useApp = create<AppState>()((set, get) => ({
       }
     }
 
+    await get().loadPersisted();
     const state = get();
     const total = state.conversations.length;
     const duplicates = state.archives.filter((a) => a.status === "duplicate").length;
@@ -403,7 +508,10 @@ export const useApp = create<AppState>()((set, get) => ({
       void get().clearSession();
       return;
     }
+    const marks = { ...state.marks };
+    for (const id of gone) delete marks[id];
     set({
+      marks,
       conversations,
       entriesById,
       indexes,
@@ -448,6 +556,8 @@ export const useApp = create<AppState>()((set, get) => ({
       activeConversationId: null,
       meId: undefined,
       overrides: {},
+      marks: {},
+      searchHistory: [],
       selectMode: false,
       selectedIds: [],
       viewerAttachmentId: null,

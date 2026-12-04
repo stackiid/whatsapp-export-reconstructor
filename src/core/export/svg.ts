@@ -11,7 +11,7 @@
 import { registry } from "../resources";
 import type { ArchiveEntry, ChatDocument, ChatMessage } from "../types";
 import { formatDayLabel } from "../search";
-import type { ExportOptions } from "./options";
+import { exportHeader, exportTitle, mediaAllowed, type ExportOptions } from "./options";
 
 const MARGIN = 44;
 const FOOTER_H = 34;
@@ -120,10 +120,10 @@ class PageBuilder {
   line(x1: number, y1: number, x2: number, y2: number, stroke: string, width = 1) {
     this.ops.push(`<line x1="${round(x1)}" y1="${round(y1)}" x2="${round(x2)}" y2="${round(y2)}" stroke="${stroke}" stroke-width="${width}"/>`);
   }
-  toSvg(total: number): string {
+  toSvg(total: number, showNumbers = true): string {
     const footer = [
       `<line x1="${MARGIN}" y1="${this.h - FOOTER_H + 8}" x2="${this.w - MARGIN}" y2="${this.h - FOOTER_H + 8}" stroke="${this.palette.rule}" stroke-width="1"/>`,
-      `<text x="${MARGIN}" y="${this.h - FOOTER_H + 24}" font-family='${BODY_FONT}' font-size="10.5" fill="${this.palette.meta}">Reconstructed locally · page ${this.index + 1} of ${total}</text>`,
+      `<text x="${MARGIN}" y="${this.h - FOOTER_H + 24}" font-family='${BODY_FONT}' font-size="10.5" fill="${this.palette.meta}">Reconstructed locally${showNumbers ? ` · page ${this.index + 1} of ${total}` : ""}</text>`,
     ];
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${this.w}" height="${this.h}" viewBox="0 0 ${this.w} ${this.h}">${this.ops.join("")}${footer.join("")}</svg>`;
   }
@@ -159,6 +159,7 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
   const accentFor = new Map<string, string>();
   doc.participants.forEach((p, i) => accentFor.set(p.id, ACCENTS[i % ACCENTS.length]));
 
+  const title = exportTitle(doc, options);
   const builders: PageBuilder[] = [];
   let page = new PageBuilder(0, w, h, palette);
   builders.push(page);
@@ -168,14 +169,14 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
     page = new PageBuilder(builders.length, w, h, palette);
     builders.push(page);
     page.rect(0, 0, w, RUNNING_HEADER_H + 12, palette.page);
-    page.text(MARGIN, 26, doc.title.slice(0, 72), 11.5, 600, palette.meta, "start", DISPLAY_FONT);
-    page.text(w - MARGIN, 26, `page ${builders.length}`, 10.5, 400, palette.meta, "end");
+    page.text(MARGIN, 26, title.slice(0, 72), 11.5, 600, palette.meta, "start", DISPLAY_FONT);
+    if (options.pageNumbers) page.text(w - MARGIN, 26, `page ${builders.length}`, 10.5, 400, palette.meta, "end");
     page.line(MARGIN, RUNNING_HEADER_H + 8, w - MARGIN, RUNNING_HEADER_H + 8, palette.rule);
     y = MARGIN + RUNNING_HEADER_H + 14;
   };
 
   // ---- Page 1 document header ------------------------------------------
-  page.text(MARGIN, y + 22, doc.title.length > 60 ? `${doc.title.slice(0, 57)}…` : doc.title, 26, 800, palette.text, "start", DISPLAY_FONT);
+  page.text(MARGIN, y + 22, title.length > 60 ? `${title.slice(0, 57)}…` : title, 26, 800, palette.text, "start", DISPLAY_FONT);
   y += 38;
   page.text(
     MARGIN,
@@ -193,6 +194,15 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
   for (const line of participantLines.slice(0, 3)) {
     page.text(MARGIN, y + 12, line, 11, 400, palette.meta);
     y += 15;
+  }
+  const customHeader = exportHeader(options);
+  if (customHeader) {
+    for (const paragraph of customHeader.split("\n").filter(Boolean).slice(0, 4)) {
+      for (const line of wrapText(paragraph, `500 12px ${BODY_FONT}`, contentWidth).slice(0, 3)) {
+        page.text(MARGIN, y + 12, line, 12, 500, palette.text);
+        y += 16;
+      }
+    }
   }
   y += 6;
   page.line(MARGIN, y, w - MARGIN, y, palette.rule);
@@ -236,7 +246,7 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
     for (const a of m.attachments) {
       const entry = a.entryId ? entriesById.get(a.entryId) : undefined;
       const boxWidth = Math.min(260, maxBubbleWidth - 20);
-      if (options.includeMedia && entry && a.status !== "missing") {
+      if (mediaAllowed(a, options) && entry && a.status !== "missing") {
         const mime = entry.mime ?? "";
         if (mime.startsWith("image/") && !entry.flags.includes("active-content")) {
           const dataUrl = await registry.getDataUrl(entry);
@@ -348,7 +358,7 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
 
   const total = builders.length;
   return {
-    pages: builders.map((b) => ({ svg: b.toSvg(total), width: w, height: h, index: b.index })),
+    pages: builders.map((b) => ({ svg: b.toSvg(total, options.pageNumbers), width: w, height: h, index: b.index })),
     embeddedMedia,
     skippedMedia,
     layoutMs: Date.now() - started,

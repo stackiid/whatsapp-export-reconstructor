@@ -446,7 +446,9 @@ export function parseConversation(text: string, options: ParseOptions): ParseRes
 
     const senderLooksLikeEvent = split.sender ? SUSPICIOUS_SENDER_WORDS.test(split.sender) : false;
 
-    if (groupRule && (!split.confident || senderLooksLikeEvent || groupRule.re.test(remainderLower))) {
+    // A confidently split "Sender: body" line is a normal message unless the "sender" itself reads like an
+    // event. Without this, ordinary text such as "Bob: I think she left" matched a group rule on its body.
+    if (groupRule && (!split.confident || senderLooksLikeEvent)) {
       isSystemEvent = true;
       systemLabel = groupRule.label;
       const actorMatch = groupRule.actor?.exec(remainder);

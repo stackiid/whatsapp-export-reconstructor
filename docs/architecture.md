@@ -90,6 +90,27 @@ directory, which is not collision resistant. Nothing is merged or deleted
 automatically. Persistence in IndexedDB still stores a single archive; a
 multi-archive session is memory-only and the UI says so.
 
+## Workspace, search, analytics (Phase 2)
+
+- `core/search.ts`: per-conversation index plus `searchWorkspace` for all loaded
+  conversations. Matching is on case/accent-folded text; **highlight offsets are
+  computed on the original text** through a fold map (`foldWithMap`), so they stay
+  correct when folding removes invisible marks or expands ligatures. Snippets
+  (`makeSnippet`) window around the first match without splitting surrogate pairs.
+  Regular-expression search is deliberately not offered: this build has no worker
+  or timeout to contain catastrophic backtracking.
+- `core/marks.ts`: pure pin/favorite/bookmark state, reading position, last opened,
+  local message references. Persisted to the IndexedDB `state` store only when the
+  user enabled persistence; otherwise memory only.
+- `core/workspace.ts`: library rows, deterministic sort/filter, storage-usage read.
+- `core/analytics.ts`: deterministic counts over present records with explicit
+  caveats. It never interprets intent, emotion or relationship quality. Every
+  chart in `AnalyticsScreen` has a table alternative.
+- `core/searchHistory.ts`: bounded, deduplicated history, recorded only after the
+  user switches "Remember my searches" on; clearable at any time.
+- `core/export/csv.ts`, `options.ts`: CSV, media-category policy, title/header,
+  size feasibility checks. `buildZipBundle` also writes `manifest.json` with SHA-256.
+
 ## Media lifecycle
 
 Message objects hold attachment metadata and an `entryId` only — never a buffer.

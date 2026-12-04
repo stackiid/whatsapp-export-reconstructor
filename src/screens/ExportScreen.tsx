@@ -3,8 +3,10 @@ import JSZip from "jszip";
 import { cn } from "@/utils/cn";
 import { useActiveDoc, useApp } from "@/store";
 import { formatBytes } from "@/core/archive";
-import { DEFAULT_EXPORT_OPTIONS, FORMAT_INFO, PAGE_PRESETS, type ExportFormat, type ExportOptions, type SelectionMode } from "@/core/export/options";
-import { exportFileName, registerEntryLookup, selectMessages, toJson, toTxt, toHtml } from "@/core/export/serialize";
+import { DEFAULT_EXPORT_OPTIONS, FORMAT_INFO, MEDIA_CATEGORIES, PAGE_PRESETS, exportFeasibility, type ExportFormat, type ExportOptions, type SelectionMode } from "@/core/export/options";
+import { toCsv } from "@/core/export/csv";
+import type { AttachmentCategory } from "@/core/types";
+import { buildExportSummary, exportFileName, registerEntryLookup, selectMessages, toJson, toTxt, toHtml } from "@/core/export/serialize";
 import { renderSvgPages } from "@/core/export/svg";
 import { buildZipBundle, downloadBlob, renderPdf, svgToPng } from "@/core/export/raster";
 import { IconAlert, IconArrowLeft, IconCheck, IconClose, IconDownload, IconDoc, IconLayers } from "@/components/icons";
@@ -46,12 +48,16 @@ export default function ExportScreen() {
   const setToast = useApp((s) => s.setToast);
 
   const [format, setFormat] = useState<ExportFormat>("svg");
-  const [rangeMode, setRangeMode] = useState<SelectionMode>("all");
+  const [rangeMode, setRangeMode] = useState<SelectionMode>(useApp.getState().selectedIds.length > 0 && useApp.getState().screen === "export" ? "selected" : "all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [participantIds, setParticipantIds] = useState<string[]>([]);
   const [includeMedia, setIncludeMedia] = useState(true);
   const [includeSystem, setIncludeSystem] = useState(true);
+  const [title, setTitle] = useState("");
+  const [header, setHeader] = useState("");
+  const [pageNumbers, setPageNumbers] = useState(true);
+  const [categories, setCategories] = useState<AttachmentCategory[]>([]);
   const [scale, setScale] = useState(2);
   const [preset, setPreset] = useState("a4");
   const [appearance, setAppearance] = useState<"faithful" | "modern">(appAppearance);
@@ -85,7 +91,11 @@ export default function ExportScreen() {
         messageIds: selectedIds,
       },
       includeMedia,
+      mediaCategories: categories,
       includeSystemEvents: includeSystem,
+      title,
+      header,
+      pageNumbers,
       appearance,
       theme,
       scale,
@@ -93,12 +103,14 @@ export default function ExportScreen() {
       pageHeight: pagePreset.height,
       meId,
     }),
-    [rangeMode, dateFrom, dateTo, participantIds, includeMedia, includeSystem, appearance, theme, scale, pagePreset, selectedIds, meId],
+    [rangeMode, dateFrom, dateTo, participantIds, includeMedia, categories, includeSystem, title, header, pageNumbers, appearance, theme, scale, pagePreset, selectedIds, meId],
   );
 
   const messages = useMemo(() => (doc ? selectMessages(doc, options) : []), [doc, options]);
   const previewMessages = useMemo(() => messages.slice(0, PREVIEW_CAP), [messages]);
   const isRaster = format === "png" || format === "pdf";
+  const summary = useMemo(() => (doc ? buildExportSummary(doc, messages, options) : []), [doc, messages, options]);
+  const feasibility = exportFeasibility(format, messages.length);
 
   const buildPages = async (list = messages) =>
     renderSvgPages({
@@ -144,17 +156,24 @@ export default function ExportScreen() {
     setResult(null);
     try {
       if (messages.length === 0) throw new Error("The current selection contains no records. Widen the range or clear the participant filter.");
+      const feasible = exportFeasibility(format, messages.length);
+      if (!feasible.ok) throw new Error(feasible.reason);
 
       if (format === "txt") {
         setProgress({ label: "Serializing transcript", value: 0.5 });
-        const text = toTxt(doc, messages);
+        const text = toTxt(doc, messages, options);
         downloadBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), exportFileName(doc, "txt", options));
         setResult(`TXT written: ${messages.length.toLocaleString()} records, ${formatBytes(new Blob([text]).size)}.`);
       } else if (format === "json") {
         setProgress({ label: "Serializing normalized data", value: 0.5 });
-        const text = toJson(doc, messages);
+        const text = toJson(doc, messages, options);
         downloadBlob(new Blob([text], { type: "application/json;charset=utf-8" }), exportFileName(doc, "json", options));
         setResult(`JSON written with schema v1: ${messages.length.toLocaleString()} records, ${formatBytes(new Blob([text]).size)}.`);
+      } else if (format === "csv") {
+        setProgress({ label: "Serializing table", value: 0.5 });
+        const text = toCsv(doc, messages, { mediaCategories: categories });
+        downloadBlob(new Blob([text], { type: "text/csv;charset=utf-8" }), exportFileName(doc, "csv", options));
+        setResult(`CSV written: ${messages.length.toLocaleString()} rows, ${formatBytes(new Blob([text]).size)}. UTF-8 with BOM. Cells that start with = + - or @ are prefixed with ' so spreadsheets read them as text.`);
       } else if (format === "html") {
         setProgress({ label: "Rendering self-contained HTML", value: null });
         const rendered = await toHtml(doc, messages, options, (done, total) =>
@@ -363,6 +382,45 @@ export default function ExportScreen() {
                   label="Include system and group events"
                   description="Encryption notices, membership changes, deleted-message markers"
                 />
+                {(format === "svg" || isRaster) && (
+                  <Switch checked={pageNumbers} onChange={setPageNumbers} label="Print page numbers" description="Adds “page X of N” to each page of paged layouts" />
+                )}
+              </div>
+
+              {includeMedia ? (
+                <div className="mt-3" role="group" aria-label="Media categories to include">
+                  <span className="label">Media categories</span>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="chip" aria-pressed={categories.length === 0} onClick={() => setCategories([])}>
+                      All
+                    </button>
+                    {MEDIA_CATEGORIES.map((c) => {
+                      const on = categories.includes(c.id);
+                      return (
+                        <button key={c.id} type="button" className="chip" aria-pressed={on} onClick={() => setCategories(on ? categories.filter((x) => x !== c.id) : [...categories, c.id])}>
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="hint mt-1">Applies to embedded and copied media and to attachment columns in CSV. JSON always keeps every attachment reference.</p>
+                </div>
+              ) : null}
+
+              <Divider />
+              <div className="grid gap-3">
+                <div>
+                  <label className="label" htmlFor="exp-title">
+                    Custom title
+                  </label>
+                  <input id="exp-title" className="input" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={doc.title} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="exp-header">
+                    Report header (plain text)
+                  </label>
+                  <textarea id="exp-header" className="input min-h-[64px]" maxLength={600} value={header} onChange={(e) => setHeader(e.target.value)} placeholder="Optional text printed under the title, for example a case or reference note" />
+                </div>
               </div>
 
               <Divider />
@@ -427,7 +485,7 @@ export default function ExportScreen() {
 
             <section className="card p-4">
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void generate()}>
+                <button type="button" className="btn btn-primary" disabled={busy !== null || !feasibility.ok} onClick={() => void generate()}>
                   <IconDownload size={17} /> {busy === "generate" ? "Generating…" : `Generate ${format.toUpperCase()}`}
                 </button>
                 {(format === "svg" || isRaster) && (
@@ -515,13 +573,30 @@ export default function ExportScreen() {
             <div className="card p-4">
               <span className="label">What will be written</span>
               <ul className="space-y-1.5 text-[12.8px] leading-snug text-[var(--text-2)]">
-                <li>Conversation: {doc.title}</li>
-                <li>Records: {messages.length.toLocaleString()} (of {doc.messages.length.toLocaleString()})</li>
-                <li>Format: {FORMAT_INFO.find((f) => f.id === format)?.label} — {FORMAT_INFO.find((f) => f.id === format)?.note}</li>
-                <li>Appearance: {appearance} · theme: {theme}{isRaster ? ` · scale ${scale}×` : ""}</li>
-                <li>Media: {includeMedia ? "matched files included; originals copied unchanged" : "excluded"}</li>
+                {summary.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+                <li>
+                  Format: {FORMAT_INFO.find((f) => f.id === format)?.label} — {FORMAT_INFO.find((f) => f.id === format)?.note}
+                </li>
+                <li>
+                  Appearance: {appearance} · theme: {theme}
+                  {isRaster ? ` · scale ${scale}×` : ""}
+                </li>
                 <li>Missing attachments: listed with their status, never substituted</li>
               </ul>
+              {!feasibility.ok ? (
+                <div className="mt-3">
+                  <Callout tone="warn" title="This selection is too large for this format">
+                    {feasibility.reason}
+                  </Callout>
+                </div>
+              ) : null}
+              {format === "pdf" ? (
+                <p className="hint mt-3">
+                  PDF pages are images rasterized from the SVG layout, so the text is not selectable or searchable in this build. For selectable text use TXT, HTML or CSV; SVG keeps vector text.
+                </p>
+              ) : null}
             </div>
           </div>
         </div>

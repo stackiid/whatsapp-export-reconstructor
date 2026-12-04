@@ -10,6 +10,35 @@ Delivery state: Phases 1-4 scope implemented, Phase 5 partially complete
 (unit + integration suites run; Playwright E2E written but not executed in this
 environment), Phase 6 documentation and static-host assets in place.
 
+### Added (improvement Phase 2: workspace, search, analytics, export)
+
+- Library: sort by name, import date, message count or platform; filter by
+  platform, archive health and text; group by archive; import date, last opened,
+  media count and archive health on every row; storage-usage line in Settings.
+- Reader: per-message actions (pin, favorite, bookmark, copy text, copy with
+  sender and time, copy local reference, select for export), a marked-messages
+  list, First/Latest jumps, search-match highlighting after jumping from a result,
+  and an opt-in "resume reading" position.
+- Search: all-conversations scope, result snippets with correct highlighting,
+  attachment-state filters (missing, ambiguous, unsupported), export of the
+  current results, and opt-in clearable search history.
+- Analytics screen: overview, participants, month/weekday/hour charts, daily
+  calendar, media status, group activity, each with a table alternative and
+  explicit limits. TXT and JSON downloads.
+- Export: CSV; media-category selection; custom title and header; page-number
+  toggle; export summary; ZIP bundle now includes CSV and a `manifest.json`
+  with SHA-256 values; raster exports above 30,000 records are refused up front.
+
+### Fixed
+
+- Search highlights could be offset on messages that begin with invisible
+  direction marks, accented letters or ligatures. Offsets are now computed on the
+  original text.
+- Ordinary text from a named sender that ended like a group event
+  ("Bob: I think she left", "Bob: I added Carol") was classified as a system event
+  and lost its sender. Only lines whose sender field itself reads like an event, or
+  that have no confident sender, are classified as system events.
+
 ### Added (improvement Phase 1: foundation and archive intelligence)
 
 - Multi-archive sessions: several ZIPs can be imported in one batch or appended

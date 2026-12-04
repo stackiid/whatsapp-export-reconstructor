@@ -4,7 +4,7 @@
  */
 
 import { normalizeForKey } from "./decoding";
-import type { ChatMessage, MessageType } from "./types";
+import type { ChatDocument, ChatMessage, MessageType } from "./types";
 
 export interface SearchEntry {
   messageId: string;
@@ -56,7 +56,7 @@ export interface SearchFilters {
   dateFrom?: number;
   dateTo?: number;
   types: MessageType[];
-  mediaState: "any" | "with-media" | "without-media" | "missing-media";
+  mediaState: "any" | "with-media" | "without-media" | "missing-media" | "ambiguous-media" | "unsupported-media";
   includeSystemEvents: boolean;
   searchFilenames: boolean;
 }
@@ -75,8 +75,89 @@ export const EMPTY_FILTERS: SearchFilters = {
 export interface SearchHit {
   messageId: string;
   sequence: number;
+  /** Match ranges as UTF-16 offsets into the ORIGINAL message body. */
   ranges: [number, number][];
-  filenameRanges: [number, number][];
+  /** One entry per attachment (same order as message.attachments), as offsets into that attachment's filename. */
+  filenameRanges: [number, number][][];
+}
+
+export interface WorkspaceHit extends SearchHit {
+  conversationId: string;
+  conversationTitle: string;
+}
+
+export interface FoldMap {
+  folded: string;
+  /** For each folded UTF-16 unit, the start offset of the original code point it came from. */
+  starts: number[];
+  /** For each folded UTF-16 unit, the end offset (exclusive) of the original code point it came from. */
+  ends: number[];
+}
+
+/**
+ * Folds text exactly like normalizeForKey but remembers where every folded unit
+ * came from, so matches can be highlighted in the original text even when
+ * folding removes (directional marks, accents) or expands (ligatures) characters.
+ */
+export function foldWithMap(text: string): FoldMap {
+  let folded = "";
+  const starts: number[] = [];
+  const ends: number[] = [];
+  for (let i = 0; i < text.length; ) {
+    const cp = text.codePointAt(i)!;
+    const len = cp > 0xffff ? 2 : 1;
+    const piece = normalizeForKey(text.slice(i, i + len));
+    for (let k = 0; k < piece.length; k += 1) {
+      starts.push(i);
+      ends.push(i + len);
+    }
+    folded += piece;
+    i += len;
+  }
+  return { folded, starts, ends };
+}
+
+/** Case/accent-insensitive matches of an already-folded needle, reported against the original text. */
+export function findOriginalRanges(text: string, needle: string, cap = 200): [number, number][] {
+  if (!needle || !text) return [];
+  const { folded, starts, ends } = foldWithMap(text);
+  const out: [number, number][] = [];
+  let from = 0;
+  for (let guard = 0; guard < cap; guard += 1) {
+    const idx = folded.indexOf(needle, from);
+    if (idx < 0) break;
+    const end = idx + needle.length - 1;
+    out.push([starts[idx], ends[end]]);
+    from = idx + Math.max(1, needle.length);
+  }
+  return out;
+}
+
+export interface Snippet {
+  text: string;
+  ranges: [number, number][];
+  leadingEllipsis: boolean;
+  trailingEllipsis: boolean;
+}
+
+/**
+ * Context window around the first match. Newlines/tabs become spaces one-for-one,
+ * so offsets stay valid. Ranges are re-based to the snippet.
+ */
+export function makeSnippet(body: string, ranges: [number, number][], radius = 70, maxLength = 160): Snippet {
+  const flat = body.replace(/[\r\n\t]/g, " ");
+  if (flat.length <= maxLength) return { text: flat, ranges: ranges.filter(([s, e]) => e > s), leadingEllipsis: false, trailingEllipsis: false };
+  const first = ranges[0]?.[0] ?? 0;
+  let start = Math.max(0, first - radius);
+  let end = Math.min(flat.length, start + maxLength);
+  start = Math.max(0, end - maxLength);
+  // Do not split a surrogate pair at either edge.
+  if (start > 0 && /[\udc00-\udfff]/.test(flat[start])) start += 1;
+  if (end < flat.length && /[\ud800-\udbff]/.test(flat[end - 1])) end -= 1;
+  const rebased = ranges
+    .map(([s, e]) => [Math.max(s, start) - start, Math.min(e, end) - start] as [number, number])
+    .filter(([s, e]) => e > s);
+  return { text: flat.slice(start, end), ranges: rebased, leadingEllipsis: start > 0, trailingEllipsis: end < flat.length };
 }
 
 /** Splits a query into terms; double-quoted parts are treated as one phrase. */
@@ -131,24 +212,29 @@ export function searchIndex(index: SearchIndex, messages: ChatMessage[], filters
     if (filters.mediaState === "with-media" && !entry.hasMatchedMedia) continue;
     if (filters.mediaState === "without-media" && entry.hasMatchedMedia) continue;
     if (filters.mediaState === "missing-media" && !message.attachments.some((a) => a.status === "missing")) continue;
+    if (filters.mediaState === "ambiguous-media" && !message.attachments.some((a) => a.status === "ambiguous")) continue;
+    if (filters.mediaState === "unsupported-media" && !message.attachments.some((a) => a.status === "unsupported")) continue;
 
     let ranges: [number, number][] = [];
-    let filenameRanges: [number, number][] = [];
+    let filenameRanges: [number, number][][] = [];
     if (terms.length > 0) {
       let allMatched = true;
       for (const term of terms) {
-        const bodyRanges = findRanges(entry.foldedBody, term);
-        const senderRanges = filters.searchFilenames ? findRanges(entry.foldedSender, term) : [];
-        const fileRanges = filters.searchFilenames ? findRanges(entry.foldedFilenames, term) : [];
-        if (bodyRanges.length === 0 && senderRanges.length === 0 && fileRanges.length === 0) {
+        const inBody = entry.foldedBody.includes(term);
+        const inSender = filters.searchFilenames && entry.foldedSender.includes(term);
+        const inFiles = filters.searchFilenames && entry.foldedFilenames.includes(term);
+        if (!inBody && !inSender && !inFiles) {
           allMatched = false;
           break;
         }
-        ranges = ranges.concat(bodyRanges);
-        filenameRanges = filenameRanges.concat(fileRanges);
       }
       if (!allMatched) continue;
+      // Highlight offsets are computed on the original text, only for records that matched.
+      for (const term of terms) ranges = ranges.concat(findOriginalRanges(message.body, term));
       ranges.sort((a, b) => a[0] - b[0]);
+      if (filters.searchFilenames) {
+        filenameRanges = message.attachments.map((att) => terms.flatMap((term) => findOriginalRanges(att.filename ?? "", term)));
+      }
     }
 
     hits.push({ messageId: entry.messageId, sequence: entry.sequence, ranges, filenameRanges });
@@ -209,3 +295,40 @@ export function formatClock(iso?: string): string {
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");
+
+
+/**
+ * Search across several conversations with the same filter semantics as
+ * searchIndex. The limit applies to the combined result list; hits keep each
+ * conversation's own record order, conversations in the order given.
+ */
+export function searchWorkspace(
+  docs: ChatDocument[],
+  indexes: Record<string, SearchIndex>,
+  filters: SearchFilters,
+  limit = 400,
+): { hits: WorkspaceHit[]; scanned: number; truncated: boolean; durationMs: number; perConversation: Record<string, number> } {
+  const started = Date.now();
+  const hits: WorkspaceHit[] = [];
+  const perConversation: Record<string, number> = {};
+  let scanned = 0;
+  let truncated = false;
+  for (const doc of docs) {
+    const index = indexes[doc.id];
+    if (!index) continue;
+    const remaining = limit - hits.length;
+    if (remaining <= 0) {
+      truncated = true;
+      break;
+    }
+    const result = searchIndex(index, doc.messages, filters, remaining);
+    scanned += result.scanned;
+    perConversation[doc.id] = result.hits.length;
+    for (const hit of result.hits) hits.push({ ...hit, conversationId: doc.id, conversationTitle: doc.title });
+    if (result.truncated) {
+      truncated = true;
+      break;
+    }
+  }
+  return { hits, scanned, truncated, durationMs: Date.now() - started, perConversation };
+}

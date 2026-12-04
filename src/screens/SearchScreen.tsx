@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useActiveDoc, useActiveIndex, useApp } from "@/store";
-import { searchIndex, type SearchFilters } from "@/core/search";
+import { makeSnippet, parseQuery, searchIndex, searchWorkspace, type SearchFilters, type WorkspaceHit } from "@/core/search";
 import type { MessageType } from "@/core/types";
-import { messageExcerpt } from "./Conversation";
 import { CategoryGlyph, accentFor } from "@/components/messages";
 import { IconAlert, IconArrowLeft, IconClose, IconFilter, IconSearch } from "@/components/icons";
 import { Callout, Highlight, Sheet, Switch } from "@/components/ui";
@@ -25,6 +24,18 @@ export default function SearchScreen() {
   const doc = useActiveDoc();
   const index = useActiveIndex();
   const filters = useApp((s) => s.filters);
+  const conversations = useApp((s) => s.conversations);
+  const indexes = useApp((s) => s.indexes);
+  const searchScope = useApp((s) => s.searchScope);
+  const setSearchScope = useApp((s) => s.setSearchScope);
+  const setActiveConversation = useApp((s) => s.setActiveConversation);
+  const setReaderHighlight = useApp((s) => s.setReaderHighlight);
+  const setSelection = useApp((s) => s.setSelection);
+  const rememberSearches = useApp((s) => s.rememberSearches);
+  const searchHistory = useApp((s) => s.searchHistory);
+  const setRememberSearches = useApp((s) => s.setRememberSearches);
+  const recordSearch = useApp((s) => s.recordSearch);
+  const clearSearchHistory = useApp((s) => s.clearSearchHistory);
   const setFilters = useApp((s) => s.setFilters);
   const setScreen = useApp((s) => s.setScreen);
   const setFocusMessage = useApp((s) => s.setFocusMessage);
@@ -41,7 +52,14 @@ export default function SearchScreen() {
     inputRef.current?.focus();
   }, []);
 
-  const results = useMemo(() => {
+  // History is recorded only when the user switched it on, and only for settled queries.
+  useEffect(() => {
+    if (!rememberSearches || filters.query.trim().length < 2) return;
+    const timer = window.setTimeout(() => recordSearch(filters.query), 900);
+    return () => window.clearTimeout(timer);
+  }, [filters.query, rememberSearches, recordSearch]);
+
+  const results = useMemo<{ hits: WorkspaceHit[]; scanned: number; truncated: boolean; durationMs: number } | null>(() => {
     if (!doc || !index) return null;
     const hasQuery = filters.query.trim().length > 0;
     const hasFilter =
@@ -52,8 +70,10 @@ export default function SearchScreen() {
       filters.mediaState !== "any" ||
       !filters.includeSystemEvents;
     if (!hasQuery && !hasFilter) return null;
-    return searchIndex(index, doc.messages, filters, 400);
-  }, [doc, index, filters]);
+    if (searchScope === "all") return searchWorkspace(conversations, indexes, filters, 400);
+    const single = searchIndex(index, doc.messages, filters, 400);
+    return { ...single, hits: single.hits.map((h) => ({ ...h, conversationId: doc.id, conversationTitle: doc.title })) };
+  }, [doc, index, filters, searchScope, conversations, indexes]);
 
   if (!doc || !index) {
     return (
@@ -125,6 +145,16 @@ export default function SearchScreen() {
           <p className="mt-1.5 pl-11 text-[11.8px] text-[var(--text-3)]">
             Use quotes for an exact phrase. Matching is case-insensitive and accent-insensitive. Nothing is sent anywhere.
           </p>
+          {conversations.length > 1 ? (
+            <div className="mt-2 flex gap-2 pl-11" role="group" aria-label="Search scope">
+              <button type="button" className="chip" aria-pressed={searchScope === "active"} onClick={() => setSearchScope("active")}>
+                This conversation
+              </button>
+              <button type="button" className="chip" aria-pressed={searchScope === "all"} onClick={() => setSearchScope("all")}>
+                All {conversations.length} conversations
+              </button>
+            </div>
+          ) : null}
         </div>
       </header>
 
@@ -135,6 +165,21 @@ export default function SearchScreen() {
               <Callout tone="brand" icon={<IconSearch size={18} />} title={`${index.totalMessages.toLocaleString()} records indexed in ${index.builtInMs.toLocaleString()} ms`}>
                 Type a term to search message text, sender names and attachment filenames, or open filters to browse by participant, date or media type.
               </Callout>
+              {rememberSearches && searchHistory.length > 0 ? (
+                <div>
+                  <span className="label">Recent searches (stored locally)</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {searchHistory.map((h) => (
+                      <button key={h} type="button" className="chip" onClick={() => { setDraft(h); setFilters({ query: h }); }}>
+                        {h.length > 28 ? `${h.slice(0, 27)}…` : h}
+                      </button>
+                    ))}
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={clearSearchHistory}>
+                      Clear history
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               <div>
                 <span className="label">Quick filters</span>
                 <div className="flex flex-wrap gap-2">
@@ -161,6 +206,19 @@ export default function SearchScreen() {
                 <span className="font-semibold text-[var(--text-2)] tabular-nums">{results.hits.length.toLocaleString()} result(s)</span>
                 <span className="tabular-nums">scanned {results.scanned.toLocaleString()} records in {results.durationMs.toLocaleString()} ms</span>
                 {results.truncated ? <span className="tag tag-warn">capped at 400</span> : null}
+                {searchScope === "active" && results.hits.length > 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm ml-auto"
+                    aria-label={`Export the ${results.hits.length.toLocaleString()} matching records`}
+                    onClick={() => {
+                      setSelection(results.hits.map((h) => h.messageId));
+                      setScreen("export");
+                    }}
+                  >
+                    Export these hits
+                  </button>
+                ) : null}
               </div>
 
               {results.hits.length === 0 ? (
@@ -176,20 +234,25 @@ export default function SearchScreen() {
               ) : (
                 <ul className="space-y-2">
                   {results.hits.map((hit) => {
-                    const message = doc.messages[hit.sequence];
+                    const hitDoc = conversations.find((c) => c.id === hit.conversationId) ?? doc;
+                    const message = hitDoc.messages[hit.sequence];
                     if (!message) return null;
+                    const snippet = makeSnippet(message.body, hit.ranges);
                     return (
-                      <li key={hit.messageId}>
+                      <li key={`${hit.conversationId}:${hit.messageId}`}>
                         <button
                           type="button"
                           className="card w-full p-3 text-left transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:shadow-[var(--shadow-2)]"
                           onClick={() => {
+                            if (hitDoc.id !== doc.id) setActiveConversation(hitDoc.id);
+                            setReaderHighlight(parseQuery(filters.query));
                             setFocusMessage(message.id);
                             setScreen("conversation");
                           }}
                         >
+                          {searchScope === "all" ? <div className="mb-0.5 truncate text-[11.4px] font-semibold text-[var(--brand-ink)]">{hit.conversationTitle}</div> : null}
                           <div className="flex items-baseline justify-between gap-3">
-                            <span className="truncate text-[13px] font-semibold" style={{ color: accentFor(message.senderId, doc.participants) }}>
+                            <span className="truncate text-[13px] font-semibold" style={{ color: accentFor(message.senderId, hitDoc.participants) }}>
                               {message.senderName ?? (message.isSystemEvent ? "System event" : "No sender in source")}
                             </span>
                             <span className="flex-none text-[11.4px] tabular-nums text-[var(--text-3)]">
@@ -197,11 +260,13 @@ export default function SearchScreen() {
                             </span>
                           </div>
                           <p className="mt-1 text-[13.4px] leading-snug text-[var(--text-2)]">
-                            <Highlight text={messageExcerpt(message, 160)} ranges={hit.ranges.map(([s, e]) => [Math.min(s, 160), Math.min(e, 160)] as [number, number])} />
+                            {snippet.leadingEllipsis ? "…" : ""}
+                            <Highlight text={snippet.text} ranges={snippet.ranges} />
+                            {snippet.trailingEllipsis ? "…" : ""}
                           </p>
                           {message.attachments.length > 0 ? (
                             <div className="mt-2 flex flex-wrap items-center gap-2">
-                              {message.attachments.map((attachment) => (
+                              {message.attachments.map((attachment, attachmentIndex) => (
                                 <span
                                   key={attachment.id}
                                   className={cn(
@@ -214,7 +279,7 @@ export default function SearchScreen() {
                                   )}
                                 >
                                   <CategoryGlyph category={attachment.category} size={12} />
-                                  <Highlight text={attachment.filename || attachment.status} ranges={hit.filenameRanges} />
+                                  <Highlight text={attachment.filename || attachment.status} ranges={hit.filenameRanges[attachmentIndex] ?? []} />
                                 </span>
                               ))}
                             </div>
@@ -348,9 +413,19 @@ export default function SearchScreen() {
           <div>
             <span className="label">Media state</span>
             <div className="flex flex-wrap gap-2">
-              {(["any", "with-media", "without-media", "missing-media"] as const).map((state) => (
+              {(["any", "with-media", "without-media", "missing-media", "ambiguous-media", "unsupported-media"] as const).map((state) => (
                 <button key={state} type="button" className="chip" aria-pressed={filters.mediaState === state} onClick={() => setFilters({ mediaState: state })}>
-                  {state === "any" ? "Any" : state === "with-media" ? "Has matched media" : state === "without-media" ? "No media" : "Media missing"}
+                  {state === "any"
+                    ? "Any"
+                    : state === "with-media"
+                      ? "Has matched media"
+                      : state === "without-media"
+                        ? "No media"
+                        : state === "missing-media"
+                          ? "Media missing"
+                          : state === "ambiguous-media"
+                            ? "Media ambiguous"
+                            : "Media unsupported"}
                 </button>
               ))}
             </div>
@@ -362,6 +437,12 @@ export default function SearchScreen() {
               onChange={(next) => setFilters({ includeSystemEvents: next })}
               label="Include system and group events"
               description="Encryption notices, membership changes and deleted-message markers"
+            />
+            <Switch
+              checked={rememberSearches}
+              onChange={setRememberSearches}
+              label="Remember my searches"
+              description="Off by default. Kept in memory for this session, and in this browser only if local persistence is on. Not encrypted."
             />
             <Switch
               checked={filters.searchFilenames}

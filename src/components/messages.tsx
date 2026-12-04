@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { registry } from "@/core/resources";
 import { formatBytes } from "@/core/archive";
 import { BROWSER_RENDERABLE } from "@/core/signatures";
+import { findOriginalRanges } from "@/core/search";
+import { Highlight } from "@/components/ui";
 import type { ArchiveEntry, ChatAttachment, ChatMessage } from "@/core/types";
 import {
   IconAlert,
@@ -235,6 +237,9 @@ export function MessageRow({
   selected,
   onToggleSelect,
   onOpenViewer,
+  marks,
+  onOpenActions,
+  highlightTerms,
 }: {
   message: ChatMessage;
   isMine: boolean;
@@ -246,7 +251,16 @@ export function MessageRow({
   selected?: boolean;
   onToggleSelect?: () => void;
   onOpenViewer?: (attachmentId: string) => void;
+  /** Which local marks this message carries. */
+  marks?: { bookmark: boolean; favorite: boolean; pin: boolean };
+  onOpenActions?: () => void;
+  /** Folded search terms to highlight in the body (search-result highlighting). */
+  highlightTerms?: string[];
 }) {
+  const bodyRanges = useMemo(
+    () => (highlightTerms && highlightTerms.length > 0 && message.body ? highlightTerms.flatMap((t) => findOriginalRanges(message.body, t)) : []),
+    [highlightTerms, message.body],
+  );
   if (message.isSystemEvent && !message.senderName) {
     return (
       <div id={`msg-${message.id}`} className="my-1.5 flex justify-center px-2">
@@ -287,7 +301,9 @@ export function MessageRow({
             onOpenViewer={onOpenViewer && attachment.status !== "missing" ? () => onOpenViewer(attachment.id) : undefined}
           />
         ))}
-        {message.body ? <div className="bubble-body">{message.body}</div> : null}
+        {message.body ? (
+          <div className="bubble-body">{bodyRanges.length > 0 ? <Highlight text={message.body} ranges={bodyRanges} /> : message.body}</div>
+        ) : null}
         <div className="bubble-meta">
           {message.isSystemEvent ? <span className="mr-auto italic opacity-80">{message.body ? "event" : ""}</span> : null}
           {message.diagnostics.length > 0 ? (
@@ -298,9 +314,20 @@ export function MessageRow({
               <IconInfo size={11} /> {message.diagnostics.length}
             </span>
           ) : null}
+          {marks?.pin ? <span className="mr-1 text-[10.5px] font-bold uppercase tracking-[0.04em]" aria-label="Pinned message">Pinned</span> : null}
+          {marks?.favorite ? <span className="mr-1 text-[10.5px] font-bold uppercase tracking-[0.04em]" aria-label="Favorite message">Favorite</span> : null}
+          {marks?.bookmark ? <span className="mr-1 text-[10.5px] font-bold uppercase tracking-[0.04em]" aria-label="Bookmarked message">Saved</span> : null}
+          {message.type !== "text" && message.type !== "system" && message.attachments.length === 0 ? (
+            <span className="mr-1 text-[10.5px] uppercase tracking-[0.04em] opacity-80" title="Message type as detected from the export">{message.type}</span>
+          ) : null}
           <span className="tabular-nums" title={message.rawTimestamp}>
             {message.timestampIso ? message.timestampIso.slice(11, 16) : message.rawTimestamp || "no timestamp"}
           </span>
+          {onOpenActions ? (
+            <button type="button" className="ml-1 rounded px-1 text-[15px] leading-none opacity-70 hover:opacity-100 focus-visible:opacity-100" onClick={onOpenActions} aria-label="Message actions" aria-haspopup="dialog">
+              ⋯
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

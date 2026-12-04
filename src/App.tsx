@@ -5,6 +5,7 @@ import Landing from "@/screens/Landing";
 import Conversation from "@/screens/Conversation";
 import SearchScreen from "@/screens/SearchScreen";
 import GalleryScreen from "@/screens/GalleryScreen";
+import AnalyticsScreen from "@/screens/AnalyticsScreen";
 import ExportScreen from "@/screens/ExportScreen";
 import SettingsScreen, { AboutView, PrivacyView, TermsView } from "@/screens/SettingsScreen";
 import { ImportingView, LibraryView, ReviewView } from "@/screens/ImportFlow";
@@ -24,7 +25,7 @@ import {
   IconUpload,
 } from "@/components/icons";
 
-const FULL_HEIGHT: Screen[] = ["conversation", "search", "gallery", "export"];
+const FULL_HEIGHT: Screen[] = ["conversation", "search", "gallery", "analytics", "export"];
 
 const HASH_TO_SCREEN: Record<string, Screen> = {
   "": "landing",
@@ -35,6 +36,7 @@ const HASH_TO_SCREEN: Record<string, Screen> = {
   "/chat": "conversation",
   "/search": "search",
   "/media": "gallery",
+  "/analytics": "analytics",
   "/export": "export",
   "/settings": "settings",
   "/privacy": "privacy",
@@ -50,6 +52,7 @@ const SCREEN_TO_HASH: Partial<Record<Screen, string>> = {
   conversation: "/chat",
   search: "/search",
   gallery: "/media",
+  analytics: "/analytics",
   export: "/export",
   settings: "/settings",
   privacy: "/privacy",
@@ -173,6 +176,8 @@ function renderScreen(screen: Screen) {
       return <SearchScreen />;
     case "gallery":
       return <GalleryScreen />;
+    case "analytics":
+      return <AnalyticsScreen />;
     case "export":
       return <ExportScreen />;
     case "settings":

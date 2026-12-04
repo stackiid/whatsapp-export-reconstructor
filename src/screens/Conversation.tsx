@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useActiveDoc, useApp } from "@/store";
 import { buildDayBuckets, formatDayLabel } from "@/core/search";
+import { hasMark, marksFor, messageReference, type MarkKind } from "@/core/marks";
+import { copyText } from "@/utils/clipboard";
 import type { ChatMessage } from "@/core/types";
 import { accentFor, MediaViewer, MessageRow, type ViewerItem } from "@/components/messages";
 import {
   IconAlert,
   IconArrowLeft,
   IconCalendar,
+  IconChart,
   IconChevronDown,
   IconDoc,
   IconGrid,
@@ -36,6 +39,13 @@ export default function Conversation() {
   const viewerAttachmentId = useApp((s) => s.viewerAttachmentId);
   const setViewer = useApp((s) => s.setViewer);
   const conversations = useApp((s) => s.conversations);
+  const marks = useApp((s) => s.marks);
+  const toggleMarkOn = useApp((s) => s.toggleMarkOn);
+  const setReadingPosition = useApp((s) => s.setReadingPosition);
+  const storageMode = useApp((s) => s.storageMode);
+  const readerHighlight = useApp((s) => s.readerHighlight);
+  const setReaderHighlight = useApp((s) => s.setReaderHighlight);
+  const setToast = useApp((s) => s.setToast);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -45,6 +55,10 @@ export default function Conversation() {
   const [infoSheet, setInfoSheet] = useState(false);
   const [peopleSheet, setPeopleSheet] = useState(false);
   const [meDismissed, setMeDismissed] = useState(false);
+  const [actionsFor, setActionsFor] = useState<ChatMessage | null>(null);
+  const [markedSheet, setMarkedSheet] = useState(false);
+  const [markedTab, setMarkedTab] = useState<MarkKind>("pin");
+  const [resumeDismissed, setResumeDismissed] = useState<string | null>(null);
 
   const messages = doc?.messages ?? [];
   const buckets = useMemo(() => (doc ? buildDayBuckets(doc.messages) : []), [doc]);
@@ -121,6 +135,32 @@ export default function Conversation() {
     return () => observer.disconnect();
   }, [limit, doc?.id]);
 
+  // Reading position: saved only when the user opted into local persistence (the store enforces this too).
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root || !doc || storageMode !== "indexeddb") return;
+    let timer: number | undefined;
+    const save = () => {
+      const rootTop = root.getBoundingClientRect().top;
+      const rows = root.querySelectorAll<HTMLElement>('[id^="msg-"]');
+      for (const row of rows) {
+        if (row.getBoundingClientRect().bottom > rootTop + 8) {
+          setReadingPosition(row.id.slice(4));
+          return;
+        }
+      }
+    };
+    const onScroll = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(save, 600);
+    };
+    root.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      root.removeEventListener("scroll", onScroll);
+    };
+  }, [doc, storageMode, setReadingPosition]);
+
   const viewerItems = useMemo<ViewerItem[]>(() => {
     if (!doc) return [];
     const items: ViewerItem[] = [];
@@ -148,6 +188,17 @@ export default function Conversation() {
     );
   }
 
+  const docMarks = marksFor(marks, doc.id);
+  const messageById = { get: (id: string) => messages.find((m) => m.id === id) };
+  const resumeId = docMarks.readingPosition;
+  const resumeIndex = resumeId ? messages.findIndex((m) => m.id === resumeId) : -1;
+  const showResume = resumeIndex > CHUNK / 2 && resumeDismissed !== doc.id && focusMessageId === null && limit <= CHUNK;
+  const markedCount = docMarks.pins.length + docMarks.favorites.length + docMarks.bookmarks.length;
+  const jumpTo = (id: string) => setFocusMessage(id);
+  const copy = async (text: string, what: string) => {
+    const ok = await copyText(text);
+    setToast({ text: ok ? `${what} copied` : "Copy was blocked by the browser. Select the text manually instead.", tone: ok ? "ok" : "warn" });
+  };
   const shown = messages.slice(0, limit);
   const diagnosticCount = messages.reduce((sum, m) => sum + m.diagnostics.length, 0);
 
@@ -182,6 +233,9 @@ export default function Conversation() {
             <button type="button" className="icon-btn" onClick={() => setScreen("search")} aria-label="Search this conversation">
               <IconSearch />
             </button>
+            <button type="button" className="icon-btn" onClick={() => setScreen("analytics")} aria-label="Open analytics">
+              <IconChart />
+            </button>
             <button type="button" className="icon-btn" onClick={() => setScreen("gallery")} aria-label="Open media gallery">
               <IconGrid />
             </button>
@@ -211,6 +265,31 @@ export default function Conversation() {
                 Keep all on the left
               </button>
             </span>
+          </div>
+        </div>
+      ) : null}
+
+      {showResume ? (
+        <div className="flex-none border-b border-[var(--line)] bg-[var(--surface-2)] px-3 py-2" role="status">
+          <div className="mx-auto flex max-w-[1080px] flex-wrap items-center gap-2 text-[12.6px]">
+            <span>You stopped reading around record {resumeIndex + 1} of {messages.length.toLocaleString()}.</span>
+            <button type="button" className="btn btn-sm btn-primary ml-auto" onClick={() => jumpTo(resumeId!)}>
+              Resume reading
+            </button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setResumeDismissed(doc.id)}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {readerHighlight.length > 0 ? (
+        <div className="flex-none border-b border-[var(--line)] bg-[var(--brand-soft)] px-3 py-1.5" role="status">
+          <div className="mx-auto flex max-w-[1080px] items-center gap-2 text-[12.4px]">
+            <span className="min-w-0 truncate">Highlighting search matches: {readerHighlight.join(", ")}</span>
+            <button type="button" className="btn btn-sm btn-ghost ml-auto" onClick={() => setReaderHighlight([])}>
+              Clear highlight
+            </button>
           </div>
         </div>
       ) : null}
@@ -276,6 +355,9 @@ export default function Conversation() {
                   selected={selectedIds.includes(message.id)}
                   onToggleSelect={() => toggleSelected(message.id)}
                   onOpenViewer={(attachmentId) => setViewer(attachmentId)}
+                  marks={{ bookmark: docMarks.bookmarks.includes(message.id), favorite: docMarks.favorites.includes(message.id), pin: docMarks.pins.includes(message.id) }}
+                  onOpenActions={() => setActionsFor(message)}
+                  highlightTerms={readerHighlight}
                 />
               </div>
             );
@@ -305,7 +387,22 @@ export default function Conversation() {
       {/* ------------------------------------------------------- jump / select */}
       <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-end px-4">
         <div className="pointer-events-auto flex flex-col items-end gap-2">
-          {limit < messages.length ? (
+          {markedCount > 0 ? (
+            <button type="button" className="btn btn-sm btn-outline shadow-[var(--shadow-2)]" onClick={() => setMarkedSheet(true)}>
+              Marked ({markedCount})
+            </button>
+          ) : null}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline shadow-[var(--shadow-2)]"
+              onClick={() => {
+                setLimit(CHUNK);
+                scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              First message
+            </button>
             <button
               type="button"
               className="btn btn-sm btn-outline shadow-[var(--shadow-2)]"
@@ -314,9 +411,9 @@ export default function Conversation() {
                 requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }));
               }}
             >
-              Jump to latest
+              Latest
             </button>
-          ) : null}
+          </div>
           {!selectMode ? (
             <button type="button" className="btn btn-sm btn-outline shadow-[var(--shadow-2)]" onClick={toggleSelectMode}>
               Select messages
@@ -324,6 +421,92 @@ export default function Conversation() {
           ) : null}
         </div>
       </div>
+
+      {/* ------------------------------------------------------ message actions */}
+      <Sheet open={actionsFor !== null} onClose={() => setActionsFor(null)} title="Message actions" description={actionsFor ? `${actionsFor.senderName ?? "System event"} · ${actionsFor.timestampIso ? actionsFor.timestampIso.slice(0, 16).replace("T", " ") : actionsFor.rawTimestamp}` : undefined}>
+        {actionsFor ? (
+          <div className="space-y-2">
+            <p className="rounded-[var(--radius-sm)] bg-[var(--surface-2)] px-3 py-2 text-[12.8px] text-[var(--text-2)]">{messageExcerpt(actionsFor, 200) || "(no text)"}</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(["pin", "favorite", "bookmark"] as const).map((kind) => {
+                const on = hasMark(marks, doc.id, kind, actionsFor.id);
+                const label = kind === "pin" ? "Pin" : kind === "favorite" ? "Favorite" : "Bookmark";
+                return (
+                  <button key={kind} type="button" className="btn btn-outline" aria-pressed={on} onClick={() => toggleMarkOn(kind, actionsFor.id)}>
+                    {on ? `Remove ${label.toLowerCase()}` : label}
+                  </button>
+                );
+              })}
+              <button type="button" className="btn btn-outline" onClick={() => void copy(actionsFor.body, "Message text")}>
+                Copy text
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => void copy(`[${actionsFor.rawTimestamp || actionsFor.timestampIso || "undated"}] ${actionsFor.senderName ?? "system"}: ${actionsFor.body}`, "Message with sender and time")}
+              >
+                Copy with sender and time
+              </button>
+              <button type="button" className="btn btn-outline" onClick={() => void copy(messageReference(doc.id, actionsFor.id), "Local reference")}>
+                Copy local reference
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  if (!selectMode) toggleSelectMode();
+                  if (!selectedIds.includes(actionsFor.id)) toggleSelected(actionsFor.id);
+                  setActionsFor(null);
+                }}
+              >
+                Select for export
+              </button>
+            </div>
+            <p className="text-[11.8px] text-[var(--text-3)]">
+              The local reference is generated by this app ({actionsFor.id}). It is not a WhatsApp message id and only identifies this record inside this imported archive. Marks live in memory
+              {storageMode === "indexeddb" ? " and in this browser's storage (not encrypted)" : " and disappear when you close the tab"}.
+            </p>
+          </div>
+        ) : null}
+      </Sheet>
+
+      <Sheet open={markedSheet} onClose={() => setMarkedSheet(false)} title="Marked messages" description="Pinned, favorite and bookmarked records in this conversation">
+        <div className="space-y-3">
+          <div className="flex gap-2" role="group" aria-label="Mark type">
+            {(["pin", "favorite", "bookmark"] as const).map((kind) => {
+              const count = kind === "pin" ? docMarks.pins.length : kind === "favorite" ? docMarks.favorites.length : docMarks.bookmarks.length;
+              return (
+                <button key={kind} type="button" className="chip" aria-pressed={markedTab === kind} onClick={() => setMarkedTab(kind)}>
+                  {kind === "pin" ? "Pinned" : kind === "favorite" ? "Favorites" : "Bookmarks"} ({count})
+                </button>
+              );
+            })}
+          </div>
+          <ul className="space-y-1.5">
+            {(markedTab === "pin" ? docMarks.pins : markedTab === "favorite" ? docMarks.favorites : docMarks.bookmarks).map((id) => {
+              const m = messageById.get(id);
+              if (!m) return null;
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className="w-full rounded-[var(--radius-sm)] border border-[var(--line)] px-3 py-2 text-left hover:bg-[var(--surface-2)]"
+                    onClick={() => {
+                      setMarkedSheet(false);
+                      jumpTo(id);
+                    }}
+                  >
+                    <span className="block text-[11.8px] text-[var(--text-3)]">
+                      {m.senderName ?? "System"} · {m.timestampIso ? m.timestampIso.slice(0, 16).replace("T", " ") : m.rawTimestamp}
+                    </span>
+                    <span className="block text-[13px]">{messageExcerpt(m, 140) || "(no text)"}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </Sheet>
 
       {/* -------------------------------------------------------------- day nav */}
       <Sheet open={daySheet} onClose={() => setDaySheet(false)} title="Jump to date" description={`${buckets.length} distinct days in this export`}>

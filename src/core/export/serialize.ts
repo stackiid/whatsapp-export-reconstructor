@@ -7,7 +7,7 @@
 
 import { SCHEMA_VERSION, type ChatDocument, type ChatMessage } from "../types";
 import { registry } from "../resources";
-import type { ExportOptions } from "./options";
+import { categoryAllowed, exportHeader, exportTitle, mediaAllowed, type ExportOptions } from "./options";
 
 export const EXPORT_FILE_BASE = "conversation";
 
@@ -43,9 +43,12 @@ export function exportFileName(doc: ChatDocument, ext: string, options: ExportOp
   return `${safe || EXPORT_FILE_BASE}-${stamp}-${options.appearance}.${ext}`;
 }
 
-export function toTxt(doc: ChatDocument, messages: ChatMessage[]): string {
+type ExportMeta = Pick<ExportOptions, "title" | "header" | "mediaCategories">;
+
+export function toTxt(doc: ChatDocument, messages: ChatMessage[], meta: ExportMeta = {}): string {
   const lines: string[] = [];
-  lines.push(`# ${doc.title}`);
+  lines.push(`# ${exportTitle(doc, meta)}`);
+  for (const h of exportHeader(meta).split("\n").filter(Boolean)) lines.push(`# ${h}`);
   lines.push(`# Reconstructed locally by WhatsApp Export Reconstructor on ${new Date().toISOString()}`);
   lines.push(`# Source platform: ${doc.sourcePlatform} | Date convention: ${doc.dateConvention} | Records: ${messages.length}`);
   lines.push(`# Participants: ${doc.participants.map((p) => p.displayName).join(", ") || "none identified"}`);
@@ -60,6 +63,7 @@ export function toTxt(doc: ChatDocument, messages: ChatMessage[]): string {
     const who = m.isSystemEvent ? (m.systemActor ? `${m.systemActor} (system)` : "system") : (m.senderName ?? "unknown sender");
     const ts = m.rawTimestamp || m.timestampIso || "undated";
     const attach = m.attachments
+      .filter((a) => categoryAllowed(a, meta))
       .map((a) => `[${a.category}:${a.status}${a.filename ? ` ${a.filename}` : ""}]`)
       .join(" ");
     lines.push(`[${ts}] ${who}: ${m.body}${attach ? ` ${attach}` : ""}`);
@@ -70,7 +74,7 @@ export function toTxt(doc: ChatDocument, messages: ChatMessage[]): string {
   return lines.join("\n");
 }
 
-export function toJson(doc: ChatDocument, messages: ChatMessage[]): string {
+export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportMeta = {}): string {
   const payload = {
     schemaVersion: SCHEMA_VERSION,
     generator: {
@@ -78,6 +82,12 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[]): string {
       processedLocally: true,
       exportedAt: new Date().toISOString(),
       note: "All identifiers prefixed p-/m-/a-/c- are generated locally and are not WhatsApp identifiers.",
+    },
+    export: {
+      title: exportTitle(doc, meta),
+      header: exportHeader(meta) || null,
+      recordCount: messages.length,
+      schemaNote: "schemaVersion identifies the layout of this file; see docs/export-schema.md. Provenance is in conversation.importSummary and conversation.detection; diagnostics are per record and in importSummary.diagnostics.",
     },
     conversation: {
       id: doc.id,
@@ -171,7 +181,7 @@ export async function toHtml(
   const parts: string[] = [];
   parts.push(`<!doctype html><html lang="en"><head><meta charset="utf-8">`);
   parts.push(`<meta name="viewport" content="width=device-width,initial-scale=1">`);
-  parts.push(`<title>${escapeHtml(doc.title)} — reconstructed chat</title>`);
+  parts.push(`<title>${escapeHtml(exportTitle(doc, options))} — reconstructed chat</title>`);
   parts.push(`<style>
 :root{color-scheme:${dark ? "dark" : "light"}}
 *{box-sizing:border-box}
@@ -199,7 +209,9 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
 .legend{margin-top:8px}
 </style></head><body><div class="wrap">`);
 
-  parts.push(`<header class="doc"><h1>${escapeHtml(doc.title)}</h1>`);
+  parts.push(`<header class="doc"><h1>${escapeHtml(exportTitle(doc, options))}</h1>`);
+  const headerText = exportHeader(options);
+  if (headerText) parts.push(`<div class="meta" style="white-space:pre-wrap">${escapeHtml(headerText)}</div>`);
   parts.push(`<div class="meta">${doc.kind === "group" ? "Group conversation" : doc.kind === "direct" ? "One-to-one conversation" : "Conversation type not determinable"} · ${messages.length.toLocaleString()} records · ${doc.participants.length} participant(s)</div>`);
   parts.push(`<div class="meta">Source platform: ${doc.sourcePlatform} · date convention: ${doc.dateConvention} · encoding: ${doc.importSummary.encoding}</div>`);
   parts.push(`<div class="meta">Participants: ${escapeHtml(doc.participants.map((p) => p.displayName).join(", ") || "none identified")}</div></header>`);
@@ -225,7 +237,7 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
       const cls = a.status === "matched" ? "att" : `att ${a.status}`;
       let inner = "";
       const entry = a.entryId ? doc.messages.length >= 0 ? findEntry(a.entryId) : null : null;
-      if (options.includeMedia && a.status !== "missing" && entry) {
+      if (mediaAllowed(a, options) && a.status !== "missing" && entry) {
         const dataUrl = await registry.getDataUrl(entry);
         if (dataUrl) {
           embeddedMedia += 1;
@@ -240,8 +252,10 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
             inner = `<a href="${dataUrl}" download="${escapeHtml(a.filename)}">Download ${escapeHtml(a.filename)}</a>`;
           }
         } else {
-          skippedMedia.push(a.filename || entry.name);
+          skippedMedia.push(`${a.filename || entry.name} (larger than the embedding limit or could not be read)`);
         }
+      } else if (options.includeMedia && a.status !== "missing" && entry && !categoryAllowed(a, options)) {
+        inner = "";
       }
       parts.push(
         `<div class="${cls}">${inner}<div>${escapeHtml(a.filename || `${a.category} attachment`)} · ${a.status}${a.status === "missing" ? ` — ${escapeHtml(a.statusReason)}` : ""}</div></div>`,
@@ -269,4 +283,41 @@ export function registerEntryLookup(fn: (id: string) => import("../types").Archi
 }
 function findEntry(id: string) {
   return entryLookup ? entryLookup(id) : null;
+}
+
+export function describeSelection(doc: ChatDocument, options: ExportOptions): string {
+  const sel = options.selection;
+  const day = (ms?: number) => (ms === undefined ? "open" : new Date(ms).toISOString().slice(0, 10));
+  switch (sel.mode) {
+    case "all":
+      return "entire conversation";
+    case "date-range":
+      return `date range ${day(sel.dateFrom)} to ${day(sel.dateTo)} (wall-clock dates as written in the export)`;
+    case "participants": {
+      const names = (sel.participantIds ?? []).map((id) => doc.participants.find((p) => p.id === id)?.displayName ?? id);
+      return `participants: ${names.join(", ") || "none selected"}`;
+    }
+    case "selected":
+      return `${(sel.messageIds ?? []).length} individually selected or search-result records`;
+  }
+}
+
+/** Plain-text export summary used in the ZIP bundle and shown before download. */
+export function buildExportSummary(doc: ChatDocument, messages: ChatMessage[], options: ExportOptions, generatedAt = new Date()): string[] {
+  const cats = options.mediaCategories && options.mediaCategories.length > 0 ? options.mediaCategories.join(", ") : "all";
+  const first = messages.find((m) => m.timestampIso)?.timestampIso;
+  const last = [...messages].reverse().find((m) => m.timestampIso)?.timestampIso;
+  const attachments = messages.reduce((n, m) => n + m.attachments.length, 0);
+  return [
+    `Title: ${exportTitle(doc, options)}`,
+    ...(exportHeader(options) ? [`Header: ${exportHeader(options).replace(/\n/g, " / ")}`] : []),
+    `Source conversation: ${doc.title} (local id ${doc.id}; not a WhatsApp identifier)`,
+    `Selection: ${describeSelection(doc, options)}`,
+    `Records exported: ${messages.length} of ${doc.messages.length}`,
+    `Observed range in export: ${first ?? "n/a"} to ${last ?? "n/a"}`,
+    `System events: ${options.includeSystemEvents ? "included" : "excluded"}`,
+    `Media: ${options.includeMedia ? `included (categories: ${cats})` : "not included"}; attachment references in selection: ${attachments}`,
+    `Generated locally: ${generatedAt.toISOString()}`,
+    "This summary describes the selection only. It does not certify that the source export is complete or authentic.",
+  ];
 }

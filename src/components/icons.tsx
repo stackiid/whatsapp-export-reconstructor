@@ -309,3 +309,9 @@ export const IconFileWarning = (p: IconProps) => (
     <circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none" />
   </Base>
 );
+
+export const IconChart = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />
+  </Base>
+);

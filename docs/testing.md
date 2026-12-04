@@ -19,6 +19,20 @@ npx oxlint src tests --config oxlint.json
 npx playwright test tests/e2e
 ```
 
+## Additional suites (improvement phases)
+
+| File | Tests | Coverage |
+| --- | --- | --- |
+| `tests/unit/phase1.test.ts` | 22 | SHA-256 vectors and failure reasons, archive-scoped ids, probable duplicates, corrupt/bomb/oversize/total-size limits, import identity, cancellation cleanup, adapter registry, schema migration, health report |
+| `tests/unit/store-multi-archive.test.ts` | 6 | batch import, duplicate skip, failed archive recorded, append, remove one archive, clear, single-failure state, cancellation |
+| `tests/unit/phase2-core.test.ts` | 41 | highlight offsets (invisible marks, accents, ligatures, emoji), search filters and phrases, workspace search, snippets, history, marks, library sort/filter, analytics invariants and caveats, CSV round trip and formula neutralization, export options, ZIP manifest with SHA-256, parser regression for sender attribution |
+| `tests/unit/phase2-ui.test.tsx` | 17 | analytics charts and table alternatives, library controls, reader actions and marks, search scope, export options, storage panel, store flows |
+
+The screen tests render static markup. zustand serves its *initial* state during
+server rendering, so `phase2-ui.test.tsx` copies the current state into the
+initial-state object before rendering (`ssr()` helper). Effects, layout, real
+clipboard and IndexedDB behavior need a browser and are not covered here.
+
 ## What the suite covers
 
 `tests/unit/core.test.ts` — 69 tests over the React-free core:
