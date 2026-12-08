@@ -324,7 +324,7 @@ export function MessageRow({
             {message.timestampIso ? message.timestampIso.slice(11, 16) : message.rawTimestamp || "no timestamp"}
           </span>
           {onOpenActions ? (
-            <button type="button" className="ml-1 rounded px-1 text-[15px] leading-none opacity-70 hover:opacity-100 focus-visible:opacity-100" onClick={onOpenActions} aria-label="Message actions" aria-haspopup="dialog">
+            <button type="button" className="ml-1 inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded text-[16px] leading-none opacity-80 hover:opacity-100 focus-visible:opacity-100" onClick={onOpenActions} aria-label="Message actions" aria-haspopup="dialog">
               ⋯
             </button>
           ) : null}

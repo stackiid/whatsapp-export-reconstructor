@@ -7,6 +7,7 @@
 
 import { SCHEMA_VERSION, type ChatDocument, type ChatMessage } from "../types";
 import { registry } from "../resources";
+import { safeDownloadName } from "./filenames";
 import { categoryAllowed, exportHeader, exportTitle, mediaAllowed, type ExportOptions } from "./options";
 
 export const EXPORT_FILE_BASE = "conversation";
@@ -181,6 +182,9 @@ export async function toHtml(
   const parts: string[] = [];
   parts.push(`<!doctype html><html lang="en"><head><meta charset="utf-8">`);
   parts.push(`<meta name="viewport" content="width=device-width,initial-scale=1">`);
+  // The exported file carries no script and may only load its own embedded data: media.
+  parts.push(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`);
+  parts.push(`<meta name="referrer" content="no-referrer">`);
   parts.push(`<title>${escapeHtml(exportTitle(doc, options))} — reconstructed chat</title>`);
   parts.push(`<style>
 :root{color-scheme:${dark ? "dark" : "light"}}
@@ -249,10 +253,10 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
           } else if (mime.startsWith("audio/")) {
             inner = `<audio controls src="${dataUrl}"></audio>`;
           } else {
-            inner = `<a href="${dataUrl}" download="${escapeHtml(a.filename)}">Download ${escapeHtml(a.filename)}</a>`;
+            inner = `<a href="${dataUrl}" download="${escapeHtml(safeDownloadName(a.filename))}">Download ${escapeHtml(a.filename)}</a>`;
           }
         } else {
-          skippedMedia.push(`${a.filename || entry.name} (larger than the embedding limit or could not be read)`);
+          skippedMedia.push(`${a.filename || "attachment"} (larger than the embedding limit or could not be read)`);
         }
       } else if (options.includeMedia && a.status !== "missing" && entry && !categoryAllowed(a, options)) {
         inner = "";
@@ -302,6 +306,8 @@ export function describeSelection(doc: ChatDocument, options: ExportOptions): st
   }
 }
 
+export const EXPORT_SUMMARY_DISCLAIMER = "This summary describes the selection only. It does not certify that the source export is complete or authentic.";
+
 /** Plain-text export summary used in the ZIP bundle and shown before download. */
 export function buildExportSummary(doc: ChatDocument, messages: ChatMessage[], options: ExportOptions, generatedAt = new Date()): string[] {
   const cats = options.mediaCategories && options.mediaCategories.length > 0 ? options.mediaCategories.join(", ") : "all";
@@ -318,6 +324,6 @@ export function buildExportSummary(doc: ChatDocument, messages: ChatMessage[], o
     `System events: ${options.includeSystemEvents ? "included" : "excluded"}`,
     `Media: ${options.includeMedia ? `included (categories: ${cats})` : "not included"}; attachment references in selection: ${attachments}`,
     `Generated locally: ${generatedAt.toISOString()}`,
-    "This summary describes the selection only. It does not certify that the source export is complete or authentic.",
+    EXPORT_SUMMARY_DISCLAIMER,
   ];
 }

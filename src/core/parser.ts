@@ -33,10 +33,13 @@ import {
 const MEDIA_EXT =
   "jpg|jpeg|png|gif|webp|heic|bmp|mp4|mov|m4v|3gp|webm|opus|ogg|mp3|m4a|aac|wav|amr|pdf|docx?|xlsx?|pptx?|csv|rtf|vcf|txt|zip|epub|apk|sticker";
 
-const ATTACHED_RE = /<attached:\s*([^>]+?)\s*>/gi;
+// Every pattern below is bounded so a hostile or accidental very long line cannot cause quadratic backtracking.
+const ATTACHED_RE = /<attached:[ \t]{0,8}([^>\n]{1,255}?)[ \t]{0,8}>/gi;
+const NAME_CHARS = String.raw`[\p{L}\p{N}_\-.()\[\]{}+&%$#@!~^ ]`;
 const FILE_ATTACHED_RE = new RegExp(
-  String.raw`([A-Za-z0-9_\-.()\[\]{}+&%$#@!~^ ]+?\.(?:${MEDIA_EXT}))\s*\(file attached\)`,
-  "gi",
+  // Start only at the beginning of a word and allow at most 255 characters, which keeps matching linear in the line length.
+  String.raw`(?<![\p{L}\p{N}_\-.()\[\]{}+&%$#@!~^])(${NAME_CHARS}{1,255}?\.(?:${MEDIA_EXT}))[ \t]{0,8}\(file attached\)`,
+  "giu",
 );
 const BARE_FILE_RE = new RegExp(String.raw`^([A-Za-z0-9_\-.()\[\]+ ]{1,160}\.(?:${MEDIA_EXT}))$`, "i");
 const OMITTED_RE = new RegExp(

@@ -118,6 +118,7 @@ export default function Landing() {
       <input
         ref={inputRef}
         type="file"
+        aria-label="Choose WhatsApp export ZIP files"
         multiple
         accept=".zip,application/zip,application/x-zip-compressed"
         className="sr-only"

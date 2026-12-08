@@ -12,6 +12,7 @@ import type { ArchiveEntry, ChatDocument, ChatMessage } from "../types";
 import { exportTitle, mediaAllowed, type ExportOptions } from "./options";
 import { buildExportSummary, toJson, toTxt, toHtml } from "./serialize";
 import { toCsv } from "./csv";
+import { safeDownloadName } from "./filenames";
 import { sha256OfBlob } from "../integrity";
 
 const enc = new TextEncoder();
@@ -245,7 +246,7 @@ export async function buildZipBundle(input: ZipBundleInput): Promise<ZipBundleRe
 
   let mediaIncluded = 0;
   const mediaSkipped: string[] = [];
-  const mediaFiles: { path: string; sizeBytes: number; sha256: string | null; originalPath: string }[] = [];
+  const mediaFiles: { path: string; sizeBytes: number; sha256: string | null; originalPath: string | null }[] = [];
   if (options.includeMedia) {
     const wanted = new Map<string, ArchiveEntry>();
     for (const m of messages) {
@@ -261,16 +262,20 @@ export async function buildZipBundle(input: ZipBundleInput): Promise<ZipBundleRe
       if (input.shouldCancel?.()) throw new Error("Export cancelled");
       const blob = await registry.getBlob(entry);
       done += 1;
-      input.onProgress?.(done, total, `Copying ${entry.name}`);
+      const anonymous = options.anonymizeMediaNames === true;
+      const label = anonymous ? `attachment ${done}` : entry.name;
+      input.onProgress?.(done, total, `Copying ${label}`);
       if (!blob) {
-        mediaSkipped.push(`${entry.name} (could not be extracted)`);
+        mediaSkipped.push(`${label} (could not be extracted)`);
         continue;
       }
-      const uniqueName = uniquePath(zip, `media/${entry.name}`, done);
+      const ext = anonymous ? (entry.extension ? `.${entry.extension.replace(/[^a-z0-9]/gi, "").slice(0, 8)}` : "") : "";
+      const baseName = anonymous ? `attachment-${String(done).padStart(4, "0")}${ext}` : safeDownloadName(entry.name, `attachment-${done}`);
+      const uniqueName = uniquePath(zip, `media/${baseName}`, done);
       zip.file(uniqueName, blob);
       mediaIncluded += 1;
       const hashed = await sha256OfBlob(blob);
-      mediaFiles.push({ path: uniqueName, sizeBytes: blob.size, sha256: hashed.sha256 ?? null, originalPath: entry.path });
+      mediaFiles.push({ path: uniqueName, sizeBytes: blob.size, sha256: hashed.sha256 ?? null, originalPath: anonymous ? null : entry.path });
     }
   }
 

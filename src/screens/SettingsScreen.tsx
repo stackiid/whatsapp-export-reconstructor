@@ -355,7 +355,8 @@ export function PrivacyView() {
           "The archive you select is read with the browser File API and processed inside this tab. There is no upload endpoint, no server function and no remote processing of chat content.",
           "Text is decoded locally, parsed into records, and rendered. Media bytes are extracted on demand, wrapped in temporary object URLs, and displayed by your browser.",
           "Search runs against an in-memory index built from the parsed records. Queries never leave the tab.",
-          "Exports (SVG, PNG, PDF, HTML, JSON, TXT, ZIP) are generated locally and handed to your browser's download manager.",
+          "Exports (SVG, PNG, PDF, HTML, JSON, TXT, CSV, ZIP and the documentation bundle) are generated locally and handed to your browser's download manager.",
+          "Hashes (SHA-256) of the archive and of exported files are calculated locally with your browser's Web Crypto. A hash identifies exact bytes; it does not show who created a file or that its content is genuine.",
         ]}
       />
 
@@ -373,8 +374,18 @@ export function PrivacyView() {
         items={[
           "No cookies are set. No analytics, telemetry, crash reporting or advertising library is included.",
           "By default the session is memory-only: parsed records and object URLs live for the lifetime of the tab and disappear on reload or close.",
-          "If you explicitly switch on “Keep in this browser”, the archive file you selected is stored in IndexedDB so a reload can restore the session. IndexedDB is browser storage, not an encrypted vault. Anyone with access to this browser profile, or a malicious extension running in it, could read that data.",
+          "If you explicitly switch on “Keep in this browser”, the archive file you selected (one archive; sessions with several archives stay in memory) is stored in IndexedDB so a reload can restore the session, together with your pins, favorites, bookmarks, reading positions and, only if you also switched it on, your search history. IndexedDB is browser storage, not an encrypted vault. Anyone with access to this browser profile, or a malicious extension running in it, could read that data.",
+          "Records you mark for text removal in redacted exports are never stored; they exist for the current session only.",
           "Switching back to memory-only, or using “Delete stored archive now”, removes the stored copy.",
+        ]}
+      />
+
+      <H>Redaction and documentation bundles</H>
+      <UL
+        items={[
+          "Redaction is applied to a copy, only for the rules you choose, and cannot be reversed from the exported files. Internal ids that embed a hash of the original text are replaced by sequence numbers.",
+          "Before a redacted file is handed to you, the generated output is re-read and the download is refused if a value you chose to protect is still present. This check looks for the exact values and patterns you selected; it cannot find nicknames, misspellings, text inside images or the content of media files.",
+          "A documentation bundle records how its files were produced from the supplied archive (archive hash, parser version, selection, redaction counts, file hashes). It states nothing about whether the conversation is accurate or complete, and it is not a statement about legal or institutional acceptability.",
         ]}
       />
 

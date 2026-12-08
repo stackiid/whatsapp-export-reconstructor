@@ -28,6 +28,14 @@ npx playwright test tests/e2e
 | `tests/unit/phase2-core.test.ts` | 41 | highlight offsets (invisible marks, accents, ligatures, emoji), search filters and phrases, workspace search, snippets, history, marks, library sort/filter, analytics invariants and caveats, CSV round trip and formula neutralization, export options, ZIP manifest with SHA-256, parser regression for sender attribution |
 | `tests/unit/phase2-ui.test.tsx` | 17 | analytics charts and table alternatives, library controls, reader actions and marks, search scope, export options, storage panel, store flows |
 
+| `tests/unit/phase3-redaction-evidence.test.ts` | 27 | pattern finders, redaction rules, id re-keying, disclosure scan, every text format and the bundles, documentation bundle contents, hashes, neutral wording, cancellation |
+| `tests/unit/phase3-adapters.test.ts` | 15 | registration requirements, deterministic selection, review references exist, generic UI stays platform-neutral |
+| `tests/unit/security.test.ts` | 41 | static source audit, hostile HTML/SVG/CSV, file names, malicious archives, parser resilience and fuzzing, object URLs, storage (with an in-memory IndexedDB double) |
+| `tests/unit/accessibility.test.tsx` | 16 | computed WCAG contrast for all themes, stylesheet rules, markup scan of every screen |
+| `tests/unit/phase3-ui.test.tsx` | 4 | redaction and documentation controls, session-only redaction marks |
+| `tests/unit/verify-dist.test.ts` | 8 | the post-build verification script |
+| `tests/perf/benchmark.test.ts` | opt-in | `RUN_BENCH=1`; writes `docs/reports/performance-results.json` when `BENCH_OUT` is set |
+
 The screen tests render static markup. zustand serves its *initial* state during
 server rendering, so `phase2-ui.test.tsx` copies the current state into the
 initial-state object before rendering (`ssr()` helper). Effects, layout, real

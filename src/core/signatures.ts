@@ -108,6 +108,11 @@ export function detectSignature(bytes: Uint8Array): SignatureResult {
     // SVG can carry script: always treated as active content, never rendered inline.
     return { mime: "image/svg+xml", category: "image", activeContent: true, isArchive: false, label: "SVG (active content, not rendered)" };
   }
+  const markup = ascii(bytes, 0, Math.min(bytes.length, 64)).trimStart().toLowerCase();
+  if (/^(<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]|<script[\s>]|<iframe[\s>]|<meta[\s>]|<link[\s>]|<form[\s>])/.test(markup)) {
+    // HTML can carry script. Never rendered inline and never presented as media.
+    return { mime: "text/html", category: undefined, activeContent: true, isArchive: false, label: "HTML (active content, not rendered)" };
+  }
   if (looksLikeText(bytes)) {
     return { mime: "text/plain", category: undefined, activeContent: false, isArchive: false, label: "Plain text" };
   }

@@ -50,9 +50,11 @@ digit, which keeps scanning of very large exports linear.
   `missed voice`, `end-to-end encrypted`, `security code`, `deleted this
   message`, `this group`, …) → treated as a group event even when a colon exists
 
-Group-scope rules are tested against the whole remainder **before** the sender
-split, so a system sentence that happens to contain a colon cannot be mistaken
-for a name.
+Group-scope rules are tested against the whole remainder, and they classify the
+line as a system event only when the split is not confident or the sender token
+itself reads like an event. A confidently split `Sender: body` line stays a normal
+message even if its body ends like a group event (`Bob: I think she left`). This
+was a defect before improvement Phase 2 and is covered by regression tests.
 
 Bodies containing colons and times (`Meet at 12:30 tomorrow`) parse correctly
 because only the first delimiter is used. This is covered by a test.

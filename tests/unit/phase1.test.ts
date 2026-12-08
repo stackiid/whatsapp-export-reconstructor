@@ -200,6 +200,13 @@ describe("platform adapter registry", () => {
     id: "test-platform",
     label: "Test",
     version: "0.0.1",
+    status: "experimental",
+    review: {
+      ...Object.fromEntries(
+        ["sampleFormatDocumentation", "deterministicDetection", "parserSpecification", "normalizationMapping", "unsupportedFieldBehavior", "privacyReview", "securityReview", "unitFixtures", "regressionTests", "compatibilityReport"].map((k) => [k, { ref: "x", summary: "y" }]),
+      ),
+      legalAndTermsReview: { ref: "x", summary: "y", reviewedBy: "test", reviewedOn: "2026-01-01" },
+    } as unknown as PlatformAdapter["review"],
     scoreTextEntry: (entry) => ({ entry, score: entry.name === "special.json" ? 500 : 0, reasons: [] }),
     sampleRecognition: () => ({ hits: 0, samples: 0 }),
     parse: (input) => whatsappAdapter.parse(input),

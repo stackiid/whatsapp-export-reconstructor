@@ -17,6 +17,17 @@ const MARGIN = 44;
 const FOOTER_H = 34;
 const RUNNING_HEADER_H = 30;
 const MAX_BUBBLE_WIDTH_RATIO = 0.78;
+/**
+ * XML 1.0 forbids most C0 control characters, U+FFFE/U+FFFF and unpaired surrogates.
+ * One such character in a message would make the whole SVG fail to open, so they are
+ * removed (or replaced by U+FFFD for unpaired surrogates) at the serialization boundary.
+ */
+export function stripXmlInvalid(value: string): string {
+  return value
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd");
+}
+
 const BODY_FONT = '"IBM Plex Sans", Helvetica, Arial, sans-serif';
 const DISPLAY_FONT = '"Bricolage Grotesque", "IBM Plex Sans", Helvetica, Arial, sans-serif';
 
@@ -45,8 +56,8 @@ function paletteFor(options: ExportOptions): Palette {
     : { page: "#f6f8f7", bubbleIn: "#ffffff", bubbleOut: "#e6f4ef", text: "#0b141a", meta: "#5b6b67", chip: "#ffffff", rule: "#e2e8e5", mediaBox: "#f2f6f4" };
 }
 
-const esc = (v: string): string =>
-  v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+export const escapeXml = (v: string): string =>
+  stripXmlInvalid(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 function ctx(): CanvasRenderingContext2D {
@@ -106,7 +117,7 @@ class PageBuilder {
   }
   text(x: number, y: number, value: string, size: number, weight: number, fill: string, anchor: "start" | "middle" | "end" = "start", family = BODY_FONT) {
     this.ops.push(
-      `<text x="${round(x)}" y="${round(y)}" font-family='${family}' font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}" xml:space="preserve">${esc(value)}</text>`,
+      `<text x="${round(x)}" y="${round(y)}" font-family='${family}' font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}" xml:space="preserve">${escapeXml(value)}</text>`,
     );
   }
   image(x: number, y: number, w: number, h: number, href: string, radius = 6) {
@@ -264,9 +275,9 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
             });
             continue;
           }
-          skippedMedia.push(a.filename || entry.name);
+          skippedMedia.push(a.filename || "attachment");
         } else {
-          skippedMedia.push(`${a.filename || entry.name} (not embeddable in vector output)`);
+          skippedMedia.push(`${a.filename || "attachment"} (not embeddable in vector output)`);
         }
       }
       const label = a.filename || `${a.category} attachment`;

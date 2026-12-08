@@ -148,3 +148,35 @@ the app itself.
 
 No domain, organisation, address or contact e-mail has been invented anywhere in
 this project.
+
+
+## Verifying a build
+
+```
+npx vite build --base=/<repository>/
+npm run verify:dist -- dist --base=/<repository>/
+```
+
+`scripts/verify-dist.mjs` reads `dist/`. It fails on: a source map, a remote URL that is not
+on the inert allow-list, a secret-looking string, another-origin load in `index.html`, a
+root-absolute reference that cannot work under the stated base, a root-absolute manifest
+`start_url`, `scope` or icon, and a missing `lang` or viewport. It warns about unreplaced
+placeholders, a missing `404.html`, build-machine paths and network-capable globals in bundled
+code. It cannot prove that no request happens at runtime; the Playwright network-contract spec
+does that (`npm run test:e2e`, and `npm run test:e2e:subpath` for a base path).
+
+## Content-Security-Policy (not enabled)
+
+GitHub Pages cannot send headers, so a policy would be a `<meta http-equiv>` tag. A candidate
+for this build, which inlines its script and styles:
+
+```
+default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:;
+connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'
+```
+
+It is **not** applied, because it has not been tested against a production build and a wrong
+policy would break the app silently. To adopt it: add it to `index.html` for production only
+(the dev server needs a WebSocket), run `npm run test:e2e`, and confirm the network-contract
+spec reports no console CSP violations (including for PDF and media viewers).

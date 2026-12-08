@@ -22,7 +22,10 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | Search | Unicode- and case-insensitive, quoted phrases, filters by participant / date range / type / media state |
 | Views | WhatsApp-faithful and Modern presentations, light and dark themes, same normalized data |
 | Gallery | Category tabs with real counts, plus separate missing and unreferenced sections |
-| Export | SVG, PNG, PDF, self-contained HTML, JSON, TXT and a ZIP bundle with the original media bytes |
+| Export | SVG, PNG, PDF, self-contained HTML, JSON, TXT, CSV, a ZIP bundle with the original media bytes, and a documentation bundle (numbered transcript, processing record, SHA-256 manifest) |
+| Redaction | Optional, applied to a copy: participant names, phone numbers, emails, chosen records, a date range, chosen attachments, source file names; output is re-scanned before download |
+| Analytics | Deterministic counts with stated limits; every chart has a table alternative |
+| Multi-archive | Several ZIPs per session, SHA-256 duplicate detection, per-archive health report |
 | Storage | Memory-only by default; IndexedDB is an explicit opt-in with a one-tap delete |
 
 ## What it cannot do
@@ -30,6 +33,9 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 - Recover deleted messages, reactions, read receipts, delivery states or original WhatsApp message ids — exports do not contain them.
 - Open backups (`.db`, `.crypt14`) or single-message shares.
 - Guarantee codec playback: AMR, HEIC and some MP4 profiles have no browser-native decoder. Files remain downloadable, unmodified.
+- Certify anything. Hashes identify bytes; they do not show who made a file or that its content is genuine, and nothing here is a statement about legal or institutional acceptability.
+- Guarantee that redaction found everything. It removes what you select and what its patterns find; nicknames, misspellings, text in images and media content are not covered.
+- Support any platform other than WhatsApp. No other adapter exists (see the [adapter contract](docs/adapter-contract.md)).
 - Resolve an ambiguous date convention on its own. If no sampled date has a component above 12, day and month are indistinguishable, so the app flags it and asks.
 
 ---
@@ -100,12 +106,17 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 - [Export formats](docs/export-formats.md)
 - [Deployment (GitHub Pages, Vercel, Netlify)](docs/deployment.md)
 - [Testing](docs/testing.md)
+- [Capability and compatibility matrix](docs/compatibility.md)
+- [Adapter contract](docs/adapter-contract.md) and the [WhatsApp adapter record](docs/adapters/whatsapp.md)
+- [Export schema reference](docs/export-schema.md)
+- [Security review](docs/reports/security-review.md), [accessibility review](docs/reports/accessibility.md), [performance measurements](docs/reports/performance.md)
+- [Release checklist](docs/release-checklist.md) (nothing is signed off)
 - [Phase report, verification status and known issues](docs/reports/phase-report.md)
 - Privacy policy and Terms are in the app (Settings → Privacy / Terms) and mirrored in `docs/`.
 
 ## Privacy
 
-Default mode keeps everything in tab memory. No network request carries your data; the only requests the page makes are for its own static assets, and fonts are inlined into the build. IndexedDB persistence is opt-in and stores only the archive you selected — browser storage is not an encrypted vault. See the in-app privacy policy for the full statement.
+Default mode keeps everything in tab memory. No network request carries your data; the only requests the page makes are for its own static assets, and fonts are inlined into the build. IndexedDB persistence is opt-in and stores the archive you selected (one archive), plus pins, bookmarks, reading positions and, if switched on, search history — browser storage is not an encrypted vault. See the in-app privacy policy for the full statement.
 
 ## License
 

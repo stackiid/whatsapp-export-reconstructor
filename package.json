@@ -10,7 +10,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src tests --config oxlint.json",
-    "test:e2e": "playwright test tests/e2e"
+    "test:e2e": "playwright test tests/e2e",
+    "verify:dist": "node scripts/verify-dist.mjs",
+    "test:e2e:subpath": "playwright test tests/e2e -c playwright.subpath.config.ts"
   },
   "dependencies": {
     "clsx": "2.1.1",

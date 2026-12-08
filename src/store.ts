@@ -98,6 +98,8 @@ interface AppState extends SessionData {
   overrides: Record<string, PerSourceOverride>;
 
   marks: MarksState;
+  /** Message ids whose text is removed in redacted exports. Session-only; never persisted. */
+  redactMessageIds: string[];
   searchScope: "active" | "all";
   /** Folded search terms highlighted in the reader after jumping from a search result. */
   readerHighlight: string[];
@@ -141,6 +143,8 @@ interface AppState extends SessionData {
   setToast: (toast: AppState["toast"]) => void;
   setOverride: (sourcePath: string, override: PerSourceOverride) => void;
 
+  toggleRedactMessage: (messageId: string) => void;
+  clearRedactMessages: () => void;
   toggleMarkOn: (kind: MarkKind, messageId: string) => void;
   setReadingPosition: (messageId: string) => void;
   setSearchScope: (scope: "active" | "all") => void;
@@ -185,6 +189,7 @@ export const useApp = create<AppState>()((set, get) => ({
   meId: undefined,
   overrides: {},
   marks: {},
+  redactMessageIds: [],
   searchScope: "active",
   readerHighlight: [],
   rememberSearches: false,
@@ -274,6 +279,10 @@ export const useApp = create<AppState>()((set, get) => ({
     cancelRef = true;
     set({ cancelRequested: true });
   },
+
+  toggleRedactMessage: (messageId) =>
+    set((s) => ({ redactMessageIds: s.redactMessageIds.includes(messageId) ? s.redactMessageIds.filter((id) => id !== messageId) : [...s.redactMessageIds, messageId] })),
+  clearRedactMessages: () => set({ redactMessageIds: [] }),
 
   toggleMarkOn: (kind, messageId) => {
     const convId = get().activeConversationId;
@@ -505,7 +514,8 @@ export const useApp = create<AppState>()((set, get) => ({
     const idx = state.files.findIndex((f) => f.name === record.fileName && f.size === record.fileSize);
     const files = idx >= 0 ? state.files.filter((_, n) => n !== idx) : state.files;
     if (!archives.some((a) => a.status === "imported")) {
-      void get().clearSession();
+      // The stored copy is the archive being removed, so it goes too; otherwise it would reappear on the next visit.
+      void get().clearSession({ alsoClearStorage: state.storageMode === "indexeddb" });
       return;
     }
     const marks = { ...state.marks };
@@ -523,6 +533,7 @@ export const useApp = create<AppState>()((set, get) => ({
       screen: state.screen === "conversation" && state.activeConversationId && gone.has(state.activeConversationId) ? "library" : state.screen,
       toast: { text: `Removed ${record.fileName} from this session.`, tone: "ok" },
     });
+    persistMarks(get);
   },
 
   reparse: async () => {
@@ -557,6 +568,7 @@ export const useApp = create<AppState>()((set, get) => ({
       meId: undefined,
       overrides: {},
       marks: {},
+      redactMessageIds: [],
       searchHistory: [],
       selectMode: false,
       selectedIds: [],

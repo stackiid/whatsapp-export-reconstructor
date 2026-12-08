@@ -91,6 +91,7 @@ export async function clearStored(): Promise<void> {
       tx.objectStore(STATE_STORE).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
     });
     db.close();
   } catch {

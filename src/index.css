@@ -37,7 +37,7 @@
   --line-strong: #c6d2cd;
   --text: #0b141a;
   --text-2: #42504c;
-  --text-3: #6b7a75;
+  --text-3: #64716d;
 
   --brand: #00806a;
   --brand-bright: #00a884;
@@ -46,9 +46,9 @@
   --brand-soft: #e2f3ed;
   --on-brand: #ffffff;
 
-  --ok: #1f8a4c;
+  --ok: #1c7b44;
   --ok-soft: #e5f4ea;
-  --warn: #a86a06;
+  --warn: #996005;
   --warn-soft: #fbf1de;
   --danger: #b3352b;
   --danger-soft: #fbeae8;
@@ -59,7 +59,8 @@
   --bubble-in: #ffffff;
   --bubble-out: #d9fdd3;
   --chat-text: #111b21;
-  --chat-meta: #667781;
+  --chat-meta: #5c6b74;
+  --chat-meta-out: #5c6b74;
   --chat-chip: #ffffff;
   --tail-in: #ffffff;
   --tail-out: #d9fdd3;
@@ -106,6 +107,7 @@
   --bubble-out: #005c4b;
   --chat-text: #e9edef;
   --chat-meta: #8696a0;
+  --chat-meta-out: #c4ccd1;
   --chat-chip: #182229;
   --tail-in: #202c33;
   --tail-out: #005c4b;
@@ -310,8 +312,8 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: var(--tap);
+  height: var(--tap);
   border-radius: var(--radius);
   border: 1px solid transparent;
   background: transparent;
@@ -490,6 +492,9 @@ textarea {
   font-size: 11px;
   color: var(--chat-meta);
   margin-top: 2px;
+}
+.bubble-out .bubble-meta {
+  color: var(--chat-meta-out);
 }
 .date-chip {
   background: var(--chat-chip);

@@ -106,7 +106,8 @@ export function foldWithMap(text: string): FoldMap {
   for (let i = 0; i < text.length; ) {
     const cp = text.codePointAt(i)!;
     const len = cp > 0xffff ? 2 : 1;
-    const piece = normalizeForKey(text.slice(i, i + len));
+    // ASCII folds to lower case exactly as normalizeForKey would; skipping the full normalization keeps long texts fast.
+    const piece = cp < 128 ? text[i].toLowerCase() : normalizeForKey(text.slice(i, i + len));
     for (let k = 0; k < piece.length; k += 1) {
       starts.push(i);
       ends.push(i + len);

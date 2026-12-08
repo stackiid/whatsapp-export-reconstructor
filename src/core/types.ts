@@ -166,6 +166,8 @@ export interface ChatAttachment {
   statusReason: string;
   size?: number;
   source: "explicit" | "omitted-marker" | "inferred";
+  /** True when the user removed this attachment from an export through redaction. */
+  redacted?: boolean;
 }
 
 export interface ChatMessage {

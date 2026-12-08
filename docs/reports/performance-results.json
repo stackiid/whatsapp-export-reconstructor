@@ -1,0 +1,146 @@
+{
+  "generatedAt": "2026-11-23T10:37:32.564Z",
+  "environment": {
+    "node": "v22.23.5",
+    "platform": "linux/x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 1,
+    "memoryGB": 4,
+    "note": "Node (V8) timings, not browser measurements."
+  },
+  "results": [
+    {
+      "scenario": "parse + normalize",
+      "size": "1,000 records (0.1 MB)",
+      "ms": 33,
+      "heapDeltaMB": 3.8,
+      "rssMB": 79.2
+    },
+    {
+      "scenario": "parse + normalize",
+      "size": "10,000 records (0.8 MB)",
+      "ms": 306,
+      "heapDeltaMB": 17.7,
+      "rssMB": 111.8
+    },
+    {
+      "scenario": "parse + normalize",
+      "size": "100,000 records (8.4 MB)",
+      "ms": 1609,
+      "heapDeltaMB": 119.7,
+      "rssMB": 228.8
+    },
+    {
+      "scenario": "parse + normalize",
+      "size": "250,000 records (21 MB)",
+      "ms": 3983,
+      "heapDeltaMB": 284.3,
+      "rssMB": 488.7
+    },
+    {
+      "scenario": "build search index",
+      "size": "100,000 records",
+      "ms": 222,
+      "heapDeltaMB": 33.6,
+      "rssMB": 553.9
+    },
+    {
+      "scenario": "search: rare term",
+      "size": "100,000 records",
+      "ms": 49,
+      "heapDeltaMB": 6.8,
+      "rssMB": 550.4
+    },
+    {
+      "scenario": "search: very common term",
+      "size": "100,000 records",
+      "ms": 2,
+      "heapDeltaMB": 2.7,
+      "rssMB": 550.4
+    },
+    {
+      "scenario": "search: phrase",
+      "size": "100,000 records",
+      "ms": 38,
+      "heapDeltaMB": 5.8,
+      "rssMB": 550.4
+    },
+    {
+      "scenario": "analytics",
+      "size": "100,000 records",
+      "ms": 208,
+      "heapDeltaMB": 8.4,
+      "rssMB": 550.4
+    },
+    {
+      "scenario": "export TXT",
+      "size": "100,000 records",
+      "ms": 130,
+      "heapDeltaMB": 29.6,
+      "rssMB": 562.8
+    },
+    {
+      "scenario": "export JSON",
+      "size": "100,000 records",
+      "ms": 529,
+      "heapDeltaMB": 155.3,
+      "rssMB": 687.9
+    },
+    {
+      "scenario": "export CSV",
+      "size": "100,000 records",
+      "ms": 358,
+      "heapDeltaMB": 49.7,
+      "rssMB": 719.7
+    },
+    {
+      "scenario": "export HTML (no media)",
+      "size": "10,000 records",
+      "ms": 55,
+      "heapDeltaMB": 18.2,
+      "rssMB": 720.5
+    },
+    {
+      "scenario": "redact names+phones+emails",
+      "size": "100,000 records",
+      "ms": 1869,
+      "heapDeltaMB": 45.3,
+      "rssMB": 728.3
+    },
+    {
+      "scenario": "documentation bundle (no media)",
+      "size": "10,000 records",
+      "ms": 909,
+      "heapDeltaMB": 26.8,
+      "rssMB": 792.8
+    },
+    {
+      "scenario": "import: 2,000 media entries",
+      "size": "1.1 MB zip",
+      "ms": 301,
+      "heapDeltaMB": 10.6,
+      "rssMB": 614.9
+    },
+    {
+      "scenario": "import: nested ZIP",
+      "size": "2 levels",
+      "ms": 71,
+      "heapDeltaMB": 13.1,
+      "rssMB": 606.4
+    },
+    {
+      "scenario": "import: 250,000-record text",
+      "size": "3.6 MB zip",
+      "ms": 4900,
+      "heapDeltaMB": 282.5,
+      "rssMB": 676.9
+    },
+    {
+      "scenario": "SHA-256",
+      "size": "64 MB",
+      "ms": 566,
+      "heapDeltaMB": 0.9,
+      "rssMB": 908
+    }
+  ]
+}

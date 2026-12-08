@@ -1,6 +1,6 @@
 import type { AttachmentCategory, ChatAttachment, ChatDocument, DateOrder, Platform } from "../types";
 
-export type ExportFormat = "svg" | "png" | "pdf" | "html" | "json" | "txt" | "csv" | "zip";
+export type ExportFormat = "svg" | "png" | "pdf" | "html" | "json" | "txt" | "csv" | "zip" | "documentation";
 
 export type SelectionMode = "all" | "date-range" | "participants" | "selected";
 
@@ -24,6 +24,8 @@ export interface ExportOptions {
   header?: string;
   /** Print "page X of N" in paged layouts (SVG, PNG, PDF). */
   pageNumbers: boolean;
+  /** Set when redaction is active: copied media get neutral names and original paths are omitted. */
+  anonymizeMediaNames?: boolean;
   appearance: "faithful" | "modern";
   theme: "light" | "dark";
   /** PNG/PDF raster scale. 1 = screen, 2 = high resolution, 3 = print. */
@@ -65,6 +67,7 @@ export const FORMAT_INFO: { id: ExportFormat; label: string; kind: string; note:
   { id: "json", label: "JSON", kind: "Data", note: "Normalized schema including detection evidence and diagnostics." },
   { id: "txt", label: "TXT", kind: "Text", note: "Readable transcript preserving source order and line breaks." },
   { id: "csv", label: "CSV", kind: "Table", note: "One row per record, fixed columns, UTF-8 with BOM. Formula-like cells are neutralized." },
+  { id: "documentation", label: "Documentation bundle", kind: "Archive", note: "Numbered transcript, processing record and a manifest with SHA-256 values for the source archive and every file." },
   { id: "zip", label: "ZIP bundle", kind: "Archive", note: "TXT, JSON, CSV, HTML, manifest and the original, unmodified media files." },
 ];
 

@@ -320,6 +320,11 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
             if (ext && sig.mime && !mimeMatchesExtension(sig.mime, ext)) {
               flags.push("signature-mismatch");
               globalFlags.add("signature-mismatch");
+              // Bytes that are not media (HTML, script, text) behind a media extension must not be listed as media.
+              if (!sig.category && !sig.isArchive && sig.mime !== "text/plain") {
+                kind = "unknown";
+                category = undefined;
+              }
             }
             if (sig.isArchive) kind = "archive";
             else if (sig.mime === "text/plain") kind = "text";

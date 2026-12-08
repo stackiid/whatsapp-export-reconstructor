@@ -10,6 +10,35 @@ Delivery state: Phases 1-4 scope implemented, Phase 5 partially complete
 (unit + integration suites run; Playwright E2E written but not executed in this
 environment), Phase 6 documentation and static-host assets in place.
 
+### Added (improvement Phase 3: documentation, adapters, hardening)
+
+- Redaction on a copy (participant names, phone numbers, emails, chosen records, date range,
+  chosen attachments, source file names) with a before/after preview, replacement of hash-derived
+  ids by sequence ids, and a re-scan of the generated output that refuses the download if a
+  protected value remains.
+- Documentation bundle: numbered transcript (TXT, JSON, CSV), processing record and
+  `processing-manifest.json` with the source archive SHA-256, parser and schema versions,
+  selection, redaction counts, transformation history and SHA-256 of every file. Neutral wording.
+- Adapter registration now requires an eleven-item review record; only verified adapters are
+  described as supported; selection is deterministic regardless of entry order.
+- `scripts/verify-dist.mjs` (`npm run verify:dist`), a subpath Playwright config and a
+  network-contract e2e spec (written, not run).
+- Opt-in benchmark suite and measured results (`docs/reports/performance.md`).
+- Security, accessibility, compatibility and release-checklist documents.
+
+### Fixed
+
+- Parsing was quadratic on long lines: one 200 KB message took 34 s. Attachment patterns are
+  bounded; they also now accept non-ASCII file names.
+- HTML or script bytes behind a media extension were listed as media; they are flagged and not rendered.
+- A character that XML 1.0 forbids in a message made the whole SVG export unreadable.
+- Removing the last archive with persistence on left the stored copy in IndexedDB; a storage
+  transaction abort could hang `clearStored`.
+- Colour contrast below 4.5:1 for hint text, success and warning text, and message timestamps;
+  the file input had no accessible name; icon buttons raised to 44 px.
+- Redaction at 100,000 records took 8.2 s and re-ran on every keystroke; now 1.9 s and cached.
+- Export file names, ZIP media names and `download` attributes pass through `safeDownloadName`.
+
 ### Added (improvement Phase 2: workspace, search, analytics, export)
 
 - Library: sort by name, import date, message count or platform; filter by

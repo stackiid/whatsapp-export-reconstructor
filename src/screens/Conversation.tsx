@@ -41,6 +41,8 @@ export default function Conversation() {
   const conversations = useApp((s) => s.conversations);
   const marks = useApp((s) => s.marks);
   const toggleMarkOn = useApp((s) => s.toggleMarkOn);
+  const redactMessageIds = useApp((s) => s.redactMessageIds);
+  const toggleRedactMessage = useApp((s) => s.toggleRedactMessage);
   const setReadingPosition = useApp((s) => s.setReadingPosition);
   const storageMode = useApp((s) => s.storageMode);
   const readerHighlight = useApp((s) => s.readerHighlight);
@@ -449,6 +451,9 @@ export default function Conversation() {
               </button>
               <button type="button" className="btn btn-outline" onClick={() => void copy(messageReference(doc.id, actionsFor.id), "Local reference")}>
                 Copy local reference
+              </button>
+              <button type="button" className="btn btn-outline" aria-pressed={redactMessageIds.includes(actionsFor.id)} onClick={() => toggleRedactMessage(actionsFor.id)}>
+                {redactMessageIds.includes(actionsFor.id) ? "Keep text in exports" : "Remove text in redacted exports"}
               </button>
               <button
                 type="button"
