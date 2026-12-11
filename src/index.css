@@ -100,19 +100,27 @@
   --radius-pill: 999px;
   --tap: 44px;
 
-  /* type scale */
-  --fs-2xs: 11px;
+  /* type scale: four UI sizes + chat. Nothing else is allowed in screens. */
   --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs-base: 15px;
-  --fs-md: 16px;
-  --fs-lg: 18px;
-  --fs-xl: 22px;
-  --fs-2xl: 28px;
+  --fs-sm: 14px;
+  --fs-base: 16px;
+  --fs-lg: 20px;
+  --fs-chat: 15px;
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
-  --fw-bold: 700;
+
+  /* layout rhythm shared by every screen */
+  --wrap: 1120px;
+  --gutter: 20px;
+  --band-y: clamp(56px, 9vw, 104px);
+
+  /* banded sections (landing): deep teal and mint, same in both themes' intent */
+  --band-dark: #111b21;
+  --band-dark-2: #1a252c;
+  --band-ink: #e9edef;
+  --band-ink-2: #b9c4ca;
+  --band-line: #2a3942;
 
   /* motion */
   --dur-fast: 120ms;
@@ -167,6 +175,8 @@
   --doodle: #aebac1;
   --doodle-opacity: 0.06;
   --scrim: rgba(0, 0, 0, 0.62);
+  --band-dark: #0b141a;
+  --band-dark-2: #111b21;
 
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -213,9 +223,9 @@ h2,
 h3,
 h4 {
   font-family: var(--font-display);
-  font-weight: var(--fw-bold);
-  letter-spacing: -0.025em;
-  line-height: 1.1;
+  font-weight: var(--fw-medium);
+  letter-spacing: -0.03em;
+  line-height: 1.08;
   margin: 0;
 }
 button,
@@ -266,7 +276,6 @@ textarea {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
 }
 .panel {
   background: var(--surface-2);
@@ -288,8 +297,8 @@ textarea {
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
   font-weight: var(--fw-semibold);
-  font-size: 14.5px;
-  letter-spacing: -0.005em;
+  font-size: var(--fs-sm);
+  letter-spacing: 0;
   line-height: 1.2;
   cursor: pointer;
   user-select: none;
@@ -358,14 +367,14 @@ textarea {
   color: #fff;
 }
 .btn-sm {
-  min-height: 34px;
-  padding: 0 14px;
-  font-size: 13px;
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: var(--fs-sm);
 }
 .btn-lg {
-  min-height: 56px;
+  min-height: 52px;
   padding: 0 28px;
-  font-size: 16.5px;
+  font-size: var(--fs-base);
 }
 .btn-block {
   width: 100%;
@@ -404,7 +413,7 @@ textarea {
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   line-height: 1.2;
   cursor: pointer;
@@ -440,7 +449,7 @@ textarea {
   gap: 5px;
   padding: 2px 9px;
   border-radius: var(--radius-pill);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -529,7 +538,7 @@ select option {
   margin-bottom: 6px;
 }
 .hint {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   color: var(--text-3);
 }
 
@@ -560,9 +569,12 @@ select option {
 .switch:hover {
   background: var(--text-3);
 }
+/* Fill = WhatsApp Green like every other filled control; the thin --brand
+   outline keeps the on-state boundary above 3:1 against a white surface. */
 .switch[aria-checked="true"],
 .switch[aria-checked="true"]:hover {
-  background: var(--brand);
+  background: var(--action);
+  box-shadow: inset 0 0 0 1.5px var(--brand);
 }
 .switch[aria-checked="true"]::after {
   transform: translateX(20px);
@@ -638,7 +650,7 @@ select option {
   border: 1px solid transparent;
   background: var(--surface);
   color: var(--text);
-  font-size: 13.4px;
+  font-size: var(--fs-sm);
   box-shadow: var(--shadow-3);
 }
 .toast-ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
@@ -691,7 +703,7 @@ select option {
 }
 .bubble-body {
   white-space: pre-wrap;
-  font-size: 14.6px;
+  font-size: var(--fs-chat);
   line-height: 1.42;
 }
 .bubble-meta {
@@ -699,7 +711,7 @@ select option {
   justify-content: flex-end;
   gap: 4px;
   align-items: center;
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   color: var(--chat-meta);
   margin-top: 2px;
 }
@@ -730,7 +742,7 @@ button.date-chip:hover {
   color: var(--chat-meta);
   border-radius: var(--radius);
   padding: 5px 13px;
-  font-size: 12.4px;
+  font-size: var(--fs-xs);
   text-align: center;
   max-width: 86%;
   box-shadow: var(--shadow-1);
@@ -888,15 +900,13 @@ button.date-chip:hover {
 }
 .eyebrow {
   font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--brand);
 }
 .hero-mark {
-  background-image: linear-gradient(transparent 62%, var(--action) 62%, var(--action) 92%, transparent 92%);
-  background-repeat: no-repeat;
-  padding: 0 0.08em;
+  color: var(--brand);
 }
 .dropzone {
   border: 2px dashed var(--line-strong);
@@ -913,6 +923,80 @@ mark.hit {
   color: inherit;
   border-radius: 4px;
   padding: 0 2px;
+}
+
+/* ----------------------------------------------------------- page bands */
+/* One rhythm for every marketing/page section: a centred wrap inside a
+   full-width band. Bands alternate canvas -> deep teal -> mint. */
+.wrap {
+  width: 100%;
+  max-width: var(--wrap);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.band {
+  padding-block: var(--band-y);
+}
+.band-dark {
+  background: var(--band-dark);
+  color: var(--band-ink);
+}
+.band-dark .band-muted {
+  color: var(--band-ink-2);
+}
+.band-dark .eyebrow {
+  color: var(--action);
+}
+.band-mint {
+  background: var(--brand-soft);
+  border-radius: 40px;
+  margin-inline: 12px;
+}
+@media (max-width: 639px) {
+  .band-mint {
+    border-radius: 28px;
+    margin-inline: 8px;
+  }
+}
+.display {
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+.title {
+  font-size: clamp(1.75rem, 4.4vw, 2.5rem);
+  line-height: 1.08;
+}
+.lede {
+  font-size: var(--fs-lg);
+  line-height: 1.45;
+  color: var(--text-2);
+  max-width: 52ch;
+}
+.link-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color var(--dur-base) var(--ease-in-out);
+}
+.link-more:hover {
+  color: var(--brand);
+}
+.band-dark .link-more {
+  color: var(--band-ink);
+}
+.band-dark .link-more:hover {
+  color: var(--action);
 }
 
 /* Keep last: the accessibility test reads everything from this rule on. */

@@ -115,7 +115,7 @@ export default function SettingsScreen() {
             onChange={(value) => void setStorageMode(value as StorageMode)}
           />
           <div className="mt-3 space-y-2">
-            <Callout tone={storageMode === "memory" ? "brand" : "warn"} icon={storageMode === "memory" ? <IconLock size={18} /> : <IconAlert size={18} />}>
+            <Callout tone={storageMode === "memory" ? "brand" : "warn"} icon={storageMode === "memory" ? <IconLock size={20} /> : <IconAlert size={20} />}>
               {storageMode === "memory"
                 ? "Imported archives and session state are not persisted by this app in memory-only mode. Reloading the tab means importing the archive again."
                 : "IndexedDB stores the explicit opt-in preference and one selected archive. Selecting another conversation replaces that archive. Other archives in the current multi-archive session remain in memory. Reader marks, reading positions and optional search history are also stored. IndexedDB is browser storage, not an encrypted vault: anyone with access to this browser profile can read it."}
@@ -127,7 +127,7 @@ export default function SettingsScreen() {
               className="btn btn-outline btn-sm"
               onClick={() => void deleteStoredArchive()}
             >
-              <IconTrash size={15} /> Delete stored archive now
+              <IconTrash size={16} /> Delete stored archive now
             </button>
           </div>
         </section>
@@ -141,7 +141,7 @@ export default function SettingsScreen() {
             <div className="flex flex-wrap gap-2">
               {doc.participants.map((p) => (
                 <button key={p.id} type="button" className={cn("chip", meId === p.id && "chip-on")} aria-pressed={meId === p.id} onClick={() => setMe(meId === p.id ? undefined : p.id)}>
-                  {meId === p.id ? <IconCheck size={13} /> : null} {p.displayName}
+                  {meId === p.id ? <IconCheck size={16} /> : null} {p.displayName}
                 </button>
               ))}
               <button type="button" className="chip" onClick={() => setMe(undefined)} aria-pressed={meId === undefined}>
@@ -198,7 +198,7 @@ export default function SettingsScreen() {
                 Detection & inventory
               </button>
               <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmClear(true)}>
-                <IconTrash size={15} /> Clear session
+                <IconTrash size={16} /> Clear session
               </button>
             </div>
           </section>
@@ -209,9 +209,9 @@ export default function SettingsScreen() {
             <span className="label">Diagnostics ({diagnostics.length})</span>
             <ul className="mt-2 max-h-72 space-y-1.5 overflow-y-auto pr-1">
               {diagnostics.map((d, i) => (
-                <li key={i} className="flex gap-2 text-[12.6px] leading-snug text-[var(--text-2)]">
+                <li key={i} className="flex gap-2 text-[12px] leading-snug text-[var(--text-2)]">
                   <span className="mt-[3px] flex-none text-[var(--text-3)]">
-                    <IconAlert size={13} />
+                    <IconAlert size={16} />
                   </span>
                   {d}
                 </li>
@@ -224,13 +224,13 @@ export default function SettingsScreen() {
           <span className="label">Legal & project</span>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("privacy")}>
-              <IconShield size={15} /> Privacy policy
+              <IconShield size={16} /> Privacy policy
             </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("terms")}>
-              <IconCode size={15} /> Terms
+              <IconCode size={16} /> Terms
             </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("about")}>
-              <IconCode size={15} /> About & licenses
+              <IconCode size={16} /> About & licenses
             </button>
           </div>
         </section>
@@ -260,7 +260,7 @@ export default function SettingsScreen() {
           </div>
         }
       >
-        <p className="text-[13.4px] leading-relaxed text-[var(--text-2)]">
+        <p className="text-[14px] leading-relaxed text-[var(--text-2)]">
           This releases the parsed conversation, the attachment cache and{storageMode === "indexeddb" ? " the archive stored in IndexedDB" : " temporary resources"}.
           The file you selected stays wherever you saved it; this app never moved it.
         </p>
@@ -310,7 +310,7 @@ function LegalShell({ title, onBack, children }: { title: string; onBack: () => 
     <div>
       <SettingsHeader title={title} onBack={onBack} />
       <main className="mx-auto max-w-[760px] space-y-4 px-4 py-5 text-[14px] leading-[1.62] text-[var(--text-2)]">
-        <h1 className="text-[clamp(1.6rem,5vw,2.1rem)] text-[var(--text)]">{title}</h1>
+        <h1 className="text-[clamp(1.75rem,4.4vw,2.5rem)] text-[var(--text)]">{title}</h1>
         {children}
       </main>
     </div>
@@ -318,7 +318,7 @@ function LegalShell({ title, onBack, children }: { title: string; onBack: () => 
 }
 
 const H = ({ children }: { children: React.ReactNode }) => (
-  <h2 className="mt-6 text-[17px] text-[var(--text)]" style={{ fontFamily: "var(--font-display)" }}>
+  <h2 className="mt-6 text-[16px] text-[var(--text)]" style={{ fontFamily: "var(--font-display)" }}>
     {children}
   </h2>
 );
@@ -327,7 +327,7 @@ const UL = ({ items }: { items: React.ReactNode[] }) => (
   <ul className="mt-2 space-y-1.5">
     {items.map((item, i) => (
       <li key={i} className="flex gap-2.5">
-        <span className="mt-[9px] h-1.5 w-1.5 flex-none rounded-full bg-[var(--brand)]" />
+        <span className="mt-[9px] h-1.5 w-1.5 flex-none rounded-full bg-[var(--action)]" />
         <span>{item}</span>
       </li>
     ))}
@@ -339,7 +339,7 @@ export function PrivacyView() {
   const storageMode = useApp((s) => s.storageMode);
   return (
     <LegalShell title="Privacy policy" onBack={() => setScreen("settings")}>
-      <Callout tone="brand" icon={<IconShield size={18} />} title="This policy describes what the code actually does">
+      <Callout tone="brand" icon={<IconShield size={20} />} title="This policy describes what the code actually does">
         It is written from the implementation, not from a template. Current storage mode on this device:{" "}
         <span className="font-semibold">{storageMode === "memory" ? "memory only" : "IndexedDB opt-in enabled"}</span>.
       </Callout>
@@ -406,7 +406,7 @@ export function PrivacyView() {
         tracker before release, and this section reviewed by the maintainer.
       </P>
       <Divider />
-      <p className="text-[12.6px] text-[var(--text-3)]">
+      <p className="text-[12px] text-[var(--text-3)]">
         No claim of legal compliance (GDPR, CCPA or otherwise) is made here; this document is a factual description of implemented behavior and is
         flagged for maintainer and legal review before public release.
       </p>
@@ -418,7 +418,7 @@ export function TermsView() {
   const setScreen = useApp((s) => s.setScreen);
   return (
     <LegalShell title="Terms & conditions" onBack={() => setScreen("settings")}>
-      <Callout tone="warn" icon={<IconAlert size={18} />} title="Flagged for maintainer and legal review">
+      <Callout tone="warn" icon={<IconAlert size={20} />} title="Flagged for maintainer and legal review">
         No legal entity, jurisdiction or maintainer identity has been supplied. Those placeholders must be filled in before public release.
       </Callout>
 
@@ -485,7 +485,7 @@ export function AboutView() {
       />
 
       <H>Verification status</H>
-      <Callout tone="warn" icon={<IconAlert size={18} />} title="Honest coverage statement">
+      <Callout tone="warn" icon={<IconAlert size={20} />} title="Honest coverage statement">
         The reference archive supplied for parser verification (<span className="font-semibold">Chats.zip</span>) was not present in this build
         environment, so no claim is made that a specific real-world corpus has been parsed here. The parser implements the documented Android and iOS
         export shapes, reports confidence and evidence for every decision, and flags anything it cannot decide. Verification against your own exports
@@ -504,13 +504,13 @@ export function AboutView() {
           ["Vitest 4.1.12", "MIT"],
         ]}
       />
-      <p className="mt-2 text-[12.8px] text-[var(--text-3)]">
+      <p className="mt-2 text-[12px] text-[var(--text-3)]">
         Icons are hand-drawn inline SVG in this repository rather than an icon-font dependency, to keep the single-file build small. No icon set is
         redistributed.
       </p>
 
       <H>Fonts</H>
-      <p className="text-[12.8px] text-[var(--text-3)]">The interface uses the operating system's local sans-serif font stack. No font files are bundled and no remote font service is required.</p>
+      <p className="text-[12px] text-[var(--text-3)]">The interface uses the operating system's local sans-serif font stack. No font files are bundled and no remote font service is required.</p>
 
       <H>Project license</H>
       <P>MIT. A copy is included in the repository as LICENSE.</P>

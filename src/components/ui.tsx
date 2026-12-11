@@ -112,7 +112,7 @@ export function Sheet({
         <header className="flex items-start justify-between gap-4 border-b border-[var(--line)] px-5 py-4">
           <div>
             <h2 className="text-[20px]">{title}</h2>
-            {description ? <p className="mt-1 text-[13px] text-[var(--text-3)]">{description}</p> : null}
+            {description ? <p className="mt-1 text-[14px] text-[var(--text-3)]">{description}</p> : null}
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close dialog">
             <IconClose />
@@ -166,7 +166,7 @@ export function Segmented<T extends string>({
               title={option.hint}
               className={cn(
                 "flex-1 rounded-[var(--radius-pill)] font-semibold transition-[background-color,color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-in-out)]",
-                size === "sm" ? "px-2 py-1.5 text-[12.5px]" : "px-3 py-2 text-[13.5px]",
+                size === "sm" ? "px-2 py-1.5 text-[12px]" : "px-3 py-2 text-[14px]",
                 active
                   ? "bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-1 ring-[var(--brand)]"
                   : "text-[var(--text-3)] hover:bg-[var(--surface)] hover:text-[var(--text)]",
@@ -205,7 +205,7 @@ export function Callout({
   return (
     <div className={cn("flex gap-3 rounded-[var(--radius)] border px-4 py-3.5", tones[tone])}>
       <span className="mt-0.5 flex-none">{icon ?? <Default size={18} />}</span>
-      <div className="min-w-0 text-[13.4px] leading-[1.45]">
+      <div className="min-w-0 text-[14px] leading-[1.45]">
         {title ? <p className="font-semibold">{title}</p> : null}
         {children ? <div className={cn(title && "mt-0.5", "text-[var(--text-2)]")}>{children}</div> : null}
       </div>
@@ -220,7 +220,7 @@ export function Progress({ value, label }: { value: number | null; label?: strin
     <div>
       {label ? (
         <div className="mb-1.5 flex items-baseline justify-between gap-3">
-          <span className="text-[12.5px] font-semibold text-[var(--text-2)]">{label}</span>
+          <span className="text-[12px] font-semibold text-[var(--text-2)]">{label}</span>
           {value !== null ? <span className="text-[12px] tabular-nums text-[var(--text-3)]">{Math.round(value * 100)}%</span> : null}
         </div>
       ) : null}
@@ -238,8 +238,8 @@ export function Stat({ label, value, tone }: { label: string; value: ReactNode; 
     tone === "ok" ? "text-[var(--ok)]" : tone === "warn" ? "text-[var(--warn)]" : tone === "danger" ? "text-[var(--danger)]" : tone === "muted" ? "text-[var(--text-3)]" : "text-[var(--text)]";
   return (
     <div className="panel px-3.5 py-3">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">{label}</div>
-      <div className={cn("mt-0.5 text-[20px] font-bold tabular-nums leading-tight", toneClass)} style={{ fontFamily: "var(--font-display)" }}>
+      <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">{label}</div>
+      <div className={cn("mt-0.5 text-[20px] font-semibold tabular-nums leading-tight", toneClass)} style={{ fontFamily: "var(--font-display)" }}>
         {value}
       </div>
     </div>
@@ -253,7 +253,7 @@ export function Switch({ checked, onChange, label, description }: { checked: boo
     <div className="flex items-start justify-between gap-4 py-2.5">
       <div className="min-w-0">
         <div className="text-[14px] font-semibold">{label}</div>
-        {description ? <p className="mt-0.5 text-[12.6px] leading-snug text-[var(--text-3)]">{description}</p> : null}
+        {description ? <p className="mt-0.5 text-[12px] leading-snug text-[var(--text-3)]">{description}</p> : null}
       </div>
       <button type="button" role="switch" aria-checked={checked} aria-label={label} className="switch mt-0.5" onClick={() => onChange(!checked)} />
     </div>
@@ -271,7 +271,7 @@ export function Divider({ label }: { label?: string }) {
   return (
     <div className="my-4 flex items-center gap-3">
       <hr className="flex-1 border-0 border-t border-[var(--line)]" />
-      <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-3)]">{label}</span>
+      <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--text-3)]">{label}</span>
       <hr className="flex-1 border-0 border-t border-[var(--line)]" />
     </div>
   );
@@ -281,8 +281,8 @@ export function EmptyState({ title, children, icon }: { title: string; children?
   return (
     <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-6 py-10 text-center">
       {icon ? <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)]">{icon}</span> : null}
-      <h3 className="text-[17px]">{title}</h3>
-      {children ? <div className="max-w-md text-[13.4px] leading-relaxed text-[var(--text-3)]">{children}</div> : null}
+      <h3 className="text-[16px]">{title}</h3>
+      {children ? <div className="max-w-md text-[14px] leading-relaxed text-[var(--text-3)]">{children}</div> : null}
     </div>
   );
 }
@@ -292,8 +292,8 @@ export function KeyValue({ items }: { items: [string, ReactNode][] }) {
     <dl className="divide-y divide-[var(--line)] overflow-hidden rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface)]">
       {items.map(([key, value]) => (
         <div key={key} className="flex items-start justify-between gap-4 bg-[var(--surface)] px-3.5 py-2.5">
-          <dt className="flex-none text-[12.6px] font-semibold text-[var(--text-3)]">{key}</dt>
-          <dd className="min-w-0 text-right text-[13.2px] break-words">{value}</dd>
+          <dt className="flex-none text-[12px] font-semibold text-[var(--text-3)]">{key}</dt>
+          <dd className="min-w-0 text-right text-[14px] break-words">{value}</dd>
         </div>
       ))}
     </dl>

@@ -139,7 +139,7 @@ export default function App() {
               onClick={() => setToast(null)}
               aria-label="Dismiss notification"
             >
-              <IconClose size={15} />
+              <IconClose size={16} />
             </button>
           </div>
         </div>
@@ -153,7 +153,7 @@ export default function App() {
           aria-label="Clear session and release all local resources"
           title="Clear session and release all local resources"
         >
-          <IconTrash size={14} /> Clear session
+          <IconTrash size={16} /> Clear session
         </button>
       ) : null}
     </div>
@@ -198,14 +198,14 @@ function NotFound() {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-5 py-20 text-center">
       <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)]">
-        <IconAlert size={26} />
+        <IconAlert size={24} />
       </span>
-      <h1 className="mt-5 text-[clamp(2rem,9vw,2.8rem)]">404</h1>
-      <p className="mt-2 text-[14.4px] leading-relaxed text-[var(--text-2)]">
+      <h1 className="mt-5 text-[clamp(1.75rem,4.4vw,2.5rem)]">404</h1>
+      <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-2)]">
         This screen does not exist. Nothing was lost — your session, if you had one, is untouched.
       </p>
       <button type="button" className="btn btn-primary mt-6" onClick={() => setScreen("landing")}>
-        <IconUpload size={17} /> Back to import
+        <IconUpload size={16} /> Back to import
       </button>
     </div>
   );
@@ -245,7 +245,7 @@ function TabBar({ current }: { current: Screen }) {
                 <span className="tab-pill">
                   <item.icon size={19} />
                 </span>
-                <span className="text-[11px] font-semibold tracking-[0.01em]">{item.label}</span>
+                <span className="text-[12px] font-semibold tracking-[0.01em]">{item.label}</span>
               </button>
             </li>
           );
@@ -267,13 +267,13 @@ function SideRail({ current }: { current: Screen }) {
     <aside className="hidden w-[256px] flex-none flex-col border-r border-[var(--line)] bg-[var(--surface)] lg:flex">
       <div className="flex items-center gap-2.5 border-b border-[var(--line)] px-4 py-3.5">
         <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--action)] text-[var(--on-action)]">
-          <IconChats size={17} />
+          <IconChats size={16} />
         </span>
         <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[14px] font-bold" style={{ fontFamily: "var(--font-display)" }}>
+          <span className="block truncate text-[14px] font-semibold" style={{ fontFamily: "var(--font-display)" }}>
             Export Reconstructor
           </span>
-          <span className="block text-[10.6px] font-semibold uppercase tracking-[0.12em] text-[var(--text-3)]">local only</span>
+          <span className="block text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--text-3)]">local only</span>
         </span>
       </div>
 
@@ -306,7 +306,7 @@ function SideRail({ current }: { current: Screen }) {
               aria-current={current === "review" ? "page" : undefined}
               className="nav-item"
             >
-              <IconLayers size={18} /> Detection & inventory
+              <IconLayers size={20} /> Detection & inventory
             </button>
           </li>
           {conversations.length > 1 ? (
@@ -317,7 +317,7 @@ function SideRail({ current }: { current: Screen }) {
                 aria-current={current === "library" ? "page" : undefined}
                 className="nav-item"
               >
-                <IconChats size={18} /> Conversations ({conversations.length})
+                <IconChats size={20} /> Conversations ({conversations.length})
               </button>
             </li>
           ) : null}
@@ -327,7 +327,7 @@ function SideRail({ current }: { current: Screen }) {
               onClick={() => setScreen("landing")}
               className="nav-item"
             >
-              <IconUpload size={18} /> Import another
+              <IconUpload size={20} /> Import another
             </button>
           </li>
         </ul>
@@ -335,22 +335,22 @@ function SideRail({ current }: { current: Screen }) {
 
       {activeDoc ? (
         <div className="border-t border-[var(--line)] px-3 py-2.5">
-          <div className="truncate text-[12.6px] font-semibold">{activeDoc.title}</div>
-          <div className="truncate text-[11.4px] text-[var(--text-3)]">
+          <div className="truncate text-[12px] font-semibold">{activeDoc.title}</div>
+          <div className="truncate text-[12px] text-[var(--text-3)]">
             {activeDoc.importSummary.messageCount.toLocaleString()} records · {activeDoc.participants.length} participants
           </div>
         </div>
       ) : null}
 
       <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] px-3 py-2.5">
-        <span className="text-[11.4px] text-[var(--text-3)]">No network calls</span>
+        <span className="text-[12px] text-[var(--text-3)]">No network calls</span>
         <button
           type="button"
           className="icon-btn h-8 w-8"
           onClick={() => setTheme(theme === "light" ? "dark" : "light")}
           aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
         >
-          {theme === "light" ? <IconMoon size={17} /> : <IconSun size={17} />}
+          {theme === "light" ? <IconMoon size={16} /> : <IconSun size={16} />}
         </button>
       </div>
     </aside>

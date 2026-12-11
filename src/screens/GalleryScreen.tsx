@@ -82,9 +82,9 @@ export default function GalleryScreen() {
   if (!doc) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <IconMedia size={26} />
-        <h1 className="mt-3 text-[19px]">No media to show</h1>
-        <p className="mt-2 text-[13.4px] text-[var(--text-3)]">Import an export containing media to browse it here.</p>
+        <IconMedia size={24} />
+        <h1 className="mt-3 text-[20px]">No media to show</h1>
+        <p className="mt-2 text-[14px] text-[var(--text-3)]">Import an export containing media to browse it here.</p>
         <button type="button" className="btn btn-primary mt-5" onClick={() => setScreen("landing")}>
           Go to import
         </button>
@@ -95,7 +95,7 @@ export default function GalleryScreen() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="z-20 flex-none border-b border-[var(--line)] bg-[var(--surface)] safe-top">
-        <div className="mx-auto flex max-w-[1080px] items-center gap-2 px-3 py-2.5">
+        <div className="mx-auto flex max-w-[1120px] items-center gap-2 px-3 py-2.5">
           <button type="button" className="icon-btn" onClick={() => setScreen("conversation")} aria-label="Back to conversation">
             <IconArrowLeft />
           </button>
@@ -103,12 +103,12 @@ export default function GalleryScreen() {
             <h1 className="truncate text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
               Media
             </h1>
-            <p className="truncate text-[11.8px] text-[var(--text-3)]">
+            <p className="truncate text-[12px] text-[var(--text-3)]">
               {items.length.toLocaleString()} matched · {missing.length.toLocaleString()} referenced but missing · {unmatchedMedia.length.toLocaleString()} unreferenced
             </p>
           </div>
         </div>
-        <div className="no-scrollbar mx-auto flex max-w-[1080px] gap-1.5 overflow-x-auto px-3 pb-2.5">
+        <div className="no-scrollbar mx-auto flex max-w-[1120px] gap-1.5 overflow-x-auto px-3 pb-2.5">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -125,7 +125,7 @@ export default function GalleryScreen() {
       </header>
 
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1080px] px-3 py-4">
+        <div className="mx-auto max-w-[1120px] px-3 py-4">
           {tab === "missing" ? (
             missing.length === 0 ? (
               <Callout tone="ok" title="Nothing missing">
@@ -133,7 +133,7 @@ export default function GalleryScreen() {
               </Callout>
             ) : (
               <div className="space-y-3">
-                <Callout tone="warn" icon={<IconAlert size={18} />} title={`${missing.length.toLocaleString()} attachment reference(s) with no file`}>
+                <Callout tone="warn" icon={<IconAlert size={20} />} title={`${missing.length.toLocaleString()} attachment reference(s) with no file`}>
                   These are records where the export says the media was omitted, or names a file that is not in the archive. Nothing is guessed to fill
                   the gap.
                 </Callout>
@@ -152,8 +152,8 @@ export default function GalleryScreen() {
                           <IconAlert size={16} />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13.2px] font-semibold">{attachment.filename || `${attachment.category} omitted in export`}</span>
-                          <span className="block truncate text-[11.8px] text-[var(--text-3)]">{attachment.statusReason}</span>
+                          <span className="block truncate text-[14px] font-semibold">{attachment.filename || `${attachment.category} omitted in export`}</span>
+                          <span className="block truncate text-[12px] text-[var(--text-3)]">{attachment.statusReason}</span>
                         </span>
                       </button>
                     </li>
@@ -168,7 +168,7 @@ export default function GalleryScreen() {
               </Callout>
             ) : (
               <div className="space-y-3">
-                <Callout tone="info" icon={<IconInfo size={18} />} title={`${unmatchedMedia.length.toLocaleString()} file(s) in the archive that no message names`}>
+                <Callout tone="info" icon={<IconInfo size={20} />} title={`${unmatchedMedia.length.toLocaleString()} file(s) in the archive that no message names`}>
                   They are shown here rather than attached to a message, because attaching them would be a guess.
                 </Callout>
                 <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -234,16 +234,16 @@ function GalleryTile({ item, onOpen }: { item: ViewerItem; onOpen: () => void })
         <video src={url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
       ) : (
         <span className="flex h-full w-full flex-col items-center justify-center gap-1.5 px-2 text-center text-[var(--text-3)]">
-          {failed ? <IconAlert size={20} /> : <span className="text-[11.6px] font-semibold uppercase tracking-[0.06em]">{item.attachment.category}</span>}
-          <span className="line-clamp-2 break-all text-[10.8px]">{item.attachment.filename || entry?.name}</span>
+          {failed ? <IconAlert size={20} /> : <span className="text-[12px] font-semibold uppercase tracking-[0.06em]">{item.attachment.category}</span>}
+          <span className="line-clamp-2 break-all text-[12px]">{item.attachment.filename || entry?.name}</span>
         </span>
       )}
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-[rgba(8,16,14,0.62)] px-2 py-1 text-[10.6px] text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-[rgba(11,20,26,0.72)] px-2 py-1 text-[12px] text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
         <span className="truncate">{item.attachment.filename || entry?.name}</span>
         {item.attachment.status !== "matched" ? <span className="flex-none uppercase">{item.attachment.status}</span> : null}
       </span>
       {item.attachment.status === "unsupported" ? (
-        <span className="absolute right-1.5 top-1.5 rounded-full bg-[var(--info)] px-1.5 py-0.5 text-[9.6px] font-bold uppercase tracking-wide text-white">
+        <span className="absolute right-1.5 top-1.5 rounded-full bg-[var(--info)] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-white">
           no preview
         </span>
       ) : null}
@@ -260,22 +260,22 @@ function UnreferencedTile({ entry }: { entry: ArchiveEntry }) {
         {url && isImage ? (
           <img src={url} alt={entry.name} className="h-full w-full object-cover" loading="lazy" decoding="async" />
         ) : (
-          <div className="flex h-full items-center justify-center text-[11.4px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">
+          <div className="flex h-full items-center justify-center text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">
             {entry.category ?? "file"}
           </div>
         )}
       </div>
       <div className="flex items-center gap-2 px-2 py-1.5">
-        <span className="min-w-0 flex-1 truncate text-[11.4px]" title={entry.path}>
+        <span className="min-w-0 flex-1 truncate text-[12px]" title={entry.path}>
           {entry.name}
         </span>
         {url ? (
           <a className="flex-none text-[var(--text-3)] hover:text-[var(--brand)]" href={url} download={entry.name} aria-label={`Download ${entry.name}`}>
-            <IconDownload size={14} />
+            <IconDownload size={16} />
           </a>
         ) : null}
       </div>
-      <div className="px-2 pb-1.5 text-[10.6px] text-[var(--text-3)]">
+      <div className="px-2 pb-1.5 text-[12px] text-[var(--text-3)]">
         {entry.uncompressedSize !== undefined ? formatBytes(entry.uncompressedSize) : "size unknown"} · {entry.mime ?? "type from extension"}
       </div>
     </div>

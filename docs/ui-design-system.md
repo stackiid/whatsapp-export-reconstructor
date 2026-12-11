@@ -26,27 +26,60 @@ text or sit behind a white label; the extra tokens keep every pairing at WCAG AA
 `tests/unit/accessibility.test.tsx` computes these pairings from the CSS in
 light, dark and both "modern" appearance variants.
 
+## Colour rules (the consistency contract)
+
+1. **Fills are WhatsApp Green.** Primary buttons, switches, progress, active
+   markers and badges all use `--action` with `--on-action` labels.
+2. **Text, borders and focus use `--brand`** (the text-safe deep green).
+3. **Selected/quiet states use `--brand-soft`** with `--brand-ink` text.
+4. Status colours (`--ok/--warn/--danger/--info`) appear only for status.
+5. Colours come from tokens. The only raw values left are sender-avatar accents
+   (so group members stay distinguishable), the white print-preview paper and
+   the always-dark media viewer, which uses `--band-ink`/`--band-ink-2`.
+
 ## Typography
 
-Figtree (variable, SIL OFL) bundled from `@fontsource-variable/figtree`. It is
-the closest practical open font to the geometric, friendly grotesque on the
-reference site. Google Fonts' CDN is **not** used: a request to a font service
-would break the app's "no network calls" promise, the Playwright network
-contract and `verify:dist`. Scale tokens: `--fs-2xs` to `--fs-2xl`; weights
-400/500/600/700 only. Latin glyphs come from the bundle; other scripts use the
-system fallback stack.
+Figtree (variable, SIL OFL) bundled from `@fontsource-variable/figtree`: the
+closest practical open font to the geometric grotesque on the reference site.
+Google Fonts' CDN is **not** used; a request to a font service would break the
+"no network calls" promise, the Playwright network contract and `verify:dist`.
+Latin glyphs come from the bundle; other scripts use the system fallback.
+
+| Step | Size | Use |
+| --- | --- | --- |
+| `xs` | 12px | meta, captions, tags |
+| `sm` | 14px | UI text, buttons, labels |
+| `base` | 16px | body, card titles |
+| `lg` | 20px | lede, screen titles |
+| display / title | `clamp()` via `.display`, `.title` | hero and band headings |
+
+Chat text is 15px (`--fs-chat`). Headings are weight 500 with tight tracking
+(like the reference); emphasis is weight 600; nothing heavier is used.
+Icon sizes: 12, 16, 20, 24, 32.
+
+## Layout rhythm
+
+Every page section is a `.band` containing a `.wrap` (max 1120px, 20px gutter,
+`--band-y` vertical padding). Bands alternate canvas (`--bg`), deep teal
+(`.band-dark`) and mint (`.band-mint`, rounded 40px). Cards are
+`p-5 sm:p-6` (compact panels `p-4`), radius `--radius-lg`.
 
 ## Shape and motion
 
 Radii: `--radius-sm` 10, `--radius` 14, `--radius-lg` 24, `--radius-pill`.
 Buttons, chips, nav items and icon buttons are pills.
 Motion tokens: `--dur-fast` 120ms, `--dur-base` 200ms, `--dur-slow` 320ms,
-`--ease-out`, `--ease-in-out`. Motion is CSS-only (no animation library was
-added): state transitions, dialog/toast entrance, reveal-on-scroll, a hover lift
-guarded by `@media (hover: hover)`. Progress animates only from real progress
-values; the indeterminate bar is shown only when a stage has no measurable
-total. The `prefers-reduced-motion` block at the end of `index.css` collapses
-all animation and transition durations.
+`--ease-out`, `--ease-in-out`. Motion is CSS-only (no animation library):
+state transitions, dialog/toast entrance, reveal-on-scroll, a hover lift guarded
+by `@media (hover: hover)`. The `prefers-reduced-motion` block at the end of
+`index.css` collapses animation and transition durations.
+
+## Enforcement
+
+`tests/unit/design-consistency.test.ts` fails when source introduces a font
+size outside the scale, an icon size outside the scale, `font-bold`, a hex
+colour in a class, a `--brand` fill, or a non-standard container width.
+`tests/unit/accessibility.test.tsx` checks contrast for every token pairing.
 
 ## Icons
 
@@ -60,8 +93,8 @@ are unchanged. Icons are decorative (`aria-hidden`); icon-only buttons carry
 `.btn` (+ `-primary`, `-dark`, `-outline`, `-ghost`, `-danger`, sizes),
 `.icon-btn`, `.chip`, `.tag`, `.input/.select/.textarea` (custom chevron,
 hover/focus/disabled/invalid states), `.switch`, `.card`, `.panel`,
-`.nav-item`, `.tab-item`, `.toast`, `.dropzone`, `.lift`, bubbles and chips for
-the reader. Dialogs (`Sheet`) keep `role="dialog"`, `aria-modal`, Escape and
+`.nav-item`, `.tab-item`, `.toast`, `.dropzone`, `.lift`, `.band*`, `.wrap`,
+`.link-more`, bubbles and chips for the reader. Dialogs (`Sheet`) keep `role="dialog"`, `aria-modal`, Escape and
 focus handling.
 
 Known limit: the open list of a native `<select>` is drawn by the operating

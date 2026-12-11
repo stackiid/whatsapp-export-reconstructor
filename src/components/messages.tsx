@@ -110,13 +110,13 @@ export function MediaBlock({
 
   if (attachment.status === "missing" || !entry) {
     return (
-      <div className="mt-1 flex items-start gap-2.5 rounded-[7px] border border-dashed border-[var(--chat-meta)] px-2.5 py-2 text-[var(--chat-meta)]">
+      <div className="mt-1 flex items-start gap-2.5 rounded-[var(--radius-sm)] border border-dashed border-[var(--chat-meta)] px-2.5 py-2 text-[var(--chat-meta)]">
         <span className="mt-0.5 flex-none">
           <IconFileWarning size={16} />
         </span>
         <div className="min-w-0">
-          <div className="truncate text-[12.6px] font-semibold">{attachment.filename || `${attachment.category} referenced but not included`}</div>
-          <div className="mt-0.5 text-[11.6px] leading-snug">{attachment.statusReason}</div>
+          <div className="truncate text-[12px] font-semibold">{attachment.filename || `${attachment.category} referenced but not included`}</div>
+          <div className="mt-0.5 text-[12px] leading-snug">{attachment.statusReason}</div>
         </div>
       </div>
     );
@@ -134,7 +134,7 @@ export function MediaBlock({
           type="button"
           onClick={onOpenViewer}
           className={cn(
-            "block overflow-hidden rounded-[7px] bg-[color-mix(in_srgb,var(--chat-meta)_12%,transparent)] transition-transform",
+            "block overflow-hidden rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--chat-meta)_12%,transparent)] transition-transform",
             onOpenViewer && "cursor-zoom-in hover:opacity-95",
             isSticker ? "max-w-[170px] bg-transparent" : "max-w-full",
           )}
@@ -161,7 +161,7 @@ export function MediaBlock({
           controls
           preload="metadata"
           playsInline
-          className="max-h-[420px] w-full max-w-[320px] rounded-[7px] bg-black"
+          className="max-h-[420px] w-full max-w-[320px] rounded-[var(--radius-sm)] bg-black"
           aria-label={attachment.filename || "Video attachment"}
         />
         {attachment.status !== "matched" ? <StatusLine attachment={attachment} /> : null}
@@ -173,7 +173,7 @@ export function MediaBlock({
     return (
       <div ref={ref} className="mt-1.5 w-[240px] max-w-full">
         <audio src={url} controls preload="metadata" className="w-full" aria-label={attachment.filename || "Audio attachment"} />
-        <div className="mt-1 flex items-center justify-between gap-2 text-[11.4px] text-[var(--chat-meta)]">
+        <div className="mt-1 flex items-center justify-between gap-2 text-[12px] text-[var(--chat-meta)]">
           <span className="truncate">{attachment.filename || "audio"}</span>
           {entry.uncompressedSize !== undefined ? <span className="flex-none tabular-nums">{formatBytes(entry.uncompressedSize)}</span> : null}
         </div>
@@ -184,13 +184,13 @@ export function MediaBlock({
 
   // Documents, unsupported codecs and active content: described, downloadable, never executed.
   return (
-    <div ref={ref} className={cn("mt-1.5 flex items-start gap-2.5 rounded-[7px] border border-[var(--line)] bg-[var(--surface-2)] px-2.5 py-2", compact && "max-w-[260px]")}>
+    <div ref={ref} className={cn("mt-1.5 flex items-start gap-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-2)] px-2.5 py-2", compact && "max-w-[260px]")}>
       <span className="mt-0.5 flex-none text-[var(--text-3)]">
         <CategoryGlyph category={attachment.category} size={17} />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[12.8px] font-semibold text-[var(--text)]">{attachment.filename || entry.name}</div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.4px] text-[var(--text-3)]">
+        <div className="truncate text-[12px] font-semibold text-[var(--text)]">{attachment.filename || entry.name}</div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--text-3)]">
           <span className="tabular-nums">{entry.uncompressedSize !== undefined ? formatBytes(entry.uncompressedSize) : "size unknown"}</span>
           <span>{mime || "type unknown"}</span>
           {entry.signatureVerified ? <span title="Confirmed by reading the file header">signature verified</span> : <span>extension only</span>}
@@ -199,10 +199,10 @@ export function MediaBlock({
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {url ? (
             <a className="btn btn-outline btn-sm" href={url} download={attachment.filename || entry.name}>
-              <IconDownload size={14} /> Download original
+              <IconDownload size={16} /> Download original
             </a>
           ) : failed ? (
-            <span className="text-[11.6px] text-[var(--danger)]">Could not be extracted from the archive</span>
+            <span className="text-[12px] text-[var(--danger)]">Could not be extracted from the archive</span>
           ) : null}
         </div>
       </div>
@@ -213,7 +213,7 @@ export function MediaBlock({
 function StatusLine({ attachment }: { attachment: ChatAttachment }) {
   const tone = attachment.status === "ambiguous" ? "text-[var(--warn)]" : attachment.status === "unsupported" ? "text-[var(--info)]" : "text-[var(--chat-meta)]";
   return (
-    <div className={cn("mt-1 flex items-start gap-1.5 text-[11.4px] leading-snug", tone)}>
+    <div className={cn("mt-1 flex items-start gap-1.5 text-[12px] leading-snug", tone)}>
       <span className="mt-[2px] flex-none">
         {attachment.status === "unsupported" ? <IconInfo size={12} /> : <IconAlert size={12} />}
       </span>
@@ -280,16 +280,16 @@ export function MessageRow({
           aria-pressed={Boolean(selected)}
           aria-label={selected ? "Deselect message" : "Select message"}
           className={cn(
-            "mb-1 flex h-6 w-6 flex-none items-center justify-center rounded-[6px] border transition-colors",
-            selected ? "border-[var(--brand)] bg-[var(--brand)] text-[var(--on-brand)]" : "border-[var(--line-strong)] bg-[var(--surface)]",
+            "mb-1 flex h-6 w-6 flex-none items-center justify-center rounded-[var(--radius-sm)] border transition-colors",
+            selected ? "border-[var(--action)] bg-[var(--action)] text-[var(--on-action)]" : "border-[var(--line-strong)] bg-[var(--surface)]",
           )}
         >
-          {selected ? <IconClose size={13} /> : null}
+          {selected ? <IconClose size={16} /> : null}
         </button>
       ) : null}
       <div className={cn("bubble content-visibility-auto", isMine ? "bubble-out" : "bubble-in", flash && "flash-target")}>
         {showSender && message.senderName ? (
-          <div className="mb-[2px] truncate text-[12.8px] font-semibold" style={{ color: isMine ? undefined : accent }}>
+          <div className="mb-[2px] truncate text-[12px] font-semibold" style={{ color: isMine ? undefined : accent }}>
             {message.senderName}
           </div>
         ) : null}
@@ -308,23 +308,23 @@ export function MessageRow({
           {message.isSystemEvent ? <span className="mr-auto italic opacity-80">{message.body ? "event" : ""}</span> : null}
           {message.diagnostics.length > 0 ? (
             <span
-              className="mr-auto inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[var(--warn)]"
+              className="mr-auto inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--warn)]"
               title={message.diagnostics.join("\n")}
             >
-              <IconInfo size={11} /> {message.diagnostics.length}
+              <IconInfo size={12} /> {message.diagnostics.length}
             </span>
           ) : null}
-          {marks?.pin ? <span className="mr-1 text-[10.5px] font-bold uppercase tracking-[0.04em]" aria-label="Pinned message">Pinned</span> : null}
-          {marks?.favorite ? <span className="mr-1 text-[10.5px] font-bold uppercase tracking-[0.04em]" aria-label="Favorite message">Favorite</span> : null}
-          {marks?.bookmark ? <span className="mr-1 text-[10.5px] font-bold uppercase tracking-[0.04em]" aria-label="Bookmarked message">Saved</span> : null}
+          {marks?.pin ? <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]" aria-label="Pinned message">Pinned</span> : null}
+          {marks?.favorite ? <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]" aria-label="Favorite message">Favorite</span> : null}
+          {marks?.bookmark ? <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]" aria-label="Bookmarked message">Saved</span> : null}
           {message.type !== "text" && message.type !== "system" && message.attachments.length === 0 ? (
-            <span className="mr-1 text-[10.5px] uppercase tracking-[0.04em] opacity-80" title="Message type as detected from the export">{message.type}</span>
+            <span className="mr-1 text-[12px] uppercase tracking-[0.04em] opacity-80" title="Message type as detected from the export">{message.type}</span>
           ) : null}
           <span className="tabular-nums" title={message.rawTimestamp}>
             {message.timestampIso ? message.timestampIso.slice(11, 16) : message.rawTimestamp || "no timestamp"}
           </span>
           {onOpenActions ? (
-            <button type="button" className="ml-1 inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded text-[16px] leading-none opacity-80 hover:opacity-100 focus-visible:opacity-100" onClick={onOpenActions} aria-label="Message actions" aria-haspopup="dialog">
+            <button type="button" className="ml-1 inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded-[var(--radius-sm)] text-[16px] leading-none opacity-80 hover:opacity-100 focus-visible:opacity-100" onClick={onOpenActions} aria-label="Message actions" aria-haspopup="dialog">
               ⋯
             </button>
           ) : null}
@@ -396,24 +396,24 @@ export function MediaViewer({
   const renderable = entry ? BROWSER_RENDERABLE[mime] : undefined;
 
   return (
-    <div className="overlay-in fixed inset-0 z-[60] flex flex-col bg-[rgba(4,10,8,0.94)]" role="dialog" aria-modal="true" aria-label="Media viewer">
-      <header className="flex flex-none items-center gap-3 px-3 py-2.5 text-[#e8efec] safe-top">
-        <button type="button" className="icon-btn text-[#e8efec] hover:bg-[rgba(255,255,255,0.1)]" onClick={onClose} aria-label="Close viewer">
+    <div className="overlay-in fixed inset-0 z-[60] flex flex-col bg-[rgba(11,20,26,0.96)]" role="dialog" aria-modal="true" aria-label="Media viewer">
+      <header className="flex flex-none items-center gap-3 px-3 py-2.5 text-[var(--band-ink)] safe-top">
+        <button type="button" className="icon-btn text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.1)]" onClick={onClose} aria-label="Close viewer">
           <IconClose />
         </button>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13.4px] font-semibold">{item.attachment.filename || entry?.name || "Attachment"}</div>
-          <div className="truncate text-[11.6px] text-[#9fb3ac]">
+          <div className="truncate text-[14px] font-semibold">{item.attachment.filename || entry?.name || "Attachment"}</div>
+          <div className="truncate text-[12px] text-[var(--band-ink-2)]">
             {mime || "unknown type"} · {item.attachment.status}
             {entry?.uncompressedSize !== undefined ? ` · ${formatBytes(entry.uncompressedSize)}` : ""} · {index + 1} of {items.length}
           </div>
         </div>
         <div className="flex flex-none items-center gap-1">
-          <button type="button" className="icon-btn text-[#e8efec] hover:bg-[rgba(255,255,255,0.1)]" onClick={() => setScale((s) => Math.max(0.5, s - 0.5))} aria-label="Zoom out">
+          <button type="button" className="icon-btn text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.1)]" onClick={() => setScale((s) => Math.max(0.5, s - 0.5))} aria-label="Zoom out">
             <IconZoomOut />
           </button>
-          <span className="min-w-[46px] text-center text-[12px] tabular-nums text-[#9fb3ac]">{Math.round(scale * 100)}%</span>
-          <button type="button" className="icon-btn text-[#e8efec] hover:bg-[rgba(255,255,255,0.1)]" onClick={() => setScale((s) => Math.min(6, s + 0.5))} aria-label="Zoom in">
+          <span className="min-w-[46px] text-center text-[12px] tabular-nums text-[var(--band-ink-2)]">{Math.round(scale * 100)}%</span>
+          <button type="button" className="icon-btn text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.1)]" onClick={() => setScale((s) => Math.min(6, s + 0.5))} aria-label="Zoom in">
             <IconZoomIn />
           </button>
         </div>
@@ -443,7 +443,7 @@ export function MediaViewer({
         {index > 0 ? (
           <button
             type="button"
-            className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(255,255,255,0.12)] text-[#e8efec] transition-colors hover:bg-[rgba(255,255,255,0.22)]"
+            className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(255,255,255,0.12)] text-[var(--band-ink)] transition-colors hover:bg-[rgba(255,255,255,0.22)]"
             onClick={() => onIndex(index - 1)}
             aria-label="Previous attachment"
           >
@@ -453,7 +453,7 @@ export function MediaViewer({
         {index < items.length - 1 ? (
           <button
             type="button"
-            className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(255,255,255,0.12)] text-[#e8efec] transition-colors hover:bg-[rgba(255,255,255,0.22)]"
+            className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(255,255,255,0.12)] text-[var(--band-ink)] transition-colors hover:bg-[rgba(255,255,255,0.22)]"
             onClick={() => onIndex(index + 1)}
             aria-label="Next attachment"
           >
@@ -462,14 +462,14 @@ export function MediaViewer({
         ) : null}
       </div>
 
-      <footer className="flex flex-none flex-wrap items-center gap-2 border-t border-[rgba(255,255,255,0.12)] px-3 py-2.5 text-[#e8efec] safe-bottom">
+      <footer className="flex flex-none flex-wrap items-center gap-2 border-t border-[rgba(255,255,255,0.12)] px-3 py-2.5 text-[var(--band-ink)] safe-bottom">
         {onGoToMessage ? (
-          <button type="button" className="btn btn-sm bg-[rgba(255,255,255,0.12)] text-[#e8efec] hover:bg-[rgba(255,255,255,0.2)]" onClick={() => onGoToMessage(item.messageId)}>
-            <IconArrowRight size={14} /> Go to message
+          <button type="button" className="btn btn-sm bg-[rgba(255,255,255,0.12)] text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.2)]" onClick={() => onGoToMessage(item.messageId)}>
+            <IconArrowRight size={16} /> Go to message
           </button>
         ) : null}
         <ViewerDownload item={item} />
-        <span className="ml-auto max-w-[52%] truncate text-[11.6px] text-[#9fb3ac]" title={item.attachment.statusReason}>
+        <span className="ml-auto max-w-[52%] truncate text-[12px] text-[var(--band-ink-2)]" title={item.attachment.statusReason}>
           {item.attachment.statusReason}
         </span>
       </footer>
@@ -490,8 +490,8 @@ function ViewerDownload({ item }: { item: ViewerItem }) {
   }, [item.entry]);
   if (!url || !item.entry) return null;
   return (
-    <a className="btn btn-sm bg-[rgba(255,255,255,0.12)] text-[#e8efec] hover:bg-[rgba(255,255,255,0.2)]" href={url} download={item.attachment.filename || item.entry.name}>
-      <IconDownload size={14} /> Download original
+    <a className="btn btn-sm bg-[rgba(255,255,255,0.12)] text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.2)]" href={url} download={item.attachment.filename || item.entry.name}>
+      <IconDownload size={16} /> Download original
     </a>
   );
 }
@@ -531,38 +531,38 @@ function ViewerBody({
   const style = { transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, transition: scale === 1 ? "transform 180ms ease" : undefined };
 
   if (failed) {
-    return <div className="rounded-[var(--radius)] border border-[rgba(255,255,255,0.2)] px-5 py-4 text-[13.4px] text-[#e8efec]">This file could not be extracted from the archive.</div>;
+    return <div className="rounded-[var(--radius)] border border-[rgba(255,255,255,0.2)] px-5 py-4 text-[14px] text-[var(--band-ink)]">This file could not be extracted from the archive.</div>;
   }
   if (!url) {
     return (
-      <div className="flex items-center gap-2.5 text-[13.4px] text-[#9fb3ac]">
+      <div className="flex items-center gap-2.5 text-[14px] text-[var(--band-ink-2)]">
         <span className="spinner" style={{ borderColor: "rgba(255,255,255,0.25)", borderTopColor: "#fff" }} /> Reading file from archive
       </div>
     );
   }
   if (activeContent) {
     return (
-      <div className="max-w-md rounded-[var(--radius)] border border-[rgba(255,255,255,0.2)] px-5 py-4 text-center text-[13.2px] leading-relaxed text-[#e8efec]">
+      <div className="max-w-md rounded-[var(--radius)] border border-[rgba(255,255,255,0.2)] px-5 py-4 text-center text-[14px] leading-relaxed text-[var(--band-ink)]">
         This file can carry scripts (SVG/HTML). It is never rendered here. The original bytes are available through Download.
       </div>
     );
   }
   if (renderable === "image") {
-    return <img src={url} alt={item.attachment.filename || "attachment"} style={style} className="max-h-full max-w-full rounded-[6px] object-contain" />;
+    return <img src={url} alt={item.attachment.filename || "attachment"} style={style} className="max-h-full max-w-full rounded-[var(--radius-sm)] object-contain" />;
   }
   if (renderable === "video") {
-    return <video src={url} controls autoPlay playsInline style={style} className="max-h-full max-w-full rounded-[6px] bg-black" />;
+    return <video src={url} controls autoPlay playsInline style={style} className="max-h-full max-w-full rounded-[var(--radius-sm)] bg-black" />;
   }
   if (renderable === "audio") {
     return (
       <div className="w-full max-w-md rounded-[var(--radius)] border border-[rgba(255,255,255,0.18)] bg-[rgba(255,255,255,0.06)] p-4">
         <audio src={url} controls autoPlay className="w-full" />
-        <p className="mt-2 truncate text-[12px] text-[#9fb3ac]">{item.attachment.filename || item.entry?.name}</p>
+        <p className="mt-2 truncate text-[12px] text-[var(--band-ink-2)]">{item.attachment.filename || item.entry?.name}</p>
       </div>
     );
   }
   return (
-    <div className="max-w-md rounded-[var(--radius)] border border-[rgba(255,255,255,0.2)] px-5 py-4 text-center text-[13.2px] leading-relaxed text-[#e8efec]">
+    <div className="max-w-md rounded-[var(--radius)] border border-[rgba(255,255,255,0.2)] px-5 py-4 text-center text-[14px] leading-relaxed text-[var(--band-ink)]">
       No browser-native preview exists for {item.entry?.mime || item.attachment.category} content. Download the original file to open it with an app on
       this device.
     </div>

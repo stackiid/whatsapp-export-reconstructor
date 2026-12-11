@@ -78,9 +78,9 @@ export default function SearchScreen() {
   if (!doc || !index) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <IconSearch size={26} />
-        <h1 className="mt-3 text-[19px]">Nothing to search yet</h1>
-        <p className="mt-2 text-[13.4px] text-[var(--text-3)]">Import an export first; the index is built from the reconstructed records only.</p>
+        <IconSearch size={24} />
+        <h1 className="mt-3 text-[20px]">Nothing to search yet</h1>
+        <p className="mt-2 text-[14px] text-[var(--text-3)]">Import an export first; the index is built from the reconstructed records only.</p>
         <button type="button" className="btn btn-primary mt-5" onClick={() => setScreen("landing")}>
           Go to import
         </button>
@@ -100,14 +100,14 @@ export default function SearchScreen() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="z-20 flex-none border-b border-[var(--line)] bg-[var(--surface)] safe-top">
-        <div className="mx-auto max-w-[1080px] px-3 py-2.5">
+        <div className="mx-auto max-w-[1120px] px-3 py-2.5">
           <div className="flex items-center gap-2">
             <button type="button" className="icon-btn" onClick={() => setScreen("conversation")} aria-label="Back to conversation">
               <IconArrowLeft />
             </button>
             <div className="relative min-w-0 flex-1">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)]">
-                <IconSearch size={17} />
+                <IconSearch size={16} />
               </span>
               <input
                 ref={inputRef}
@@ -129,20 +129,20 @@ export default function SearchScreen() {
                   }}
                   aria-label="Clear search"
                 >
-                  <IconClose size={17} />
+                  <IconClose size={16} />
                 </button>
               ) : null}
             </div>
             <button type="button" className="icon-btn relative" onClick={() => setSheetOpen(true)} aria-label={`Search filters, ${activeFilterCount} active`}>
               <IconFilter />
               {activeFilterCount > 0 ? (
-                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-bold leading-none text-[var(--on-brand)]">
+                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--action)] px-1 text-[12px] font-semibold leading-none text-[var(--on-action)]">
                   {activeFilterCount}
                 </span>
               ) : null}
             </button>
           </div>
-          <p className="mt-1.5 pl-11 text-[11.8px] text-[var(--text-3)]">
+          <p className="mt-1.5 pl-11 text-[12px] text-[var(--text-3)]">
             Use quotes for an exact phrase. Matching is case-insensitive and accent-insensitive. Nothing is sent anywhere.
           </p>
           {conversations.length > 1 ? (
@@ -159,10 +159,10 @@ export default function SearchScreen() {
       </header>
 
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1080px] px-3 py-4">
+        <div className="mx-auto max-w-[1120px] px-3 py-4">
           {results === null ? (
             <div className="space-y-4">
-              <Callout tone="brand" icon={<IconSearch size={18} />} title={`${index.totalMessages.toLocaleString()} records indexed in ${index.builtInMs.toLocaleString()} ms`}>
+              <Callout tone="brand" icon={<IconSearch size={20} />} title={`${index.totalMessages.toLocaleString()} records indexed in ${index.builtInMs.toLocaleString()} ms`}>
                 Type a term to search message text, sender names and attachment filenames, or open filters to browse by participant, date or media type.
               </Callout>
               {rememberSearches && searchHistory.length > 0 ? (
@@ -202,7 +202,7 @@ export default function SearchScreen() {
             </div>
           ) : (
             <>
-              <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.6px] text-[var(--text-3)]">
+              <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--text-3)]">
                 <span className="font-semibold text-[var(--text-2)] tabular-nums">{results.hits.length.toLocaleString()} result(s)</span>
                 <span className="tabular-nums">scanned {results.scanned.toLocaleString()} records in {results.durationMs.toLocaleString()} ms</span>
                 {results.truncated ? <span className="tag tag-warn">capped at 400</span> : null}
@@ -223,12 +223,12 @@ export default function SearchScreen() {
 
               {results.hits.length === 0 ? (
                 <div className="space-y-3">
-                  <Callout tone="warn" icon={<IconAlert size={18} />} title="No record matched">
+                  <Callout tone="warn" icon={<IconAlert size={20} />} title="No record matched">
                     Nothing in this export matched the current query and filters. Attachment content is not searched: only filenames and message text
                     exist in the export.
                   </Callout>
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => setSheetOpen(true)}>
-                    <IconFilter size={15} /> Review filters
+                    <IconFilter size={16} /> Review filters
                   </button>
                 </div>
               ) : (
@@ -242,7 +242,7 @@ export default function SearchScreen() {
                       <li key={`${hit.conversationId}:${hit.messageId}`}>
                         <button
                           type="button"
-                          className="card w-full p-3 text-left transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:shadow-[var(--shadow-2)]"
+                          className="card w-full p-4 text-left transition-all hover:-translate-y-px hover:border-[var(--brand)] hover:shadow-[var(--shadow-2)]"
                           onClick={() => {
                             if (hitDoc.id !== doc.id) setActiveConversation(hitDoc.id);
                             setReaderHighlight(parseQuery(filters.query));
@@ -250,16 +250,16 @@ export default function SearchScreen() {
                             setScreen("conversation");
                           }}
                         >
-                          {searchScope === "all" ? <div className="mb-0.5 truncate text-[11.4px] font-semibold text-[var(--brand-ink)]">{hit.conversationTitle}</div> : null}
+                          {searchScope === "all" ? <div className="mb-0.5 truncate text-[12px] font-semibold text-[var(--brand-ink)]">{hit.conversationTitle}</div> : null}
                           <div className="flex items-baseline justify-between gap-3">
-                            <span className="truncate text-[13px] font-semibold" style={{ color: accentFor(message.senderId, hitDoc.participants) }}>
+                            <span className="truncate text-[14px] font-semibold" style={{ color: accentFor(message.senderId, hitDoc.participants) }}>
                               {message.senderName ?? (message.isSystemEvent ? "System event" : "No sender in source")}
                             </span>
-                            <span className="flex-none text-[11.4px] tabular-nums text-[var(--text-3)]">
+                            <span className="flex-none text-[12px] tabular-nums text-[var(--text-3)]">
                               {message.timestampIso ? message.timestampIso.slice(0, 16).replace("T", " ") : message.rawTimestamp}
                             </span>
                           </div>
-                          <p className="mt-1 text-[13.4px] leading-snug text-[var(--text-2)]">
+                          <p className="mt-1 text-[14px] leading-snug text-[var(--text-2)]">
                             {snippet.leadingEllipsis ? "…" : ""}
                             <Highlight text={snippet.text} ranges={snippet.ranges} />
                             {snippet.trailingEllipsis ? "…" : ""}
@@ -270,7 +270,7 @@ export default function SearchScreen() {
                                 <span
                                   key={attachment.id}
                                   className={cn(
-                                    "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.4px]",
+                                    "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px]",
                                     attachment.status === "matched"
                                       ? "border-[var(--line)] bg-[var(--surface-2)] text-[var(--text-2)]"
                                       : attachment.status === "missing"
@@ -284,7 +284,7 @@ export default function SearchScreen() {
                               ))}
                             </div>
                           ) : null}
-                          <div className="mt-1.5 text-[11.2px] text-[var(--text-3)]">
+                          <div className="mt-1.5 text-[12px] text-[var(--text-3)]">
                             record #{message.sequence + 1} · source line {message.sourceLineStart}
                             {message.diagnostics.length > 0 ? ` · ${message.diagnostics.length} note(s)` : ""}
                           </div>
@@ -351,7 +351,7 @@ export default function SearchScreen() {
                   </button>
                 );
               })}
-              {doc.participants.length === 0 ? <span className="text-[12.8px] text-[var(--text-3)]">No senders in this export</span> : null}
+              {doc.participants.length === 0 ? <span className="text-[12px] text-[var(--text-3)]">No senders in this export</span> : null}
             </div>
           </div>
 
@@ -384,7 +384,7 @@ export default function SearchScreen() {
               </div>
             </div>
             {doc.detection.dateOrderAmbiguous ? (
-              <p className="mt-2 text-[12.2px] text-[var(--warn)]">
+              <p className="mt-2 text-[12px] text-[var(--warn)]">
                 The date convention for this export is ambiguous, so date filtering may include or exclude records unexpectedly.
               </p>
             ) : null}

@@ -8,9 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 - Presentation-only redesign with a WhatsApp-inspired design system (see `docs/ui-design-system.md`): new palette tokens, Figtree typeface (bundled), Font Awesome icons, pill controls, restyled navigation, dialogs, toasts, landing screen and reader. `src/core` and `src/store.ts` are unchanged.
+- Consistency pass: one type scale (12/14/16/20 instead of 34 sizes), one icon scale, one weight for emphasis, one container width, one fill colour (WhatsApp Green) for every filled control, banded landing layout (canvas / deep teal / mint), light-weight headings.
 - `scripts/verify-dist.mjs`: allow-listed the inert `fontawesome.com` licence-banner URL that ships inside Font Awesome Free.
 
 ### Added
+- `tests/unit/design-consistency.test.ts` guarding the scales above.
 - Dependencies: `@fontsource-variable/figtree`, `@fortawesome/fontawesome-svg-core`, `@fortawesome/free-solid-svg-icons`, `@fortawesome/react-fontawesome`. Run `npm install` once to refresh `package-lock.json`.
 
 ## [0.4.0] - unreleased

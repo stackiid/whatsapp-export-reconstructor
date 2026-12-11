@@ -25,9 +25,9 @@ export function BarChart({ title, rows, unit = "records", labelEvery = 1 }: { ti
   const summary = rows.length === 0 ? "no data" : `${rows.length} values, highest ${top?.key} with ${nf.format(top?.count ?? 0)} ${unit}`;
   return (
     <figure className="card p-4">
-      <figcaption className="text-[13.6px] font-semibold">{title}</figcaption>
+      <figcaption className="text-[14px] font-semibold">{title}</figcaption>
       {rows.length === 0 ? (
-        <p className="mt-2 text-[12.8px] text-[var(--text-3)]">No timestamped records to chart.</p>
+        <p className="mt-2 text-[12px] text-[var(--text-3)]">No timestamped records to chart.</p>
       ) : (
         <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-auto w-full" role="img" aria-label={`${title}. ${summary}. Full values are in the table below the chart.`}>
           {rows.map((row, i) => {
@@ -50,9 +50,9 @@ export function BarChart({ title, rows, unit = "records", labelEvery = 1 }: { ti
         </svg>
       )}
       <details className="mt-2">
-        <summary className="cursor-pointer text-[12.4px] font-semibold text-[var(--brand-ink)]">Show values as a table</summary>
+        <summary className="cursor-pointer text-[12px] font-semibold text-[var(--brand-ink)]">Show values as a table</summary>
         <div className="mt-2 max-h-56 overflow-auto">
-          <table className="w-full text-left text-[12.4px]">
+          <table className="w-full text-left text-[12px]">
             <caption className="sr-only">{title}</caption>
             <thead>
               <tr>
@@ -99,9 +99,9 @@ export function ActivityCalendar({ byDay }: { byDay: CountRow[] }) {
   const shown = months.slice(-MAX_CALENDAR_MONTHS);
   return (
     <figure className="card p-4">
-      <figcaption className="text-[13.6px] font-semibold">Daily activity calendar</figcaption>
+      <figcaption className="text-[14px] font-semibold">Daily activity calendar</figcaption>
       {shown.length === 0 ? (
-        <p className="mt-2 text-[12.8px] text-[var(--text-3)]">No timestamped records to show.</p>
+        <p className="mt-2 text-[12px] text-[var(--text-3)]">No timestamped records to show.</p>
       ) : (
         <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map(([month, days]) => {
@@ -122,7 +122,7 @@ export function ActivityCalendar({ byDay }: { byDay: CountRow[] }) {
                       <span
                         key={i}
                         title={`${month}-${String(i + 1).padStart(2, "0")}: ${nf.format(v)} records`}
-                        className="aspect-square rounded-[3px] border border-[var(--line)]"
+                        className="aspect-square rounded-[var(--radius-sm)] border border-[var(--line)]"
                         style={{ background: v > 0 ? "var(--brand)" : "transparent", opacity: v > 0 ? 0.25 + 0.75 * (v / max) : 1 }}
                       />
                     );
@@ -135,9 +135,9 @@ export function ActivityCalendar({ byDay }: { byDay: CountRow[] }) {
       )}
       {months.length > MAX_CALENDAR_MONTHS ? <p className="mt-2 text-[12px] text-[var(--text-3)]">Showing the most recent {MAX_CALENDAR_MONTHS} months. The table lists every day.</p> : null}
       <details className="mt-3">
-        <summary className="cursor-pointer text-[12.4px] font-semibold text-[var(--brand-ink)]">Show every day as a table</summary>
+        <summary className="cursor-pointer text-[12px] font-semibold text-[var(--brand-ink)]">Show every day as a table</summary>
         <div className="mt-2 max-h-56 overflow-auto">
-          <table className="w-full text-left text-[12.4px]">
+          <table className="w-full text-left text-[12px]">
             <caption className="sr-only">Records per day</caption>
             <thead>
               <tr>
@@ -169,11 +169,11 @@ export function ActivityCalendar({ byDay }: { byDay: CountRow[] }) {
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="panel px-3 py-2">
-      <div className="text-[10.8px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">{label}</div>
-      <div className="mt-0.5 text-[17px] font-bold tabular-nums leading-tight" style={{ fontFamily: "var(--font-display)" }}>
+      <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">{label}</div>
+      <div className="mt-0.5 text-[16px] font-semibold tabular-nums leading-tight" style={{ fontFamily: "var(--font-display)" }}>
         {value}
       </div>
-      {note ? <div className="mt-0.5 text-[11px] text-[var(--text-3)]">{note}</div> : null}
+      {note ? <div className="mt-0.5 text-[12px] text-[var(--text-3)]">{note}</div> : null}
     </div>
   );
 }
@@ -192,7 +192,7 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
       </Callout>
 
       <section aria-labelledby="an-overview" className="space-y-2">
-        <h2 id="an-overview" className="text-[14.5px] font-semibold">
+        <h2 id="an-overview" className="text-[14px] font-semibold">
           Overview
         </h2>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
@@ -206,8 +206,8 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
           <Stat label="Undated records" value={nf.format(o.undatedRecords)} note="excluded from time charts" />
         </div>
         <div className="card overflow-x-auto p-4">
-          <h3 className="text-[13.2px] font-semibold">Record types</h3>
-          <table className="mt-2 w-full text-left text-[12.6px]">
+          <h3 className="text-[14px] font-semibold">Record types</h3>
+          <table className="mt-2 w-full text-left text-[12px]">
             <caption className="sr-only">Records by type</caption>
             <tbody>
               {o.typeDistribution.map((r) => (
@@ -217,7 +217,7 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
                   </th>
                   <td className="py-1 text-right tabular-nums">{nf.format(r.count)}</td>
                   <td className="w-1/2 py-1 pl-3" aria-hidden="true">
-                    <div className="h-2 rounded bg-[var(--brand)]" style={{ width: `${(r.count / Math.max(1, o.totalRecords)) * 100}%` }} />
+                    <div className="h-2 rounded-[var(--radius-sm)] bg-[var(--action)]" style={{ width: `${(r.count / Math.max(1, o.totalRecords)) * 100}%` }} />
                   </td>
                 </tr>
               ))}
@@ -227,11 +227,11 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
       </section>
 
       <section aria-labelledby="an-people" className="space-y-2">
-        <h2 id="an-people" className="text-[14.5px] font-semibold">
+        <h2 id="an-people" className="text-[14px] font-semibold">
           Participants
         </h2>
         <div className="card overflow-x-auto p-4">
-          <table className="w-full min-w-[520px] text-left text-[12.6px]">
+          <table className="w-full min-w-[520px] text-left text-[12px]">
             <caption className="sr-only">Messages per participant, as counts and share of attributed messages</caption>
             <thead>
               <tr className="text-[var(--text-3)]">
@@ -265,10 +265,10 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
       </section>
 
       <section aria-labelledby="an-time" className="space-y-3">
-        <h2 id="an-time" className="text-[14.5px] font-semibold">
+        <h2 id="an-time" className="text-[14px] font-semibold">
           Time
         </h2>
-        <p className="text-[12.6px] text-[var(--text-3)]">
+        <p className="text-[12px] text-[var(--text-3)]">
           Busiest observed: day {peak.day ? `${peak.day.key} (${nf.format(peak.day.count)})` : "n/a"}, month {peak.month ? `${peak.month.key} (${nf.format(peak.month.count)})` : "n/a"}, weekday{" "}
           {peak.weekday ? `${peak.weekday.key} (${nf.format(peak.weekday.count)})` : "n/a"}, hour {peak.hour ? `${peak.hour.key}:00 (${nf.format(peak.hour.count)})` : "n/a"}. These describe the exported records only.
         </p>
@@ -281,11 +281,11 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
       </section>
 
       <section aria-labelledby="an-media" className="space-y-2">
-        <h2 id="an-media" className="text-[14.5px] font-semibold">
+        <h2 id="an-media" className="text-[14px] font-semibold">
           Media
         </h2>
         <div className="card overflow-x-auto p-4">
-          <table className="w-full min-w-[420px] text-left text-[12.6px]">
+          <table className="w-full min-w-[420px] text-left text-[12px]">
             <caption className="sr-only">Attachment references by category and status</caption>
             <thead>
               <tr className="text-[var(--text-3)]">
@@ -316,14 +316,14 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
 
       {showGroup ? (
         <section aria-labelledby="an-group" className="space-y-2">
-          <h2 id="an-group" className="text-[14.5px] font-semibold">
+          <h2 id="an-group" className="text-[14px] font-semibold">
             Group activity
           </h2>
-          <p className="text-[12.6px] text-[var(--text-3)]">
+          <p className="text-[12px] text-[var(--text-3)]">
             {nf.format(result.group.systemEvents)} system event(s), {nf.format(result.group.systemEventsWithNamedActor)} with a named actor. Monthly counts for the most active participants:
           </p>
           <div className="card overflow-x-auto p-4">
-            <table className="w-full text-left text-[12.4px]">
+            <table className="w-full text-left text-[12px]">
               <caption className="sr-only">Monthly messages for the most active participants</caption>
               <thead>
                 <tr className="text-[var(--text-3)]">
@@ -359,9 +359,9 @@ export default function AnalyticsScreen() {
   if (!doc) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <IconChart size={26} />
-        <h1 className="mt-3 text-[19px]">Nothing to analyze yet</h1>
-        <p className="mt-2 text-[13.4px] text-[var(--text-3)]">Import an export first. Analytics are computed from the reconstructed records only.</p>
+        <IconChart size={24} />
+        <h1 className="mt-3 text-[20px]">Nothing to analyze yet</h1>
+        <p className="mt-2 text-[14px] text-[var(--text-3)]">Import an export first. Analytics are computed from the reconstructed records only.</p>
         <button type="button" className="btn btn-primary mt-5" onClick={() => setScreen("landing")}>
           Go to import
         </button>
@@ -375,7 +375,7 @@ export default function AnalyticsScreen() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="z-20 flex-none border-b border-[var(--line)] bg-[var(--surface)] safe-top">
-        <div className="mx-auto flex max-w-[1080px] items-center gap-2 px-3 py-2.5">
+        <div className="mx-auto flex max-w-[1120px] items-center gap-2 px-3 py-2.5">
           <button type="button" className="icon-btn" onClick={() => setScreen("conversation")} aria-label="Back to conversation">
             <IconArrowLeft />
           </button>
@@ -383,18 +383,18 @@ export default function AnalyticsScreen() {
             <h1 className="truncate text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
               Analytics
             </h1>
-            <p className="truncate text-[11.8px] text-[var(--text-3)]">Counts from the imported records · computed on this device</p>
+            <p className="truncate text-[12px] text-[var(--text-3)]">Counts from the imported records · computed on this device</p>
           </div>
           <button type="button" className="btn btn-outline btn-sm" onClick={saveText}>
-            <IconDownload size={15} /> TXT
+            <IconDownload size={16} /> TXT
           </button>
           <button type="button" className="btn btn-outline btn-sm" onClick={saveJson}>
-            <IconDownload size={15} /> JSON
+            <IconDownload size={16} /> JSON
           </button>
         </div>
       </header>
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1080px] space-y-4 px-3 py-4">
+        <div className="mx-auto max-w-[1120px] space-y-4 px-3 py-4">
           {conversations.length > 1 ? (
             <Segmented
               label="Scope"

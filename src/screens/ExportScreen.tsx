@@ -50,7 +50,7 @@ function SvgPreview({ page }: { page: { svg: string; width: number; height: numb
 
   return (
     <div
-      className="mx-auto flex overflow-hidden rounded-[6px] border border-[var(--line)] bg-white shadow-[var(--shadow-2)]"
+      className="mx-auto flex overflow-hidden rounded-[var(--radius-sm)] border border-[var(--line)] bg-white shadow-[var(--shadow-2)]"
       style={{ aspectRatio: `${page.width} / ${page.height}`, maxHeight: "68vh" }}
     >
       {url ? <img src={url} alt={`Export layout preview, page showing ${page.width} by ${page.height} units`} className="h-full w-full object-contain" /> : null}
@@ -385,9 +385,9 @@ export default function ExportScreen() {
   if (!doc) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <IconDoc size={26} />
-        <h1 className="mt-3 text-[19px]">Nothing to export yet</h1>
-        <p className="mt-2 text-[13.4px] text-[var(--text-3)]">Import an export first, then choose a format here.</p>
+        <IconDoc size={24} />
+        <h1 className="mt-3 text-[20px]">Nothing to export yet</h1>
+        <p className="mt-2 text-[14px] text-[var(--text-3)]">Import an export first, then choose a format here.</p>
         <button type="button" className="btn btn-primary mt-5" onClick={() => setScreen("landing")}>
           Go to import
         </button>
@@ -400,7 +400,7 @@ export default function ExportScreen() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="z-20 flex-none border-b border-[var(--line)] bg-[var(--surface)] safe-top">
-        <div className="mx-auto flex max-w-[1080px] items-center gap-2 px-3 py-2.5">
+        <div className="mx-auto flex max-w-[1120px] items-center gap-2 px-3 py-2.5">
           <button type="button" className="icon-btn" onClick={() => setScreen("conversation")} aria-label="Back to conversation">
             <IconArrowLeft />
           </button>
@@ -408,7 +408,7 @@ export default function ExportScreen() {
             <h1 className="truncate text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
               Export
             </h1>
-            <p className="truncate text-[11.8px] text-[var(--text-3)]">
+            <p className="truncate text-[12px] text-[var(--text-3)]">
               {messages.length.toLocaleString()} of {doc.messages.length.toLocaleString()} records selected · generated on this device
             </p>
           </div>
@@ -416,7 +416,7 @@ export default function ExportScreen() {
       </header>
 
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto grid max-w-[1080px] gap-5 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="mx-auto grid max-w-[1120px] gap-5 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           {/* ------------------------------------------------------ controls */}
           <div className="space-y-4">
             <section className="card p-4">
@@ -439,7 +439,7 @@ export default function ExportScreen() {
                       <span className="text-[14px] font-semibold">{item.label}</span>
                       <span className="tag tag-muted">{item.kind}</span>
                     </span>
-                    <span className="mt-1 block text-[11.8px] leading-snug text-[var(--text-3)]">{item.note}</span>
+                    <span className="mt-1 block text-[12px] leading-snug text-[var(--text-3)]">{item.note}</span>
                   </button>
                 ))}
               </div>
@@ -595,7 +595,7 @@ export default function ExportScreen() {
                     <input id="red-to" type="date" className="input" value={redactTo} onChange={(e) => setRedactTo(e.target.value)} />
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-[12.8px]">
+                <div className="flex flex-wrap items-center gap-2 text-[12px]">
                   <span>
                     {redactMessageIds.length} record(s) marked in the reader, {redactAttachments.length} attachment(s) chosen.
                   </span>
@@ -684,7 +684,7 @@ export default function ExportScreen() {
             <section className="card p-4">
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn btn-primary" disabled={busy !== null || !feasibility.ok} onClick={() => void generate()}>
-                  <IconDownload size={17} /> {busy === "generate" ? "Generating…" : `Generate ${format.toUpperCase()}`}
+                  <IconDownload size={16} /> {busy === "generate" ? "Generating…" : `Generate ${format.toUpperCase()}`}
                 </button>
                 {(format === "svg" || isRaster) && (
                   <button type="button" className="btn btn-outline" disabled={busy !== null} onClick={() => void runPreview()}>
@@ -710,19 +710,19 @@ export default function ExportScreen() {
               ) : null}
               {error ? (
                 <div className="mt-3">
-                  <Callout tone="danger" icon={<IconAlert size={18} />} title="Export did not complete">
+                  <Callout tone="danger" icon={<IconAlert size={20} />} title="Export did not complete">
                     {error}
                   </Callout>
                 </div>
               ) : null}
               {result ? (
                 <div className="mt-3">
-                  <Callout tone="ok" icon={<IconCheck size={18} />} title="Done">
+                  <Callout tone="ok" icon={<IconCheck size={20} />} title="Done">
                     {result}
                   </Callout>
                 </div>
               ) : null}
-              <p className="mt-3 text-[12.2px] leading-snug text-[var(--text-3)]">
+              <p className="mt-3 text-[12px] leading-snug text-[var(--text-3)]">
                 Output is built by a dedicated layout renderer, not a screenshot of the visible screen. Long conversations are paginated; messages
                 taller than a page are split with a “continued” marker instead of being dropped.
               </p>
@@ -733,7 +733,7 @@ export default function ExportScreen() {
           <div className="space-y-3 lg:sticky lg:top-3 lg:self-start">
             <div className="card overflow-hidden">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-2.5">
-                <span className="text-[13.4px] font-semibold">Layout preview</span>
+                <span className="text-[14px] font-semibold">Layout preview</span>
                 {pages ? (
                   <span className="flex items-center gap-2 text-[12px] tabular-nums text-[var(--text-3)]">
                     <button type="button" className="btn btn-sm btn-ghost" disabled={previewIndex === 0} onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))}>
@@ -758,9 +758,9 @@ export default function ExportScreen() {
                   <SvgPreview page={previewPage} />
                 ) : (
                   <div className="flex h-56 flex-col items-center justify-center gap-2 rounded-[var(--radius)] border border-dashed border-[var(--line-strong)] px-4 text-center">
-                    <IconLayers size={22} />
-                    <p className="text-[13px] font-semibold">Render a preview</p>
-                    <p className="max-w-[38ch] text-[12.2px] leading-snug text-[var(--text-3)]">
+                    <IconLayers size={20} />
+                    <p className="text-[14px] font-semibold">Render a preview</p>
+                    <p className="max-w-[38ch] text-[12px] leading-snug text-[var(--text-3)]">
                       The preview is produced by the same renderer that writes the file, so what you see is what gets exported.
                     </p>
                   </div>
@@ -770,7 +770,7 @@ export default function ExportScreen() {
 
             <div className="card p-4">
               <span className="label">What will be written</span>
-              <ul className="space-y-1.5 text-[12.8px] leading-snug text-[var(--text-2)]">
+              <ul className="space-y-1.5 text-[12px] leading-snug text-[var(--text-2)]">
                 {summary.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
@@ -803,12 +803,12 @@ export default function ExportScreen() {
       <Sheet open={previewOpen} onClose={() => setPreviewOpen(false)} title="Redaction preview" description="Shown only on this screen. The Before column is never written to any export." size="lg">
         {redactionPreview ? (
           <div className="space-y-3">
-            <p className="text-[12.8px] text-[var(--text-2)]">
+            <p className="text-[12px] text-[var(--text-2)]">
               {redactionPreview.changedRecords.toLocaleString()} of {doc.messages.length.toLocaleString()} records change. {redactionPreview.summary.nameReplacements} name, {redactionPreview.summary.phoneReplacements} phone, {redactionPreview.summary.emailReplacements} email
               replacement(s) across all fields, {redactionPreview.summary.bodiesRemoved} text removal(s), {redactionPreview.summary.attachmentsRemoved} attachment removal(s). Showing the first {redactionPreview.items.length}.
             </p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-[12.4px]">
+              <table className="w-full min-w-[560px] text-left text-[12px]">
                 <caption className="sr-only">Records that change, before and after redaction</caption>
                 <thead>
                   <tr className="text-[var(--text-3)]">
@@ -851,7 +851,7 @@ export default function ExportScreen() {
               const on = redactAttachments.includes(a.id);
               return (
                 <li key={a.id}>
-                  <label className="flex items-center gap-2 rounded px-2 py-1.5 text-[12.8px] hover:bg-[var(--surface-2)]">
+                  <label className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-[12px] hover:bg-[var(--surface-2)]">
                     <input type="checkbox" checked={on} onChange={() => setRedactAttachments(on ? redactAttachments.filter((x) => x !== a.id) : [...redactAttachments, a.id])} />
                     <span className="min-w-0 flex-1 truncate">{a.name}</span>
                     <span className="tag tag-muted">{a.category}</span>

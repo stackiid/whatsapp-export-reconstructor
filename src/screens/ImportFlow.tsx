@@ -34,17 +34,17 @@ import { Callout, Divider, KeyValue, Progress, Reveal, Segmented, Spinner, Stat 
 function FlowHeader({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack?: () => void }) {
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] backdrop-blur-[6px] safe-top">
-      <div className="mx-auto flex max-w-[1080px] items-center gap-3 px-4 py-3">
+      <div className="mx-auto flex max-w-[1120px] items-center gap-3 px-4 py-3">
         {onBack ? (
           <button type="button" className="icon-btn" onClick={onBack} aria-label="Go back">
             <IconClose />
           </button>
         ) : null}
         <div className="min-w-0">
-          <h1 className="truncate text-[17px]" style={{ fontFamily: "var(--font-display)" }}>
+          <h1 className="truncate text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
             {title}
           </h1>
-          {subtitle ? <p className="truncate text-[12.4px] text-[var(--text-3)]">{subtitle}</p> : null}
+          {subtitle ? <p className="truncate text-[12px] text-[var(--text-3)]">{subtitle}</p> : null}
         </div>
       </div>
     </header>
@@ -89,12 +89,12 @@ export function ImportingView() {
             onSettings={() => setScreen("settings")}
           />
         ) : (
-          <div className="card p-5">
+          <div className="card p-5 sm:p-6">
             <div className="flex items-center gap-3">
               {importing ? <Spinner size={20} /> : <IconCheck size={20} />}
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-semibold">{active?.label ?? "Finishing"}</div>
-                <div className="truncate text-[12.6px] text-[var(--text-3)]">{active?.detail ?? "Preparing results"}</div>
+                <div className="truncate text-[16px] font-semibold">{active?.label ?? "Finishing"}</div>
+                <div className="truncate text-[12px] text-[var(--text-3)]">{active?.detail ?? "Preparing results"}</div>
               </div>
               <button type="button" className="btn btn-ghost btn-sm" onClick={cancelImport} disabled={!importing}>
                 Cancel
@@ -109,17 +109,17 @@ export function ImportingView() {
                     <div className="flex items-center gap-3">
                       <span
                         className={cn(
-                          "flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[11px] font-bold tabular-nums",
-                          stage.status === "done" && "border-[var(--brand)] bg-[var(--brand)] text-[var(--on-brand)]",
+                          "flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[12px] font-semibold tabular-nums",
+                          stage.status === "done" && "border-[var(--action)] bg-[var(--action)] text-[var(--on-action)]",
                           stage.status === "active" && "border-[var(--brand)] text-[var(--brand)]",
                           stage.status === "failed" && "border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)]",
                           stage.status === "pending" && "border-[var(--line)] text-[var(--text-3)]",
                         )}
                       >
-                        {stage.status === "done" ? <IconCheck size={13} /> : stage.status === "failed" ? <IconAlert size={13} /> : index + 1}
+                        {stage.status === "done" ? <IconCheck size={16} /> : stage.status === "failed" ? <IconAlert size={16} /> : index + 1}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className={cn("truncate text-[13.6px]", stage.status === "pending" ? "text-[var(--text-3)]" : "font-semibold")}>
+                        <div className={cn("truncate text-[14px]", stage.status === "pending" ? "text-[var(--text-3)]" : "font-semibold")}>
                           {stage.label}
                         </div>
                         {stage.detail && stage.status !== "pending" ? (
@@ -142,9 +142,9 @@ export function ImportingView() {
 
             <div className="mt-5 flex items-start gap-2.5 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2.5">
               <span className="mt-0.5 flex-none text-[var(--brand)]">
-                <IconShield size={15} />
+                <IconShield size={16} />
               </span>
-              <p className="text-[12.4px] leading-snug text-[var(--text-3)]">
+              <p className="text-[12px] leading-snug text-[var(--text-3)]">
                 Decompression is bounded: entry counts, per-file size, total size, compression ratio and nesting depth are checked before anything is
                 extracted. Cancelling releases what has been read so far.
               </p>
@@ -178,10 +178,10 @@ export function FailureCard({
           <IconAlert size={20} />
         </span>
         <div>
-          <h2 className="text-[17px] text-[var(--danger)]" style={{ fontFamily: "var(--font-display)" }}>
+          <h2 className="text-[16px] text-[var(--danger)]" style={{ fontFamily: "var(--font-display)" }}>
             {title}
           </h2>
-          <p className="mt-1 text-[13.4px] leading-relaxed text-[var(--text-2)]">{message}</p>
+          <p className="mt-1 text-[14px] leading-relaxed text-[var(--text-2)]">{message}</p>
         </div>
       </div>
       <div className="px-5 py-4">
@@ -190,7 +190,7 @@ export function FailureCard({
             {hint}
           </Callout>
         ) : null}
-        <p className="mt-4 text-[12.6px] leading-snug text-[var(--text-3)]">
+        <p className="mt-4 text-[12px] leading-snug text-[var(--text-3)]">
           Your data: nothing was written to storage and no object URL was kept. Any partially read bytes are released with this screen.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -245,7 +245,7 @@ export function ReviewView() {
   return (
     <div>
       <FlowHeader title="Import review" subtitle={inventory ? `${inventory.entries.length.toLocaleString()} entries inspected` : undefined} />
-      <main className="mx-auto max-w-[1080px] space-y-6 px-4 py-6">
+      <main className="mx-auto max-w-[1120px] space-y-6 px-4 py-6">
         {aggregateTotals.archiveCount > 1 ? (
           <Callout tone="info" title="Session aggregate, all imported archives">
             {aggregateTotals.archiveCount.toLocaleString()} archives, {aggregateTotals.conversationCount.toLocaleString()} conversations, {aggregateTotals.entryCount.toLocaleString()} entries, {aggregateTotals.mediaCount.toLocaleString()} media files, and {formatBytes(aggregateTotals.totalUncompressedBytes)} uncompressed. The inventory and timings below belong only to the selected archive.
@@ -259,7 +259,7 @@ export function ReviewView() {
         ) : null}
 
         {inventory ? (
-          <section className="card p-5">
+          <section className="card p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
                 Archive inventory
@@ -288,7 +288,7 @@ export function ReviewView() {
                 ))}
               </div>
             ) : (
-              <p className="mt-4 text-[13px] text-[var(--text-3)]">
+              <p className="mt-4 text-[14px] text-[var(--text-3)]">
                 No media files were found. This looks like a "without media" export; attachments will be shown as referenced but missing.
               </p>
             )}
@@ -308,12 +308,12 @@ export function ReviewView() {
 
             {inventory.violations.length > 0 ? (
               <details className="mt-4 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
-                <summary className="cursor-pointer text-[13px] font-semibold">
+                <summary className="cursor-pointer text-[14px] font-semibold">
                   {inventory.violations.length} limit or safety note{inventory.violations.length > 1 ? "s" : ""}
                 </summary>
                 <ul className="mt-2 space-y-1.5">
                   {inventory.violations.slice(0, 40).map((v, i) => (
-                    <li key={i} className="text-[12.4px] leading-snug text-[var(--text-2)]">
+                    <li key={i} className="text-[12px] leading-snug text-[var(--text-2)]">
                       {v}
                     </li>
                   ))}
@@ -353,11 +353,11 @@ export function ReviewView() {
         </section>
 
         {unmatched.length > 0 ? (
-          <section className="card p-5">
+          <section className="card p-5 sm:p-6">
             <h2 className="text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
               Unreferenced files in the archive
             </h2>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--text-3)]">
+            <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--text-3)]">
               {unmatched.length.toLocaleString()} media file(s) exist in the archive but are not named by any message. They are listed in the gallery
               rather than silently attached to a message.
             </p>
@@ -373,21 +373,21 @@ export function ReviewView() {
         ) : null}
 
         {diagnostics.length > 0 ? (
-          <section className="card p-5">
+          <section className="card p-5 sm:p-6">
             <h2 className="text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
               Import diagnostics
             </h2>
             <ul className="mt-3 space-y-1.5">
               {diagnostics.slice(0, 60).map((d, i) => (
-                <li key={i} className="flex gap-2 text-[12.8px] leading-snug text-[var(--text-2)]">
+                <li key={i} className="flex gap-2 text-[12px] leading-snug text-[var(--text-2)]">
                   <span className="mt-[3px] flex-none text-[var(--text-3)]">
-                    <IconInfo size={13} />
+                    <IconInfo size={16} />
                   </span>
                   {d}
                 </li>
               ))}
             </ul>
-            {diagnostics.length > 60 ? <p className="mt-2 text-[12.4px] text-[var(--text-3)]">+{diagnostics.length - 60} more in Settings → Diagnostics</p> : null}
+            {diagnostics.length > 60 ? <p className="mt-2 text-[12px] text-[var(--text-3)]">+{diagnostics.length - 60} more in Settings → Diagnostics</p> : null}
           </section>
         ) : null}
 
@@ -436,18 +436,18 @@ function DetectionCard({
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-[17px]" style={{ fontFamily: "var(--font-display)" }}>
+            <h3 className="truncate text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
               {doc.title}
             </h3>
             <span className="tag tag-muted">{doc.kind === "group" ? "group" : doc.kind === "direct" ? "one-to-one" : "type unknown"}</span>
             {d.dateOrderAmbiguous ? <span className="tag tag-warn">date ambiguous</span> : null}
           </div>
-          <p className="mt-1 truncate text-[12.2px] text-[var(--text-3)]" title={doc.importSummary.sourceFilePath}>
+          <p className="mt-1 truncate text-[12px] text-[var(--text-3)]" title={doc.importSummary.sourceFilePath}>
             {doc.importSummary.sourceFilePath}
           </p>
         </div>
         <button type="button" className="btn btn-outline btn-sm" onClick={onOpen}>
-          Open <IconArrowRight size={14} />
+          Open <IconArrowRight size={16} />
         </button>
       </header>
 
@@ -504,9 +504,9 @@ function DetectionCard({
             <span className="label">Detection evidence</span>
             <ul className="space-y-1.5">
               {[...d.platformEvidence, ...d.dateOrderEvidence].map((evidence, i) => (
-                <li key={i} className="flex gap-2 text-[12.6px] leading-snug text-[var(--text-2)]">
+                <li key={i} className="flex gap-2 text-[12px] leading-snug text-[var(--text-2)]">
                   <span className="mt-[3px] flex-none text-[var(--brand)]">
-                    <IconCheck size={13} />
+                    <IconCheck size={16} />
                   </span>
                   {evidence}
                 </li>
@@ -530,12 +530,12 @@ function DetectionCard({
 }
 
 function CategoryIcon({ category }: { category: string }) {
-  if (category === "image") return <IconImage size={13} />;
-  if (category === "video") return <IconVideo size={13} />;
+  if (category === "image") return <IconImage size={16} />;
+  if (category === "video") return <IconVideo size={16} />;
   if (category === "audio") return <IconAudioIcon />;
-  if (category === "sticker") return <IconSticker size={13} />;
-  if (category === "document") return <IconDoc size={13} />;
-  return <IconLayers size={13} />;
+  if (category === "sticker") return <IconSticker size={16} />;
+  if (category === "document") return <IconDoc size={16} />;
+  return <IconLayers size={16} />;
 }
 
 function IconAudioIcon() {
@@ -579,21 +579,21 @@ function ConversationCard({ row, doc, index, onOpen }: { row: LibraryRow; doc: C
         className="card flex w-full items-start gap-4 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-[var(--shadow-2)]"
         onClick={onOpen}
       >
-        <span className="mt-0.5 flex h-10 w-10 flex-none items-center justify-center rounded-[10px] bg-[var(--brand-soft)] text-[var(--brand-ink)]">
-          {doc.kind === "group" ? <IconUsers size={19} /> : <IconChatIcon />}
+        <span className="mt-0.5 flex h-10 w-10 flex-none items-center justify-center rounded-[var(--radius-sm)] bg-[var(--brand-soft)] text-[var(--brand-ink)]">
+          {doc.kind === "group" ? <IconUsers size={20} /> : <IconChatIcon />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="truncate text-[15.5px] font-semibold">{doc.title}</span>
+            <span className="truncate text-[16px] font-semibold">{doc.title}</span>
             <span className="tag tag-muted">{doc.kind}</span>
             <span className="tag tag-muted">{formatPlatform(doc.sourcePlatform)}</span>
             <span className={cn("tag", HEALTH_TAG[row.health])}>Archive health: {HEALTH_LABELS[row.health]}</span>
             {doc.detection.dateOrderAmbiguous ? <span className="tag tag-warn">date ambiguous</span> : null}
           </span>
-          <span className="mt-1 block truncate text-[12.6px] text-[var(--text-3)]">
+          <span className="mt-1 block truncate text-[12px] text-[var(--text-3)]">
             {row.participants.slice(0, 90) || "No senders identified"}
           </span>
-          <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.4px] text-[var(--text-2)]">
+          <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--text-2)]">
             <span className="tabular-nums">{row.messageCount.toLocaleString()} records</span>
             <span className="tabular-nums">{doc.participants.length} participants</span>
             <span className="tabular-nums text-[var(--ok)]">{row.mediaCount} media matched</span>
@@ -602,13 +602,13 @@ function ConversationCard({ row, doc, index, onOpen }: { row: LibraryRow; doc: C
               {row.firstDate ?? "—"} → {row.lastDate ?? "—"}
             </span>
           </span>
-          <span className="mt-1 block text-[11.8px] text-[var(--text-3)]">
+          <span className="mt-1 block text-[12px] text-[var(--text-3)]">
             {row.importedAt ? `Imported ${new Date(row.importedAt).toLocaleString()}` : "Import time unknown"}
             {row.lastOpenedAt ? ` · last opened ${new Date(row.lastOpenedAt).toLocaleString()}` : " · not opened yet"}
           </span>
         </span>
         <span className="mt-1 flex-none text-[var(--text-3)]">
-          <IconArrowRight size={18} />
+          <IconArrowRight size={20} />
         </span>
       </button>
     </Reveal>
@@ -662,8 +662,8 @@ export function LibraryView() {
         title="Reconstructed conversations"
         subtitle={`${conversations.length} conversation${conversations.length === 1 ? "" : "s"} from ${importedCount} archive${importedCount === 1 ? "" : "s"}`}
       />
-      <main className="mx-auto max-w-[1080px] space-y-3 px-4 py-6">
-        <Callout tone="brand" icon={<IconChats size={18} />}>
+      <main className="mx-auto max-w-[1120px] space-y-3 px-4 py-6">
+        <Callout tone="brand" icon={<IconChats size={20} />}>
           Each conversation text file was parsed separately with its own detection evidence. Everything stays in this tab
           {storageMode === "indexeddb" ? ", plus the local browser storage you opted into" : " and is gone when you close it"}.
         </Callout>
@@ -719,7 +719,7 @@ export function LibraryView() {
               </button>
             ) : null}
           </div>
-          <p className="text-[12.2px] text-[var(--text-3)]" aria-live="polite">
+          <p className="text-[12px] text-[var(--text-3)]" aria-live="polite">
             Showing {rows.length} of {conversations.length} conversation{conversations.length === 1 ? "" : "s"}
             {filtersActive ? " (filters active)" : ""}.
           </p>
@@ -727,7 +727,7 @@ export function LibraryView() {
 
         {groups.map((group) => (
           <section key={group.key} aria-label={group.title || "Conversations"} className="space-y-3">
-            {group.title ? <h2 className="pt-2 text-[13px] font-semibold text-[var(--text-2)]">{group.title}</h2> : null}
+            {group.title ? <h2 className="pt-2 text-[14px] font-semibold text-[var(--text-2)]">{group.title}</h2> : null}
             {group.rows.map((row, index) => {
               const doc = docById.get(row.conversationId);
               return doc ? <ConversationCard key={row.conversationId} row={row} doc={doc} index={index} onOpen={() => open(row.conversationId)} /> : null;
@@ -776,7 +776,7 @@ export function LibraryView() {
           </button>
         </div>
         {inventory ? (
-          <p className="text-[12.2px] text-[var(--text-3)]">
+          <p className="text-[12px] text-[var(--text-3)]">
             Source: {inventory.fileName} · {formatBytes(inventory.fileSize)} · {inventory.entries.length.toLocaleString()} entries
           </p>
         ) : null}
@@ -813,14 +813,14 @@ export function ArchivePanel({ archives, onRemove }: { archives: ArchiveRecord[]
   if (archives.length === 0) return null;
   return (
     <section className="card p-4" aria-labelledby="archives-heading">
-      <h2 id="archives-heading" className="text-[14.5px] font-semibold">
+      <h2 id="archives-heading" className="text-[14px] font-semibold">
         Archives in this session
       </h2>
       <ul className="mt-3 divide-y divide-[var(--line)]">
         {archives.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13.6px] font-semibold">{a.fileName}</div>
+              <div className="truncate text-[14px] font-semibold">{a.fileName}</div>
               <div className="truncate text-[12px] text-[var(--text-3)]">
                 {formatBytes(a.fileSize)}
                 {a.sha256 ? ` · SHA-256 ${a.sha256.slice(0, 16)}…` : ""}

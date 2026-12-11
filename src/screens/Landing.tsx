@@ -6,6 +6,7 @@ import { formatBytes } from "@/core/archive";
 import {
   IconAlert,
   IconArchive,
+  IconArrowRight,
   IconAudio,
   IconChat,
   IconChats,
@@ -132,7 +133,7 @@ export default function Landing() {
       {dragging ? (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[var(--scrim)] p-6">
           <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border-2 border-dashed border-[var(--brand)] bg-[var(--surface)] px-10 py-8 text-center shadow-[var(--shadow-3)]">
-            <IconUpload size={30} />
+            <IconUpload size={32} />
             <p className="font-semibold" style={{ fontFamily: "var(--font-display)" }}>
               Drop the WhatsApp export to reconstruct it
             </p>
@@ -143,19 +144,21 @@ export default function Landing() {
 
       {/* ---------------------------------------------------------- header */}
       <header className="site-header sticky top-0 z-30 safe-top">
-        <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5">
+        <div className="wrap flex items-center justify-between gap-3 py-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Wordmark />
-            <div className="leading-none">
-              <div className="text-[15px] font-bold tracking-[-0.02em]" style={{ fontFamily: "var(--font-display)" }}>
+            <div className="min-w-0 leading-none">
+              <div className="text-[16px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--font-display)" }}>
                 WhatsApp Export Reconstructor
               </div>
-              <div className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-3)]">Local-first chat archive reader</div>
+              <div className="mt-1 text-[12px] text-[var(--text-3)]">Local-first chat archive reader</div>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="chip chip-static hidden sm:inline-flex" title="Chat content is processed locally in this browser tab">
-              <IconLock size={13} /> Local only
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:inline-flex">
+              <span className="chip chip-static" title="Chat content is processed locally in this browser tab">
+                <IconLock size={12} /> Local only
+              </span>
             </span>
             <button
               type="button"
@@ -169,167 +172,175 @@ export default function Landing() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1180px] px-4 pb-24">
+      <main>
         {/* ---------------------------------------------------------- hero */}
-        <section className="grid gap-8 pt-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-12 lg:pt-12">
-          <div>
-            <Reveal>
-              <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span>Frontend only</span>
-                <span className="text-[var(--line-strong)]">/</span>
-                <span className="text-[var(--text-3)]">No backend</span>
-                <span className="text-[var(--line-strong)]">/</span>
-                <span className="text-[var(--text-3)]">No AI</span>
-              </p>
-              <h1 className="mt-4 text-[clamp(2.4rem,8.4vw,4.3rem)] leading-[1.04]">
-                Your exported chats,
-                <br />
-                <span className="hero-mark">readable again</span>
-                .
-              </h1>
-              <p className="mt-5 max-w-[54ch] text-[16.5px] leading-relaxed text-[var(--text-2)]">
-                WhatsApp exports a conversation as a ZIP: one text file, and a folder of loose media. This tool rebuilds that export into a
-                navigable chat — messages, multiline bodies, group events and matched attachments in the right places — without sending a single
-                byte anywhere.
-              </p>
-            </Reveal>
+        <section className="band pt-10 sm:pt-14">
+          <div className="wrap grid items-start gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16">
+            <div>
+              <Reveal>
+                <p className="eyebrow">Frontend only · No backend · No AI</p>
+                <h1 className="display mt-5">
+                  Your exported chats,
+                  <br />
+                  <span className="hero-mark">readable again</span>.
+                </h1>
+                <p className="lede mt-6">
+                  Rebuild a WhatsApp export into a chat you can read, search and browse. Messages, group events and matched attachments, without sending a
+                  single byte anywhere.
+                </p>
+              </Reveal>
 
-            <Reveal delay={80}>
-              {/* The single primary action lives inside the import dock. */}
-              <div
-                className="dropzone mt-8 p-5 sm:p-6"
-                data-active={dragging ? "true" : "false"}
-              >
-                <button type="button" className="btn btn-primary btn-lg btn-block" onClick={pick} disabled={importing}>
-                  <IconUpload size={19} />
-                  Import WhatsApp Chat
-                </button>
-                <div className="mt-3 flex flex-col items-center gap-1 text-center">
-                  <p className="text-[13px] text-[var(--text-3)]">or drop a <span className="font-semibold text-[var(--text-2)]">.zip</span> anywhere on this page</p>
-                  <p className="text-[12px] text-[var(--text-3)]">
-                    Accepts exports with or without media, nested archives included · limit {formatBytes(limits.maxArchiveBytes)}
-                  </p>
+              <Reveal delay={80}>
+                {/* The single primary action lives inside the import dock. */}
+                <div className="dropzone mt-10 p-5 sm:p-6" data-active={dragging ? "true" : "false"}>
+                  <button type="button" className="btn btn-primary btn-lg btn-block" onClick={pick} disabled={importing}>
+                    <IconUpload size={20} />
+                    Import WhatsApp Chat
+                  </button>
+                  <div className="mt-4 flex flex-col items-center gap-1 text-center">
+                    <p className="text-[14px] text-[var(--text-2)]">
+                      or drop a <span className="font-semibold text-[var(--text)]">.zip</span> anywhere on this page
+                    </p>
+                    <p className="text-[12px] text-[var(--text-3)]">
+                      Exports with or without media, nested archives included · limit {formatBytes(limits.maxArchiveBytes)}
+                    </p>
+                  </div>
+
+                  {conversations.length > 0 ? (
+                    <button type="button" className="btn btn-outline btn-block mt-4" onClick={() => setScreen(conversations.length > 1 ? "library" : "conversation")}>
+                      <IconChats size={16} /> Continue with {conversations.length} reconstructed conversation{conversations.length > 1 ? "s" : ""}
+                    </button>
+                  ) : null}
+                  {storageMode === "indexeddb" && persistedArchiveId && conversations.length === 0 ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-block mt-3"
+                      onClick={async () => {
+                        const ok = await restoreStored();
+                        if (!ok) setToast({ text: "No stored archive was found in this browser.", tone: "warn" });
+                      }}
+                    >
+                      <IconArchive size={16} /> Restore last import stored in this browser
+                    </button>
+                  ) : null}
+                  {storageMode === "indexeddb" && persistedArchiveId && conversations.length === 0 ? (
+                    <button type="button" className="btn btn-ghost btn-block mt-1" onClick={() => void deleteStoredArchive()}>
+                      <IconTrash size={16} /> Delete stored archive from this browser
+                    </button>
+                  ) : null}
                 </div>
+              </Reveal>
+            </div>
 
-                {conversations.length > 0 ? (
-                  <button type="button" className="btn btn-outline btn-block mt-4" onClick={() => setScreen(conversations.length > 1 ? "library" : "conversation")}>
-                    <IconChats size={17} /> Continue with {conversations.length} reconstructed conversation{conversations.length > 1 ? "s" : ""}
-                  </button>
-                ) : null}
-                {storageMode === "indexeddb" && persistedArchiveId && conversations.length === 0 ? (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-block mt-3"
-                    onClick={async () => {
-                      const ok = await restoreStored();
-                      if (!ok) setToast({ text: "No stored archive was found in this browser.", tone: "warn" });
-                    }}
-                  >
-                    <IconArchive size={16} /> Restore last import stored in this browser
-                  </button>
-                ) : null}
-                {storageMode === "indexeddb" && persistedArchiveId && conversations.length === 0 ? (
-                  <button type="button" className="btn btn-ghost btn-block mt-1" onClick={() => void deleteStoredArchive()}>
-                    <IconTrash size={15} /> Delete stored archive from this browser
-                  </button>
-                ) : null}
+            {/* ------------------------------------------------ pipeline panel */}
+            <Reveal delay={60}>
+              <aside className="card overflow-hidden">
+                <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
+                  <h2 className="text-[16px]">What happens on this device</h2>
+                  <span className="tag tag-brand">
+                    <IconLayers size={12} /> 8 stages
+                  </span>
+                </div>
+                <ol className="relative px-5 py-4">
+                  <span className="absolute bottom-8 left-[33px] top-8 w-px bg-[var(--line)]" aria-hidden="true" />
+                  {STAGE_ORDER.map((id, index) => (
+                    <li
+                      key={id}
+                      onMouseEnter={() => setHoverStage(index)}
+                      onMouseLeave={() => setHoverStage(null)}
+                      className={cn(
+                        "relative flex items-center gap-3 rounded-[var(--radius-sm)] px-1.5 py-2 transition-colors",
+                        hoverStage === index && "bg-[var(--surface-2)]",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "relative z-10 flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[12px] font-semibold tabular-nums transition-colors",
+                          hoverStage === index
+                            ? "border-[var(--action)] bg-[var(--action)] text-[var(--on-action)]"
+                            : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--text-3)]",
+                        )}
+                      >
+                        {index + 1}
+                      </span>
+                      <span className="text-[14px] font-semibold">{STAGE_LABELS[id]}</span>
+                      <span className="ml-auto text-[12px] text-[var(--text-3)]">{STAGE_HINTS[id]}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="border-t border-[var(--line)] bg-[var(--surface-2)] px-5 py-4 text-[12px] leading-snug text-[var(--text-3)]">
+                  Progress is measured, never animated for effect: a stage shows a percentage only when real work can be counted, otherwise it stays
+                  indeterminate.
+                </p>
+              </aside>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* -------------------------------------------------- reconstructs */}
+        <section className="band pt-0">
+          <div className="wrap">
+            <Reveal>
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <h2 className="title">What gets reconstructed</h2>
+                <p className="max-w-[42ch] text-[14px] text-[var(--text-3)]">Only what the export actually contains. Nothing is invented to fill a gap.</p>
               </div>
             </Reveal>
-
-            <Reveal delay={140}>
-              <ul className="mt-6 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-                {NEVER.map((item) => (
-                  <li key={item} className="flex gap-2.5 text-[13px] leading-snug text-[var(--text-2)]">
-                    <span className="mt-[3px] flex-none text-[var(--brand)]">
-                      <IconShield size={15} />
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              {RECONSTRUCTS.map((item, i) => (
+                <Reveal key={item.label} delay={i * 35}>
+                  <div className="lift group h-full rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)] transition-colors duration-[var(--dur-base)] group-hover:bg-[var(--action)] group-hover:text-[var(--on-action)]">
+                      <item.icon size={16} />
                     </span>
-                    {item}
+                    <div className="mt-4 text-[16px] font-semibold">{item.label}</div>
+                    <p className="mt-1 text-[14px] leading-snug text-[var(--text-3)]">{item.note}</p>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------- private (dark) */}
+        <section className="band band-dark">
+          <div className="wrap grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
+            <Reveal>
+              <p className="eyebrow">Private by construction</p>
+              <h2 className="title mt-4">
+                Your archive never
+                <br />
+                leaves this tab.
+              </h2>
+              <p className="lede band-muted mt-5" style={{ color: "var(--band-ink-2)" }}>
+                Everything is read, matched and rendered in your browser. There is nothing to sign up for and nowhere for the file to go.
+              </p>
+              <button type="button" className="link-more mt-4" onClick={() => setScreen("privacy")}>
+                Read the privacy details <IconArrowRight size={16} />
+              </button>
+            </Reveal>
+            <Reveal delay={80}>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {NEVER.map((item) => (
+                  <li key={item} className="flex gap-3 rounded-[var(--radius-lg)] border border-[var(--band-line)] bg-[var(--band-dark-2)] p-5 text-[14px] leading-snug">
+                    <span className="mt-0.5 flex-none text-[var(--action)]">
+                      <IconShield size={16} />
+                    </span>
+                    <span style={{ color: "var(--band-ink)" }}>{item}</span>
                   </li>
                 ))}
               </ul>
             </Reveal>
           </div>
-
-          {/* ------------------------------------------------ pipeline panel */}
-          <Reveal delay={60}>
-            <aside className="card overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
-                <h2 className="text-[15px]" style={{ fontFamily: "var(--font-display)" }}>
-                  What happens on this device
-                </h2>
-                <span className="tag tag-brand">
-                  <IconLayers size={12} /> 8 stages
-                </span>
-              </div>
-              <ol className="relative px-4 py-3">
-                <span className="absolute bottom-6 left-[27px] top-6 w-px bg-[var(--line)]" aria-hidden="true" />
-                {STAGE_ORDER.map((id, index) => (
-                  <li
-                    key={id}
-                    onMouseEnter={() => setHoverStage(index)}
-                    onMouseLeave={() => setHoverStage(null)}
-                    className={cn(
-                      "relative flex items-center gap-3 rounded-[var(--radius-sm)] px-1.5 py-[7px] transition-colors",
-                      hoverStage === index && "bg-[var(--surface-2)]",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "relative z-10 flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[11px] font-bold tabular-nums transition-colors",
-                        hoverStage === index
-                          ? "border-[var(--brand)] bg-[var(--brand)] text-[var(--on-brand)]"
-                          : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--text-3)]",
-                      )}
-                    >
-                      {index + 1}
-                    </span>
-                    <span className="text-[13.6px] font-semibold">{STAGE_LABELS[id]}</span>
-                    <span className="ml-auto text-[11.5px] text-[var(--text-3)]">{STAGE_HINTS[id]}</span>
-                  </li>
-                ))}
-              </ol>
-              <p className="border-t border-[var(--line)] bg-[var(--surface-2)] px-4 py-3 text-[12.4px] leading-snug text-[var(--text-3)]">
-                Progress is measured, never animated for effect: a stage shows a percentage only when real work can be counted, otherwise it stays
-                indeterminate.
-              </p>
-            </aside>
-          </Reveal>
-        </section>
-
-        {/* -------------------------------------------------- reconstructs */}
-        <section className="mt-16">
-          <Reveal>
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 className="text-[clamp(1.6rem,4.6vw,2.3rem)]">What gets reconstructed</h2>
-              <p className="max-w-[42ch] text-[13.4px] text-[var(--text-3)]">
-                Only what the export actually contains. Nothing is invented to fill a gap.
-              </p>
-            </div>
-          </Reveal>
-          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-            {RECONSTRUCTS.map((item, i) => (
-              <Reveal key={item.label} delay={i * 35}>
-                <div className="lift group h-full rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-4">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)] transition-colors duration-[var(--dur-base)] group-hover:bg-[var(--action)] group-hover:text-[var(--on-action)]">
-                    <item.icon size={17} />
-                  </span>
-                  <div className="mt-3 text-[14.4px] font-semibold">{item.label}</div>
-                  <p className="mt-0.5 text-[12.2px] leading-snug text-[var(--text-3)]">{item.note}</p>
-                </div>
-              </Reveal>
-            ))}
-          </div>
         </section>
 
         {/* --------------------------------------------------- how to export */}
-        <section className="mt-16 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <Reveal>
-            <div className="card h-full p-6">
-              <h2 className="text-[clamp(1.4rem,4vw,1.85rem)]">Export the chat first</h2>
-              <p className="mt-2 text-[13.6px] leading-relaxed text-[var(--text-2)]">
-                This tool reads an export you create inside WhatsApp. Choose your platform for the exact steps.
-              </p>
-              <div className="mt-4 inline-flex gap-1 rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--surface-2)] p-1">
+        <section className="band">
+          <div className="wrap grid items-start gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
+            <Reveal>
+              <h2 className="title">Export the chat first</h2>
+              <p className="lede mt-5">This tool reads an export you create inside WhatsApp. Choose your platform for the exact steps.</p>
+              <div className="mt-6 inline-flex gap-1 rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--surface)] p-1">
                 {(["android", "ios"] as const).map((platform) => (
                   <button
                     key={platform}
@@ -337,66 +348,83 @@ export default function Landing() {
                     onClick={() => setTab(platform)}
                     aria-pressed={tab === platform}
                     className={cn(
-                      "min-h-9 rounded-[var(--radius-pill)] px-5 py-1.5 text-[13px] font-semibold transition-colors duration-[var(--dur-base)]",
-                      tab === platform ? "bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-1 ring-[var(--brand)]" : "text-[var(--text-3)] hover:bg-[var(--surface)] hover:text-[var(--text)]",
+                      "min-h-10 rounded-[var(--radius-pill)] px-6 text-[14px] font-semibold transition-colors duration-[var(--dur-base)]",
+                      tab === platform
+                        ? "bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-1 ring-[var(--brand)]"
+                        : "text-[var(--text-3)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]",
                     )}
                   >
                     {platform === "android" ? "Android" : "iOS"}
                   </button>
                 ))}
               </div>
-              <ol className="mt-4 space-y-2.5">
-                {(tab === "android" ? ANDROID_STEPS : IOS_STEPS).map((step, i) => (
-                  <li key={step} className="flex gap-3 text-[13.6px] leading-snug">
-                    <span className="mt-[1px] flex-none text-[12px] font-bold tabular-nums text-[var(--brand)]">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="text-[var(--text-2)]">{step}</span>
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-4 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2.5 text-[12.4px] leading-snug text-[var(--text-3)]">
-                Backups (<span className="font-semibold">.db</span>, <span className="font-semibold">.crypt14</span>) and single-message shares are
-                not chat exports and cannot be reconstructed here.
-              </p>
-            </div>
-          </Reveal>
+            </Reveal>
+            <Reveal delay={70}>
+              <div className="card p-5 sm:p-6">
+                <ol className="space-y-4">
+                  {(tab === "android" ? ANDROID_STEPS : IOS_STEPS).map((step, i) => (
+                    <li key={step} className="flex gap-4 text-[16px] leading-snug">
+                      <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[var(--brand-soft)] text-[12px] font-semibold tabular-nums text-[var(--brand-ink)]">
+                        {i + 1}
+                      </span>
+                      <span className="text-[var(--text-2)]">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-6 rounded-[var(--radius)] bg-[var(--surface-2)] px-4 py-3 text-[14px] leading-snug text-[var(--text-3)]">
+                  Backups (<span className="font-semibold">.db</span>, <span className="font-semibold">.crypt14</span>) and single-message shares are not chat
+                  exports and cannot be reconstructed here.
+                </p>
+              </div>
+            </Reveal>
+          </div>
+        </section>
 
-          <Reveal delay={70}>
-            <div className="card h-full p-6">
-              <h2 className="text-[clamp(1.4rem,4vw,1.85rem)]">Honest limits</h2>
-              <ul className="mt-4 space-y-3">
-                {LIMITS.map((limit) => (
-                  <li key={limit.title} className="flex gap-3">
-                    <span className="mt-[2px] flex-none text-[var(--warn)]">
-                      <IconAlert size={16} />
-                    </span>
-                    <div>
-                      <div className="text-[13.8px] font-semibold">{limit.title}</div>
-                      <p className="mt-0.5 text-[12.8px] leading-snug text-[var(--text-3)]">{limit.body}</p>
+        {/* ------------------------------------------------- limits (mint) */}
+        <section className="band band-mint mb-3">
+          <div className="wrap">
+            <Reveal>
+              <h2 className="title">Honest limits</h2>
+              <p className="lede mt-4">What an export can and cannot contain, stated plainly.</p>
+            </Reveal>
+            <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {LIMITS.map((limit, i) => (
+                <li key={limit.title}>
+                  <Reveal delay={i * 35}>
+                    <div className="h-full rounded-[var(--radius-lg)] bg-[var(--surface)] p-5 sm:p-6">
+                      <span className="text-[var(--warn)]">
+                        <IconAlert size={16} />
+                      </span>
+                      <h3 className="mt-3 text-[16px] font-semibold tracking-[-0.01em]">{limit.title}</h3>
+                      <p className="mt-2 text-[14px] leading-snug text-[var(--text-3)]">{limit.body}</p>
                     </div>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-4 border-t border-[var(--line)] pt-3 text-[12.4px] leading-snug text-[var(--text-3)]">
-                Not affiliated with or endorsed by WhatsApp LLC or Meta Platforms, Inc. WhatsApp is a trademark of its owner.
-              </p>
-            </div>
-          </Reveal>
+                  </Reveal>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-8 max-w-[70ch] text-[12px] leading-snug text-[var(--text-2)]">
+              Not affiliated with or endorsed by WhatsApp LLC or Meta Platforms, Inc. WhatsApp is a trademark of its owner.
+            </p>
+          </div>
         </section>
       </main>
 
-      <footer className="border-t border-[var(--line)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-[1180px] flex-col gap-3 px-4 py-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[12.4px] text-[var(--text-3)]">
-            Open source · no analytics · no cookies · nothing leaves this device
-          </p>
-          <nav className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-semibold">
-            <button type="button" className="text-[var(--text-2)] underline-offset-4 hover:text-[var(--brand)] hover:underline" onClick={() => setScreen("privacy")}>
+      <footer className="band-dark">
+        <div className="wrap flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <Wordmark />
+            <p className="text-[14px]" style={{ color: "var(--band-ink-2)" }}>
+              Open source · no analytics · no cookies · nothing leaves this device
+            </p>
+          </div>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 text-[14px] font-semibold">
+            <button type="button" className="link-more" onClick={() => setScreen("privacy")}>
               Privacy
             </button>
-            <button type="button" className="text-[var(--text-2)] underline-offset-4 hover:text-[var(--brand)] hover:underline" onClick={() => setScreen("terms")}>
+            <button type="button" className="link-more" onClick={() => setScreen("terms")}>
               Terms
             </button>
-            <button type="button" className="text-[var(--text-2)] underline-offset-4 hover:text-[var(--brand)] hover:underline" onClick={() => setScreen("about")}>
+            <button type="button" className="link-more" onClick={() => setScreen("about")}>
               About & licenses
             </button>
           </nav>

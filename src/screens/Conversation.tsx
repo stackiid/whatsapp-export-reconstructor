@@ -180,9 +180,9 @@ export default function Conversation() {
   if (!doc) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <IconDoc size={28} />
-        <h1 className="mt-3 text-[19px]">No conversation is loaded</h1>
-        <p className="mt-2 text-[13.4px] text-[var(--text-3)]">Import a WhatsApp export to reconstruct it here.</p>
+        <IconDoc size={24} />
+        <h1 className="mt-3 text-[20px]">No conversation is loaded</h1>
+        <p className="mt-2 text-[14px] text-[var(--text-3)]">Import a WhatsApp export to reconstruct it here.</p>
         <button type="button" className="btn btn-primary mt-5" onClick={() => setScreen("landing")}>
           Go to import
         </button>
@@ -208,7 +208,7 @@ export default function Conversation() {
     <div className="relative flex h-full min-h-0 flex-col">
       {/* ------------------------------------------------------------ header */}
       <header className="z-20 flex-none border-b border-[var(--line)] bg-[var(--surface)] safe-top">
-        <div className="mx-auto flex max-w-[1080px] items-center gap-2 px-2.5 py-2">
+        <div className="mx-auto flex max-w-[1120px] items-center gap-2 px-2.5 py-2">
           {conversations.length > 1 ? (
             <button type="button" className="icon-btn" onClick={() => setScreen("library")} aria-label="Back to conversation library">
               <IconArrowLeft />
@@ -221,11 +221,11 @@ export default function Conversation() {
             aria-label="Conversation details and participants"
           >
             <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)]">
-              {doc.kind === "group" ? <IconUsers size={18} /> : <IconDoc size={18} />}
+              {doc.kind === "group" ? <IconUsers size={20} /> : <IconDoc size={20} />}
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-[14.6px] font-semibold leading-tight">{doc.title}</span>
-              <span className="block truncate text-[11.8px] text-[var(--text-3)]">
+              <span className="block truncate text-[14px] font-semibold leading-tight">{doc.title}</span>
+              <span className="block truncate text-[12px] text-[var(--text-3)]">
                 {doc.kind === "group" ? `${doc.participants.length} participants` : doc.participants.map((p) => p.displayName).join(", ").slice(0, 46) || "participants unknown"}
                 {doc.importSummary.attachmentsMatched > 0 ? ` · ${doc.importSummary.attachmentsMatched} media` : ""}
               </span>
@@ -254,8 +254,8 @@ export default function Conversation() {
       {/* --------------------------------------------------------- alignment */}
       {doc.participants.length > 0 && meId === undefined && !meDismissed ? (
         <div className="flex-none border-b border-[var(--line)] bg-[var(--brand-soft)] px-3 py-2">
-          <div className="mx-auto flex max-w-[1080px] flex-wrap items-center gap-2">
-            <span className="text-[12.4px] font-semibold text-[var(--brand-ink)]">Which participant are you?</span>
+          <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-2">
+            <span className="text-[12px] font-semibold text-[var(--brand-ink)]">Which participant are you?</span>
             <span className="hidden text-[12px] text-[var(--text-3)] sm:inline">Exports do not say which side is yours, so alignment is your choice.</span>
             <span className="ml-auto flex flex-wrap gap-1.5">
               {doc.participants.slice(0, 4).map((p) => (
@@ -273,7 +273,7 @@ export default function Conversation() {
 
       {showResume ? (
         <div className="flex-none border-b border-[var(--line)] bg-[var(--surface-2)] px-3 py-2" role="status">
-          <div className="mx-auto flex max-w-[1080px] flex-wrap items-center gap-2 text-[12.6px]">
+          <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-2 text-[12px]">
             <span>You stopped reading around record {resumeIndex + 1} of {messages.length.toLocaleString()}.</span>
             <button type="button" className="btn btn-sm btn-primary ml-auto" onClick={() => jumpTo(resumeId!)}>
               Resume reading
@@ -287,7 +287,7 @@ export default function Conversation() {
 
       {readerHighlight.length > 0 ? (
         <div className="flex-none border-b border-[var(--line)] bg-[var(--brand-soft)] px-3 py-1.5" role="status">
-          <div className="mx-auto flex max-w-[1080px] items-center gap-2 text-[12.4px]">
+          <div className="mx-auto flex max-w-[1120px] items-center gap-2 text-[12px]">
             <span className="min-w-0 truncate">Highlighting search matches: {readerHighlight.join(", ")}</span>
             <button type="button" className="btn btn-sm btn-ghost ml-auto" onClick={() => setReaderHighlight([])}>
               Clear highlight
@@ -298,8 +298,8 @@ export default function Conversation() {
 
       {selectMode ? (
         <div className="flex-none border-b border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
-          <div className="mx-auto flex max-w-[1080px] items-center gap-2">
-            <span className="text-[12.6px] font-semibold tabular-nums">{selectedIds.length} selected</span>
+          <div className="mx-auto flex max-w-[1120px] items-center gap-2">
+            <span className="text-[12px] font-semibold tabular-nums">{selectedIds.length} selected</span>
             <button type="button" className="btn btn-sm btn-primary ml-auto" disabled={selectedIds.length === 0} onClick={() => setScreen("export")}>
               Export selected
             </button>
@@ -323,7 +323,7 @@ export default function Conversation() {
           </div>
         ) : null}
 
-        <div className="mx-auto max-w-[1080px] py-3">
+        <div className="mx-auto max-w-[1120px] py-3">
           <div className="mb-3 flex justify-center px-3">
             <div className="system-chip max-w-[540px]">
               Exports contain no read receipts, reactions or delivery states, so none are shown. {messages.length.toLocaleString()} records reconstructed
@@ -369,7 +369,7 @@ export default function Conversation() {
           {limit < messages.length ? (
             <div className="flex justify-center py-4">
               <button type="button" className="btn btn-outline btn-sm" onClick={grow}>
-                <IconChevronDown size={15} /> Load {Math.min(CHUNK * 2, messages.length - limit).toLocaleString()} more of{" "}
+                <IconChevronDown size={16} /> Load {Math.min(CHUNK * 2, messages.length - limit).toLocaleString()} more of{" "}
                 {(messages.length - limit).toLocaleString()} remaining
               </button>
             </div>
@@ -428,7 +428,7 @@ export default function Conversation() {
       <Sheet open={actionsFor !== null} onClose={() => setActionsFor(null)} title="Message actions" description={actionsFor ? `${actionsFor.senderName ?? "System event"} · ${actionsFor.timestampIso ? actionsFor.timestampIso.slice(0, 16).replace("T", " ") : actionsFor.rawTimestamp}` : undefined}>
         {actionsFor ? (
           <div className="space-y-2">
-            <p className="rounded-[var(--radius-sm)] bg-[var(--surface-2)] px-3 py-2 text-[12.8px] text-[var(--text-2)]">{messageExcerpt(actionsFor, 200) || "(no text)"}</p>
+            <p className="rounded-[var(--radius-sm)] bg-[var(--surface-2)] px-3 py-2 text-[12px] text-[var(--text-2)]">{messageExcerpt(actionsFor, 200) || "(no text)"}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {(["pin", "favorite", "bookmark"] as const).map((kind) => {
                 const on = hasMark(marks, doc.id, kind, actionsFor.id);
@@ -467,7 +467,7 @@ export default function Conversation() {
                 Select for export
               </button>
             </div>
-            <p className="text-[11.8px] text-[var(--text-3)]">
+            <p className="text-[12px] text-[var(--text-3)]">
               The local reference is generated by this app ({actionsFor.id}). It is not a WhatsApp message id and only identifies this record inside this imported archive. Marks live in memory
               {storageMode === "indexeddb" ? " and in this browser's storage (not encrypted)" : " and disappear when you close the tab"}.
             </p>
@@ -501,10 +501,10 @@ export default function Conversation() {
                       jumpTo(id);
                     }}
                   >
-                    <span className="block text-[11.8px] text-[var(--text-3)]">
+                    <span className="block text-[12px] text-[var(--text-3)]">
                       {m.senderName ?? "System"} · {m.timestampIso ? m.timestampIso.slice(0, 16).replace("T", " ") : m.rawTimestamp}
                     </span>
-                    <span className="block text-[13px]">{messageExcerpt(m, 140) || "(no text)"}</span>
+                    <span className="block text-[14px]">{messageExcerpt(m, 140) || "(no text)"}</span>
                   </button>
                 </li>
               );
@@ -527,8 +527,8 @@ export default function Conversation() {
                   setFocusMessage(target.id);
                 }}
               >
-                <span className="text-[13.6px] font-semibold">{bucket.label}</span>
-                <span className="text-[12.2px] tabular-nums text-[var(--text-3)]">{bucket.count} records</span>
+                <span className="text-[14px] font-semibold">{bucket.label}</span>
+                <span className="text-[12px] tabular-nums text-[var(--text-3)]">{bucket.count} records</span>
               </button>
             </li>
           ))}
@@ -541,7 +541,7 @@ export default function Conversation() {
           {doc.participants.map((participant) => (
             <li key={participant.id} className="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--line)] px-3 py-2.5">
               <span
-                className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[13px] font-bold text-white"
+                className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[14px] font-semibold text-white"
                 style={{ background: accentFor(participant.id, doc.participants) }}
                 aria-hidden="true"
               >
@@ -564,7 +564,7 @@ export default function Conversation() {
             </li>
           ))}
           {doc.participants.length === 0 ? (
-            <li className="text-[13.2px] text-[var(--text-3)]">
+            <li className="text-[14px] text-[var(--text-3)]">
               No sender names were present in this export. All records are shown on the left with no attribution, because none exists in the source.
             </li>
           ) : null}
@@ -610,13 +610,13 @@ export default function Conversation() {
 
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-outline btn-sm" onClick={() => { setInfoSheet(false); setScreen("review"); }}>
-              <IconCalendar size={15} /> Review detection & inventory
+              <IconCalendar size={16} /> Review detection & inventory
             </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => { setInfoSheet(false); setDaySheet(true); }}>
-              <IconCalendar size={15} /> Jump to date
+              <IconCalendar size={16} /> Jump to date
             </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => { setInfoSheet(false); setScreen("settings"); }}>
-              <IconInfo size={15} /> Settings
+              <IconInfo size={16} /> Settings
             </button>
           </div>
 
@@ -625,9 +625,9 @@ export default function Conversation() {
               <span className="label">Diagnostics recorded while reconstructing</span>
               <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
                 {doc.importSummary.diagnostics.map((d, i) => (
-                  <li key={i} className="flex gap-2 text-[12.6px] leading-snug text-[var(--text-2)]">
+                  <li key={i} className="flex gap-2 text-[12px] leading-snug text-[var(--text-2)]">
                     <span className="mt-[3px] flex-none text-[var(--warn)]">
-                      <IconAlert size={13} />
+                      <IconAlert size={16} />
                     </span>
                     {d}
                   </li>
@@ -663,8 +663,8 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: "ok
     tone === "ok" ? "text-[var(--ok)]" : tone === "warn" ? "text-[var(--warn)]" : tone === "danger" ? "text-[var(--danger)]" : tone === "muted" ? "text-[var(--text-3)]" : "text-[var(--text)]";
   return (
     <div className="panel px-3 py-2">
-      <div className="text-[10.8px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">{label}</div>
-      <div className={cn("mt-0.5 text-[17px] font-bold tabular-nums leading-tight", toneClass)} style={{ fontFamily: "var(--font-display)" }}>
+      <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">{label}</div>
+      <div className={cn("mt-0.5 text-[16px] font-semibold tabular-nums leading-tight", toneClass)} style={{ fontFamily: "var(--font-display)" }}>
         {value}
       </div>
     </div>
