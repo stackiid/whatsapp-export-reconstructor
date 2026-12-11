@@ -315,7 +315,7 @@ export default function ExportScreen() {
       } else if (format === "documentation") {
         setProgress({ label: "Building documentation bundle", value: null });
         const record = archives.find((a) => a.conversationIds.includes(doc.id));
-        const adapter = record?.report?.inspection?.adapter ?? { id: "whatsapp", version: "unknown" };
+        const parser = record?.report?.inspection?.parser ?? { id: "whatsapp", version: "unknown" };
         const bundle = await buildDocumentationBundle({
           doc: outDoc,
           messages,
@@ -326,7 +326,7 @@ export default function ExportScreen() {
             archiveSha256Unavailable: record?.sha256 ? undefined : "The archive hash was not calculated for this session.",
             importedAt: record?.importedAt,
             sourceFilePath: outDoc.importSummary.sourceFilePath,
-            adapter,
+            parser,
             importDiagnostics: outDoc.importSummary.diagnostics,
           },
           entriesById,

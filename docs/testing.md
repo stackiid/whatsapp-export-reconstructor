@@ -19,31 +19,30 @@ npx oxlint src tests --config oxlint.json
 npx playwright test tests/e2e
 ```
 
-## Additional suites (improvement phases)
+## Test suites
 
-| File | Tests | Coverage |
-| --- | --- | --- |
-| `tests/unit/phase1.test.ts` | 22 | SHA-256 vectors and failure reasons, archive-scoped ids, probable duplicates, corrupt/bomb/oversize/total-size limits, import identity, cancellation cleanup, adapter registry, schema migration, health report |
-| `tests/unit/store-multi-archive.test.ts` | 6 | batch import, duplicate skip, failed archive recorded, append, remove one archive, clear, single-failure state, cancellation |
-| `tests/unit/phase2-core.test.ts` | 41 | highlight offsets (invisible marks, accents, ligatures, emoji), search filters and phrases, workspace search, snippets, history, marks, library sort/filter, analytics invariants and caveats, CSV round trip and formula neutralization, export options, ZIP manifest with SHA-256, parser regression for sender attribution |
-| `tests/unit/phase2-ui.test.tsx` | 17 | analytics charts and table alternatives, library controls, reader actions and marks, search scope, export options, storage panel, store flows |
+The repository includes the following suites. The counts in older phase reports
+are historical and must not be treated as current test totals. The current totals
+are whatever the actual `npm test` run reports.
 
-| `tests/unit/phase3-redaction-evidence.test.ts` | 27 | pattern finders, redaction rules, id re-keying, disclosure scan, every text format and the bundles, documentation bundle contents, hashes, neutral wording, cancellation |
-| `tests/unit/phase3-adapters.test.ts` | 15 | registration requirements, deterministic selection, review references exist, generic UI stays platform-neutral |
-| `tests/unit/security.test.ts` | 41 | static source audit, hostile HTML/SVG/CSV, file names, malicious archives, parser resilience and fuzzing, object URLs, storage (with an in-memory IndexedDB double) |
-| `tests/unit/accessibility.test.tsx` | 16 | computed WCAG contrast for all themes, stylesheet rules, markup scan of every screen |
-| `tests/unit/phase3-ui.test.tsx` | 4 | redaction and documentation controls, session-only redaction marks |
-| `tests/unit/verify-dist.test.ts` | 8 | the post-build verification script |
-| `tests/perf/benchmark.test.ts` | opt-in | `RUN_BENCH=1`; writes `docs/reports/performance-results.json` when `BENCH_OUT` is set |
-
-The screen tests render static markup. zustand serves its *initial* state during
-server rendering, so `phase2-ui.test.tsx` copies the current state into the
-initial-state object before rendering (`ssr()` helper). Effects, layout, real
-clipboard and IndexedDB behavior need a browser and are not covered here.
+| File | Coverage |
+| --- | --- |
+| `tests/unit/core.test.ts` | Parsing, timestamps, archive safety, media association, search, serializers, PDF structure |
+| `tests/unit/phase1.test.ts` | SHA-256, archive identity, limits, cancellation, schema migration, health report |
+| `tests/unit/store-multi-archive.test.ts` | Batch import, duplicates, failures, per-archive state, stable file identity, persistence removal |
+| `tests/unit/phase2-core.test.ts` | Search, marks, library, analytics, CSV, ZIP manifest |
+| `tests/unit/phase2-ui.test.tsx` | Analytics, library controls, reader, search scope, export and storage UI |
+| `tests/unit/phase3-redaction-evidence.test.ts` | Redaction, leak scanning, evidence bundles and hashes |
+| `tests/unit/whatsapp-recognition.test.ts` | WhatsApp-only filename recognition, deterministic selection and unsafe-entry rejection |
+| `tests/unit/security.test.ts` | Hostile content, ZIP structures, parser resilience, object URLs and IndexedDB |
+| `tests/unit/accessibility.test.tsx` | Contrast, stylesheet rules and screen markup checks |
+| `tests/unit/phase3-ui.test.tsx` | Redaction and documentation controls |
+| `tests/unit/verify-dist.test.ts` | Distribution verifier behavior |
+| `tests/perf/benchmark.test.ts` | Opt-in synthetic performance measurements |
 
 ## What the suite covers
 
-`tests/unit/core.test.ts` — 69 tests over the React-free core:
+`tests/unit/core.test.ts` covers the following groups (the executed test count is reported by Vitest):
 
 | Group | Coverage |
 | --- | --- |
@@ -72,8 +71,8 @@ generated ZIP → `inspectArchive` → `parseConversation` → `buildChatDocumen
 `tests/fixtures/samples.ts` holds **structural samples** of the documented
 WhatsApp export line shapes plus byte-level media stubs (magic bytes + filler).
 They are synthetic and contain no real person's data. The file header states
-this explicitly, and the reason: the reference archive supplied with the brief
-was not available in the build environment.
+this explicitly. Synthetic fixtures do not establish compatibility with every
+WhatsApp version, language or device release.
 
 When a real archive becomes available, derive fixtures from it by:
 

@@ -111,13 +111,13 @@ export interface ResourceLimits {
 }
 
 export const DEFAULT_LIMITS: ResourceLimits = {
-  maxArchiveBytes: 600 * 1024 * 1024,
+  maxArchiveBytes: 64 * 1024 * 1024,
   maxEntries: 20_000,
   maxNestingDepth: 3,
-  maxEntryUncompressedBytes: 320 * 1024 * 1024,
-  maxTotalUncompressedBytes: 1_500 * 1024 * 1024,
+  maxEntryUncompressedBytes: 64 * 1024 * 1024,
+  maxTotalUncompressedBytes: 256 * 1024 * 1024,
   maxCompressionRatio: 200,
-  maxTextBytes: 64 * 1024 * 1024,
+  maxTextBytes: 32 * 1024 * 1024,
 };
 
 export interface DecodedText {
@@ -166,6 +166,8 @@ export interface ChatAttachment {
   statusReason: string;
   size?: number;
   source: "explicit" | "omitted-marker" | "inferred";
+  /** All candidate archive entries when the filename cannot be uniquely resolved. */
+  candidateEntryIds?: string[];
   /** True when the user removed this attachment from an export through redaction. */
   redacted?: boolean;
 }
@@ -214,6 +216,8 @@ export interface ChatDocument {
   schemaVersion: number;
   /** Internal id. */
   id: string;
+  /** Stable identity of the imported ZIP that produced this conversation. */
+  sourceArchiveId?: string;
   title: string;
   kind: ConversationKind;
   participants: ChatParticipant[];
@@ -281,7 +285,7 @@ export interface ArchiveIntegrity {
 export interface ImportResult {
   archiveId: string;
   integrity: ArchiveIntegrity;
-  adapter: { id: string; version: string };
+  parser: { id: string; version: string };
   inventory: ArchiveInventory;
   conversations: ChatDocument[];
   detectionBySource: Record<string, DetectionResult>;

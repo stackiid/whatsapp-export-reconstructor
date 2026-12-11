@@ -25,8 +25,9 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | Export | SVG, PNG, PDF, self-contained HTML, JSON, TXT, CSV, a ZIP bundle with the original media bytes, and a documentation bundle (numbered transcript, processing record, SHA-256 manifest) |
 | Redaction | Optional, applied to a copy: participant names, phone numbers, emails, chosen records, a date range, chosen attachments, source file names; output is re-scanned before download |
 | Analytics | Deterministic counts with stated limits; every chart has a table alternative |
-| Multi-archive | Several ZIPs per session, SHA-256 duplicate detection, per-archive health report |
-| Storage | Memory-only by default; IndexedDB is an explicit opt-in with a one-tap delete |
+| Multi-archive | Several ZIPs per session, SHA-256 duplicate detection for archives up to 64 MiB, per-archive health report |
+| Storage | Memory-only by default; IndexedDB is an explicit opt-in for one selected archive, with a user-accessible delete |
+| Limits | 64 MiB default ZIP size, 64 MiB per-entry uncompressed size, 256 MiB total uncompressed size, 32 MiB text file size |
 
 ## What it cannot do
 
@@ -35,7 +36,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 - Guarantee codec playback: AMR, HEIC and some MP4 profiles have no browser-native decoder. Files remain downloadable, unmodified.
 - Certify anything. Hashes identify bytes; they do not show who made a file or that its content is genuine, and nothing here is a statement about legal or institutional acceptability.
 - Guarantee that redaction found everything. It removes what you select and what its patterns find; nicknames, misspellings, text in images and media content are not covered.
-- Support any platform other than WhatsApp. No other adapter exists (see the [adapter contract](docs/adapter-contract.md)).
+- Process exports from any messaging service other than WhatsApp. This application intentionally supports WhatsApp exports only.
 - Resolve an ambiguous date convention on its own. If no sampled date has a component above 12, day and month are indistinguishable, so the app flags it and asks.
 
 ---
@@ -43,7 +44,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 ## Quick start
 
 ```bash
-npm install
+npm ci
 npm run dev          # local development server
 npm run build        # production build (single self-contained dist/index.html)
 npm run preview      # serve the production build
@@ -79,8 +80,9 @@ src/
     signatures.ts  magic-byte file identification
     decoding.ts    BOM/UTF-8/windows-1252/UTF-16 decoding with evidence
     tokenizer.ts   message-boundary patterns + sender split
-    detection.ts   platform, clock, date order, confidence, evidence
-    parser.ts      staged reconstruction, system events, attachments, diagnostics
+    detection.ts   Android/iOS WhatsApp export origin, clock, date order, confidence
+    parser.ts      staged WhatsApp reconstruction, system events, attachments, diagnostics
+    whatsapp.ts    WhatsApp-only filename recognition and parsing entry point
     associate.ts   evidence-based media association
     resources.ts   lazy Blob/object-URL registry with revocation
     search.ts      index, phrase search, filters, day buckets
@@ -100,6 +102,8 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
+- [Latest audit-driven remediation handoff](docs/reports/remediation-2026-11-28.md)
+
 - [Architecture](docs/architecture.md)
 - [Parser specification & compatibility matrix](docs/parser-specification.md)
 - [Archive inspection report](docs/reports/archive-inspection-report.md)
@@ -107,7 +111,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 - [Deployment (GitHub Pages, Vercel, Netlify)](docs/deployment.md)
 - [Testing](docs/testing.md)
 - [Capability and compatibility matrix](docs/compatibility.md)
-- [Adapter contract](docs/adapter-contract.md) and the [WhatsApp adapter record](docs/adapters/whatsapp.md)
+- [WhatsApp format support record](docs/whatsapp-format-support.md)
 - [Export schema reference](docs/export-schema.md)
 - [Security review](docs/reports/security-review.md), [accessibility review](docs/reports/accessibility.md), [performance measurements](docs/reports/performance.md)
 - [Release checklist](docs/release-checklist.md) (nothing is signed off)
@@ -116,7 +120,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Privacy
 
-Default mode keeps everything in tab memory. No network request carries your data; the only requests the page makes are for its own static assets, and fonts are inlined into the build. IndexedDB persistence is opt-in and stores the archive you selected (one archive), plus pins, bookmarks, reading positions and, if switched on, search history — browser storage is not an encrypted vault. See the in-app privacy policy for the full statement.
+Default mode keeps imported content in tab memory. The application contains no backend integration by design. A real-browser network audit is required before making a zero-network runtime claim. Fonts use local system stacks, so no remote font assets are required. IndexedDB persistence is opt-in and stores one explicitly selected archive, plus pins, bookmarks, reading positions and, if switched on, search history. Browser storage is not an encrypted vault. See the in-app privacy policy for the full statement.
 
 ## License
 

@@ -11,7 +11,7 @@ Vocabulary used across the documentation:
 | **Unsupported** | Deliberately not offered. |
 | **Unverified** | Implemented but never run in the environment that matters (a real browser or a production build). |
 
-## Export formats read (WhatsApp adapter)
+## WhatsApp export formats inspected
 
 | Variant | Status | Evidence |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Vocabulary used across the documentation:
 
 | Platform | Status |
 | --- | --- |
-| Instagram, Discord, Telegram, Signal, Messenger and others | **Unsupported.** No adapter exists. No sample export has been inspected and none is promised. See `docs/adapter-contract.md` for what an adapter must supply before it can be registered. |
+| Other messaging services | **Out of scope.** WhatsApp is the only supported messaging service. No multi-platform abstraction or future-platform adapter mechanism is provided. |
 
 ## Browsers
 
@@ -45,8 +45,11 @@ Vocabulary used across the documentation:
 | Web Crypto (`crypto.subtle`) | Required for SHA-256; the app reports a reason and continues when it is absent (non-secure context). |
 | IndexedDB | Optional; used only if the user opts in. |
 
-## Archive size
+## Archive size and hashing
 
-No maximum supported archive size is promised. Measured behavior of the parsing,
-search and export code in Node is recorded in `docs/reports/performance.md`; browser
-memory behavior for large archives is **unverified**.
+- Default archive size limit: 64 MiB.
+- Default per-entry uncompressed limit: 64 MiB.
+- Default total uncompressed limit: 256 MiB.
+- Default conversation text limit: 32 MiB.
+- Whole-buffer SHA-256 hashing limit: 64 MiB. Files above this hashing limit are not hash-deduplicated. The default archive limit currently aligns with the hashing limit.
+- These are conservative application limits, not a claim that every browser or mobile device can safely process an archive at the boundary. Browser memory and large-archive responsiveness remain **unverified** until real-device Playwright/manual measurements are recorded. Users who raise limits in Settings accept additional browser memory risk.

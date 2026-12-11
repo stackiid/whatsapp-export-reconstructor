@@ -60,21 +60,20 @@ that the reader's own timezone can never reorder or shift a conversation.
 Display always renders the stored components rather than re-formatting through
 the device locale.
 
-## Archives, identity and adapters
+## Archives, identity and WhatsApp parsing
 
 A session holds one or more archives (`ArchiveRecord` in `store.ts`). Each import
-computes the archive's SHA-256 first; `archiveId` is `a-` plus the first 12 hex
-characters of that hash (or a name/size hash when Web Crypto is unavailable).
+computes the archive's SHA-256 first; `archiveId` is `a-` plus the full 64-character SHA-256 digest. If hashing is unavailable, the session uses a unique fallback id and duplicate detection is unavailable for that archive.
 Entry ids and conversation ids are derived from `archiveId` plus the path, and
 `ResourceRegistry` keys its containers by `archiveId|containerPath`, so two
 archives that both contain `IMG-0001.jpg` or `_chat.txt` stay independent.
 Calling `inspectArchive` without an `archiveId` keeps the legacy ids.
 
-Everything format-specific sits behind `PlatformAdapter` (`core/adapters/contracts.ts`):
-`scoreTextEntry`, `sampleRecognition`, `parse`. `selectAdapter()` picks the
-adapter with the best-scoring candidate; ties go to the earlier registration.
-Adding a platform means a new folder under `core/adapters/` and one registration
-line. Only formats that have been inspected and tested should be registered.
+The parser is intentionally WhatsApp-only. `core/whatsapp.ts` recognizes the
+supported WhatsApp ZIP text-file naming patterns and invokes the WhatsApp
+parser. Android and iOS identify export-origin variants, not separate messaging
+services. There is no adapter registry or extension mechanism for other
+platforms.
 
 `ChatDocument` stays at schema v1. `core/domain` re-exports it under neutral
 names and `migrateChatDocument()` is the single place future versions are
@@ -82,13 +81,12 @@ upgraded; unknown versions throw `UnsupportedSchemaError`.
 
 ### Integrity and health
 
-`core/integrity.ts` provides SHA-256 over Web Crypto. A hash identifies bytes; it
+`core/integrity.ts` provides whole-buffer SHA-256 over Web Crypto for files up to 64 MiB. Larger files are not hash-deduplicated. The default archive size limit is also 64 MiB. A hash identifies bytes; it
 does not prove authorship, authenticity or admissibility. `core/health.ts` builds
 the Archive Health Report from inventory metadata and measured counts. Duplicate
 files are "probable": same uncompressed size and same CRC-32 from the ZIP
 directory, which is not collision resistant. Nothing is merged or deleted
-automatically. Persistence in IndexedDB still stores a single archive; a
-multi-archive session is memory-only and the UI says so.
+automatically. IndexedDB stores one explicitly selected archive and records its stable archive id. The explicit persistence opt-in preference is also stored so the restore control remains available after reload. Other archives in a multi-archive session remain in memory. Selecting a conversation explicitly replaces the persisted archive.
 
 ## Workspace, search, analytics (Phase 2)
 
@@ -169,7 +167,7 @@ Threats and the mitigation that answers each one:
 | Active content (HTML/JS/SVG) | flagged, never rendered; only downloadable as original bytes |
 | Script injection through message text | React text nodes everywhere; no `dangerouslySetInnerHTML` for imported content; export serializers escape `< > & " '`; the export preview is rasterized through an `<img>` instead of being injected |
 | Memory exhaustion | lazy extraction, capped base64 embedding, bounded search results (400), revocation on clear |
-| Accidental transmission | no fetch/XHR anywhere in `src/`; no external asset references; fonts inlined |
+| Accidental transmission | Static source review found no application fetch/XHR upload client or remote asset dependency. This is not runtime network evidence; the Playwright network-contract audit remains required. |
 | Secret leakage | no API keys, no `.env` values, nothing to leak — `docs/deployment.md` includes a scan step |
 
 A frontend-only app cannot defend against a compromised browser, a malicious

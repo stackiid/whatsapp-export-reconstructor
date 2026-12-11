@@ -37,7 +37,7 @@ export interface Provenance {
   archiveSha256Unavailable?: string;
   importedAt?: string;
   sourceFilePath: string;
-  adapter: { id: string; version: string };
+  parser: { id: string; version: string };
   importDiagnostics: string[];
 }
 
@@ -134,7 +134,7 @@ export function buildTranscriptJson(doc: ChatDocument, messages: ChatMessage[], 
         isSystemEvent: m.isSystemEvent,
         sourceLines: { start: m.sourceLineStart, end: m.sourceLineEnd },
         text: m.body,
-        attachments: m.attachments.map((a) => ({ fileName: a.filename, category: a.category, status: a.status, statusReason: a.statusReason, removedByRedaction: a.redacted === true })),
+        attachments: m.attachments.map((a) => ({ fileName: a.filename, category: a.category, status: a.status, statusReason: a.statusReason, candidateEntryIds: a.candidateEntryIds ?? [], removedByRedaction: a.redacted === true })),
         processingNotes: m.diagnostics,
       })),
     },
@@ -155,7 +155,7 @@ function buildHistory(input: DocumentationInput, now: Date): TransformationStep[
     {
       step: "Parsed",
       at: provenance.importedAt ?? at,
-      detail: `Parsed with adapter ${provenance.adapter.id} ${provenance.adapter.version}: ${doc.importSummary.messageCount} records, platform ${doc.sourcePlatform}, date order ${doc.detection.dateOrder}, ${doc.importSummary.skippedLines} skipped line(s).`,
+      detail: `Parsed with WhatsApp parser ${provenance.parser.id} ${provenance.parser.version}: ${doc.importSummary.messageCount} records, platform ${doc.sourcePlatform}, date order ${doc.detection.dateOrder}, ${doc.importSummary.skippedLines} skipped line(s).`,
     },
     { step: "Selected", at, detail: `${describeSelection(doc, options)}; ${messages.length} of ${doc.messages.length} records.` },
   ];
@@ -181,7 +181,7 @@ function buildProcessingRecord(input: DocumentationInput, history: Transformatio
   out.push(`Application: ${APPLICATION_NAME}`);
   out.push(`Documentation format version: ${DOCUMENTATION_FORMAT_VERSION}`);
   out.push(`Schema version: ${SCHEMA_VERSION}`);
-  out.push(`Parser: adapter ${provenance.adapter.id} ${provenance.adapter.version}`, "");
+  out.push(`Parser: WhatsApp parser ${provenance.parser.id} ${provenance.parser.version}`, "");
   out.push("Source archive");
   out.push(`  Name: ${provenance.archiveName}`);
   out.push(`  File integrity hash (SHA-256): ${provenance.archiveSha256 ?? `not calculated (${provenance.archiveSha256Unavailable ?? "reason not recorded"})`}`);
@@ -282,7 +282,7 @@ export async function buildDocumentationBundle(input: DocumentationInput): Promi
     processedAt: now.toISOString(),
     application: APPLICATION_NAME,
     schemaVersion: SCHEMA_VERSION,
-    parser: input.provenance.adapter,
+    parser: input.provenance.parser,
     sourceArchive: {
       name: input.provenance.archiveName,
       sha256: input.provenance.archiveSha256 ?? null,

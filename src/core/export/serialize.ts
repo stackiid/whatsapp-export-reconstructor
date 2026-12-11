@@ -65,7 +65,7 @@ export function toTxt(doc: ChatDocument, messages: ChatMessage[], meta: ExportMe
     const ts = m.rawTimestamp || m.timestampIso || "undated";
     const attach = m.attachments
       .filter((a) => categoryAllowed(a, meta))
-      .map((a) => `[${a.category}:${a.status}${a.filename ? ` ${a.filename}` : ""}]`)
+      .map((a) => `[${a.category}:${a.status}${a.filename ? ` ${a.filename}` : ""}${a.status === "ambiguous" && a.candidateEntryIds?.length ? ` (${a.candidateEntryIds.length} candidates)` : ""}]`)
       .join(" ");
     lines.push(`[${ts}] ${who}: ${m.body}${attach ? ` ${attach}` : ""}`);
   }
@@ -139,6 +139,7 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportM
         category: a.category,
         status: a.status,
         statusReason: a.statusReason,
+        candidateEntryIds: a.candidateEntryIds ?? [],
         size: a.size ?? null,
       })),
     })),
@@ -189,7 +190,7 @@ export async function toHtml(
   parts.push(`<style>
 :root{color-scheme:${dark ? "dark" : "light"}}
 *{box-sizing:border-box}
-body{margin:0;background:${palette.bg};color:${palette.text};font:15px/1.45 "IBM Plex Sans",Helvetica,Arial,sans-serif;padding:0}
+body{margin:0;background:${palette.bg};color:${palette.text};font:15px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:0}
 .wrap{max-width:860px;margin:0 auto;padding:24px 16px 64px}
 header.doc{border-bottom:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};padding-bottom:16px;margin-bottom:20px}
 h1{font-size:22px;margin:0 0 6px;letter-spacing:-0.01em}
@@ -262,7 +263,7 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
         inner = "";
       }
       parts.push(
-        `<div class="${cls}">${inner}<div>${escapeHtml(a.filename || `${a.category} attachment`)} · ${a.status}${a.status === "missing" ? ` — ${escapeHtml(a.statusReason)}` : ""}</div></div>`,
+        `<div class="${cls}">${inner}<div>${escapeHtml(a.filename || `${a.category} attachment`)} · ${a.status}${a.status === "missing" || a.status === "ambiguous" ? ` — ${escapeHtml(a.statusReason)}` : ""}</div></div>`,
       );
     }
     if (m.body) parts.push(`<div class="body">${escapeHtml(m.body)}</div>`);

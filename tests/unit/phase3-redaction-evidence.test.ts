@@ -272,7 +272,7 @@ describe("redacted exports leak nothing in any text format", () => {
       doc: prep.doc,
       messages: prep.messages,
       options: prep.options,
-      provenance: { archiveName: "[source file name removed by redaction]", archiveSha256: result.integrity.sha256, sourceFilePath: prep.doc.importSummary.sourceFilePath, adapter: result.adapter, importDiagnostics: result.diagnostics, importedAt: "2026-01-01T00:00:00.000Z" },
+      provenance: { archiveName: "[source file name removed by redaction]", archiveSha256: result.integrity.sha256, sourceFilePath: prep.doc.importSummary.sourceFilePath, parser: result.parser, importDiagnostics: result.diagnostics, importedAt: "2026-01-01T00:00:00.000Z" },
       entriesById,
       redaction: { summary: prep.redaction!.summary, rules: ["participant names (1)", "phone numbers"] },
       protectedStrings: prep.protectedStrings,
@@ -299,7 +299,7 @@ describe("redacted exports leak nothing in any text format", () => {
       doc: leaky,
       messages: leaky.messages,
       options: { ...DEFAULT_EXPORT_OPTIONS, includeMedia: false },
-      provenance: { archiveName: "x.zip", sourceFilePath: "x.txt", adapter: { id: "whatsapp", version: "1.0.0" }, importDiagnostics: [] },
+      provenance: { archiveName: "x.zip", sourceFilePath: "x.txt", parser: { id: "whatsapp", version: "1.0.0" }, importDiagnostics: [] },
       entriesById: new Map(),
       protectedStrings: { names: ["Nakamura"], phones: ["+44 7700 900123"], emails: ["bob.stone@example.com"], literals: [] },
     });
@@ -325,7 +325,7 @@ describe("documentation bundle", () => {
       doc,
       messages: doc.messages,
       options: { ...DEFAULT_EXPORT_OPTIONS, includeMedia: true, title: "Case file", header: "Reference 42" },
-      provenance: { archiveName: "Trip.zip", archiveSha256: result.integrity.sha256, sourceFilePath: doc.importSummary.sourceFilePath, adapter: result.adapter, importDiagnostics: result.diagnostics, importedAt: "2026-01-01T00:00:00.000Z" },
+      provenance: { archiveName: "Trip.zip", archiveSha256: result.integrity.sha256, sourceFilePath: doc.importSummary.sourceFilePath, parser: result.parser, importDiagnostics: result.diagnostics, importedAt: "2026-01-01T00:00:00.000Z" },
       entriesById: new Map(result.inventory.entries.map((e) => [e.id, e])),
       now: new Date("2026-02-03T04:05:06Z"),
       ...overrides,
@@ -368,7 +368,7 @@ describe("documentation bundle", () => {
     const expected = (await sha256OfBlob(file)).sha256!;
     expect(record).toContain(`File integrity hash (SHA-256): ${expected}`);
     expect(record).toContain("Processing timestamp (UTC): 2026-02-03T04:05:06.000Z");
-    expect(record).toContain("Parser: adapter whatsapp 1.0.0");
+    expect(record).toContain("Parser: WhatsApp parser whatsapp 1.0.0");
     expect(record).toContain("Schema version: 1");
     expect(record).toContain("Transformation history");
     for (const step of ["Archive read", "Parsed", "Selected", "Redaction", "Exported"]) expect(record).toContain(step);
@@ -399,7 +399,7 @@ describe("documentation bundle", () => {
 
   it("states why a hash is missing instead of omitting it", async () => {
     const { zipOut } = await build({
-      provenance: { archiveName: "Trip.zip", archiveSha256Unavailable: "Web Crypto is not available in this context.", sourceFilePath: "Trip _chat.txt", adapter: { id: "whatsapp", version: "1.0.0" }, importDiagnostics: [] },
+      provenance: { archiveName: "Trip.zip", archiveSha256Unavailable: "Web Crypto is not available in this context.", sourceFilePath: "Trip _chat.txt", parser: { id: "whatsapp", version: "1.0.0" }, importDiagnostics: [] },
     });
     const record = await zipOut.file("processing-record.txt")!.async("string");
     expect(record).toContain("not calculated (Web Crypto is not available in this context.)");
@@ -426,7 +426,7 @@ describe("documentation bundle", () => {
     await expect(
       buildDocumentationBundle({
         doc, messages: doc.messages, options: { ...DEFAULT_EXPORT_OPTIONS, includeMedia: false },
-        provenance: { archiveName: "x", sourceFilePath: "x", adapter: { id: "whatsapp", version: "1.0.0" }, importDiagnostics: [] },
+        provenance: { archiveName: "x", sourceFilePath: "x", parser: { id: "whatsapp", version: "1.0.0" }, importDiagnostics: [] },
         entriesById: new Map(), shouldCancel: () => (n += 1) > 0,
       }),
     ).rejects.toThrow();

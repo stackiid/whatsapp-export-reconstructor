@@ -133,3 +133,14 @@ environment), Phase 6 documentation and static-host assets in place.
 ### Known limitations
 
 See `docs/reports/phase-report.md`.
+
+
+## Audit-driven remediation (2026-11-28)
+
+- Removed the generic messaging-platform adapter registry. WhatsApp recognition and parsing now use a focused WhatsApp-only module.
+- Added stable archive-to-file, per-archive inventory and timing state, archive-scoped re-parse overrides, and archive-aware IndexedDB records.
+- Lowered whole-buffer SHA-256 hashing to 64 MiB. Larger archives can still be inspected within the archive limit, but are not hash-deduplicated.
+- Duplicate media basenames now remain explicitly ambiguous unless a path-bearing reference uniquely identifies an entry.
+- Removed missing self-hosted font references and use local system font stacks.
+- Added Vite project-subpath configuration and a GitHub Pages artifact deployment workflow.
+- Automated checks and browser verification remain subject to execution in an environment with dependencies and Playwright browsers installed.

@@ -17,6 +17,7 @@ import {
   IconShield,
   IconSticker,
   IconSun,
+  IconTrash,
   IconUpload,
   IconUsers,
   IconVideo,
@@ -37,8 +38,8 @@ const RECONSTRUCTS = [
 const NEVER = [
   "No upload endpoint exists — the archive never leaves this tab",
   "No account, no sign-up, no email, no session cookie",
-  "No AI or LLM, no external API call while reconstructing",
-  "No analytics, no tracking pixel, no third-party request",
+  "No backend, AI/LLM or remote processing integration",
+  "No analytics or telemetry client is included",
 ];
 
 export default function Landing() {
@@ -49,7 +50,9 @@ export default function Landing() {
   const theme = useApp((s) => s.theme);
   const conversations = useApp((s) => s.conversations);
   const storageMode = useApp((s) => s.storageMode);
+  const persistedArchiveId = useApp((s) => s.persistedArchiveId);
   const restoreStored = useApp((s) => s.restoreStored);
+  const deleteStoredArchive = useApp((s) => s.deleteStoredArchive);
   const importing = useApp((s) => s.importing);
   const limits = useApp((s) => s.limits);
   const setToast = useApp((s) => s.setToast);
@@ -151,7 +154,7 @@ export default function Landing() {
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="chip chip-static hidden sm:inline-flex" title="No network request is made with your data">
+            <span className="chip chip-static hidden sm:inline-flex" title="Chat content is processed locally in this browser tab">
               <IconLock size={13} /> Local only
             </span>
             <button
@@ -218,7 +221,7 @@ export default function Landing() {
                     <IconChats size={17} /> Continue with {conversations.length} reconstructed conversation{conversations.length > 1 ? "s" : ""}
                   </button>
                 ) : null}
-                {storageMode === "indexeddb" && conversations.length === 0 ? (
+                {storageMode === "indexeddb" && persistedArchiveId && conversations.length === 0 ? (
                   <button
                     type="button"
                     className="btn btn-ghost btn-block mt-3"
@@ -228,6 +231,11 @@ export default function Landing() {
                     }}
                   >
                     <IconArchive size={16} /> Restore last import stored in this browser
+                  </button>
+                ) : null}
+                {storageMode === "indexeddb" && persistedArchiveId && conversations.length === 0 ? (
+                  <button type="button" className="btn btn-ghost btn-block mt-1" onClick={() => void deleteStoredArchive()}>
+                    <IconTrash size={15} /> Delete stored archive from this browser
                   </button>
                 ) : null}
               </div>

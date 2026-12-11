@@ -1,10 +1,8 @@
-# WhatsApp adapter (`core/adapters/whatsapp`)
+# WhatsApp export format support
 
-Status: **verified against structural fixtures only.** The adapter has not been
-validated against a real user archive in this repository (see Compatibility report).
+Status: **verified against synthetic structural fixtures only.** No real user archive has been supplied for compatibility verification (see the compatibility report).
 
-Version: 1.0.0. Registered as the only adapter. This file is the evidence record the
-registry requires (`AdapterReview`); each section below matches one required item.
+Parser rules: 1.0.0. This document records observed export-format behavior and current verification limits.
 
 ## Sample format documentation
 
@@ -18,21 +16,19 @@ person's archive.
 
 ## Legal and terms-of-use review
 
-Design review (not a legal opinion): the adapter reads only a file the user already
+Design review (not a legal opinion): the application reads only a file the user already
 holds and chose to open. It performs no account access, no network request, no login
 automation, no scraping and no circumvention of any platform control.
 
-**Maintainer sign-off is pending.** The registry records `reviewedOn: "pending"` and
-`adaptersPendingLegalReview()` returns `["whatsapp"]` until a maintainer confirms the
-terms-of-use review. The release checklist blocks release on it.
+**Maintainer sign-off is pending.** Maintainer confirmation of the WhatsApp terms-of-use review remains a release action. The release checklist blocks release on it.
 
 ## Deterministic detection
 
-`scoreTextEntry` is a pure function of one archive entry (name, extension, kind, size,
-depth, flags). `selectAdapter` orders candidates by score, then by path, so the result
+`scoreWhatsAppTextEntry` is a pure function of one archive entry (name, extension, kind, size,
+depth, flags). `selectWhatsAppTextEntries` orders WhatsApp candidates by score, then by path, so the result
 never depends on the order the archive listed its entries. Header sniffing
-(`sampleRecognition`) inspects at most 50 candidate lines. Tests:
-`tests/unit/phase3-adapters.test.ts` (order independence, tie-break, unsafe entries).
+(`recognizeWhatsAppHeaders`) inspects at most 50 candidate lines. Tests:
+`tests/unit/whatsapp-recognition.test.ts` (WhatsApp-specific ordering and unsafe-entry rejection).
 
 ## Parser specification
 

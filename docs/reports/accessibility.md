@@ -1,3 +1,5 @@
+> Historical audit or measurement record. These observations predate the current remediation and are not proof of current behavior. Re-run the documented checks before using this report for release decisions.
+
 # Accessibility review (improvement Phase 3)
 
 Target: WCAG 2.2 AA. Method here: computed checks and static markup scans

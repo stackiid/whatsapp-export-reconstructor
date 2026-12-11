@@ -4,84 +4,47 @@ The application is a static site. No server routes, no server functions, no
 database, no build-time secrets.
 
 ```bash
-npm install
+npm ci
 npm run build      # -> dist/
 ```
 
 The build uses `vite-plugin-singlefile`, so `dist/index.html` contains the
-application JavaScript, the CSS and all three self-hosted font files inlined as
-base64. `public/` assets (`robots.txt`, `sitemap.xml`, `manifest.webmanifest`,
-`404.html`, `icon.svg`, `social-preview.png`) are copied next to it.
+application JavaScript and CSS. The application uses local system font stacks,
+so no font files or remote font requests are required. `public/` assets
+(`robots.txt`, `sitemap.xml`, `manifest.webmanifest`, `404.html`, `icon.svg`,
+`social-preview.png`) are copied next to it.
 
 ## GitHub Pages (first priority)
 
-Project pages are served from a subpath, so the base path must be set. `vite.config.ts`
-is not editable in this environment; set the base from the command line or add
-it when the config can be changed:
+Project pages are served from a repository subpath. `vite.config.ts` reads
+`VITE_BASE_PATH` first, then derives the project path from
+`GITHUB_REPOSITORY` in GitHub Actions. Local development defaults to `/`.
+
+The repository includes `.github/workflows/deploy.yml`. It runs dependency
+installation, typecheck, lint, unit tests, a project-subpath build, distribution
+verification and Chromium end-to-end checks before publishing the Pages
+artifact. The deploy job uses the official `actions/deploy-pages` flow.
+
+Hash routes (`#/chat`, `#/search`, …) work beneath the project subpath without
+server-side rewrite rules. Manifest and public asset URLs are relative.
+
+To build locally for a project page:
 
 ```bash
-npx vite build --base=/your-repository-name/
+VITE_BASE_PATH=/your-repository-name/ npm run build
+npm run verify:dist -- dist --base=/your-repository-name/
 ```
 
-Then deploy `dist/`:
-
-```yaml
-# .github/workflows/deploy.yml
-name: Deploy to GitHub Pages
-on:
-  push:
-    branches: [main]
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npx vite build --base=/${{ github.event.repository.name }}/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
-```
-
-Least privilege only: `contents: read`, `pages: write`, `id-token: write`. No
-secrets are required and none should be added — anything shipped to a browser is
-public.
-
-Routing: the app uses **hash routes** (`#/chat`, `#/search`, …), so deep links
-and the back button work on Pages without any rewrite rule, and `404.html` only
-has to exist for genuinely wrong paths.
-
+The live deployment is not confirmed until the workflow succeeds and the
+resulting Pages URL is opened and checked. Enable GitHub Pages with **GitHub
+Actions** as its build and deployment source in repository settings.
 ## Vercel
 
 ```
 Framework preset: Vite
 Build command:    npm run build
 Output directory: dist
-Install command:  npm install
+Install command:  npm ci
 ```
 
 Do **not** add `vercel.json` functions or an `api/` directory. Hash routing
@@ -109,9 +72,9 @@ Do not add Netlify functions; a backend contradicts the product contract.
 
 Production must be served over HTTPS. This is a host setting, not something
 client-side JavaScript can enforce. All three hosts above issue certificates for
-their default domains and for custom domains. The page contains no external
-asset references at all (fonts are inlined), so mixed content cannot arise from
-the app itself.
+their default domains and for custom domains. The application does not require
+remote runtime assets. Confirm the built output and real-browser request log
+before release.
 
 ## Release checklist
 

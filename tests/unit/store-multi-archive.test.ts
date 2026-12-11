@@ -3,6 +3,8 @@ import JSZip from "jszip";
 import { ANDROID_GROUP_SAMPLE, IOS_DIRECT_SAMPLE, fakeJpeg } from "../fixtures/samples";
 import { useApp } from "@/store";
 import { registry } from "@/core/resources";
+import { installFakeIndexedDb } from "../helpers/fakeIndexedDb";
+import { loadArchive } from "@/core/storage";
 
 const asFile = (bytes: Uint8Array, name: string): File => {
   const blob = new Blob([bytes as unknown as BlobPart]);
@@ -65,6 +67,140 @@ describe("multi-archive session store", () => {
     for (const convId of target.conversationIds) expect(s.indexes[convId]).toBeUndefined();
     const jpg = [...s.entriesById.values()].find((e) => e.archiveId === survivor.id && e.name.endsWith(".jpg"))!;
     expect((await registry.getBlob(jpg)) !== null).toBe(true);
+  });
+
+
+  it("keeps inventory, timings, files, and persistence scoped to stable archive identity", async () => {
+    const idb = installFakeIndexedDb();
+    try {
+      await state().clearSession({ alsoClearStorage: true });
+      await state().setStorageMode("indexeddb");
+      const firstBytes = await zipOf("Trip _chat.txt", ANDROID_GROUP_SAMPLE, true);
+      const secondBytes = await zipOf("Trip _chat.txt", ANDROID_GROUP_SAMPLE.replace("Morning", "Evening"), true);
+      expect(secondBytes.byteLength).toBe(firstBytes.byteLength);
+      const firstFile = asFile(firstBytes, "same.zip");
+      const secondFile = asFile(secondBytes, "same.zip");
+      expect(firstFile.size).toBe(secondFile.size);
+
+      await state().importFiles([firstFile]);
+      const firstArchive = state().archives.find((archive) => archive.status === "imported")!;
+      expect((await loadArchive())?.archiveId).toBe(firstArchive.id);
+      await state().importFiles([secondFile], { append: true });
+      const secondArchive = state().archives.find((archive) => archive.status === "imported" && archive.id !== firstArchive.id)!;
+      expect(secondArchive).toBeDefined();
+      expect(firstArchive.id).not.toBe(secondArchive.id);
+      expect(state().fileByArchive[firstArchive.id]).toBe(firstFile);
+      expect(state().fileByArchive[secondArchive.id]).toBe(secondFile);
+      expect(state().inventoriesByArchive[firstArchive.id].archiveId).toBe(firstArchive.id);
+      expect(state().inventoriesByArchive[secondArchive.id].archiveId).toBe(secondArchive.id);
+      state().setOverride(firstArchive.id, "Trip _chat.txt", { dateOrder: "DD/MM/YYYY" });
+      state().setOverride(secondArchive.id, "Trip _chat.txt", { dateOrder: "MM/DD/YYYY" });
+      expect(state().overrides[`${firstArchive.id}::Trip _chat.txt`].dateOrder).toBe("DD/MM/YYYY");
+      expect(state().overrides[`${secondArchive.id}::Trip _chat.txt`].dateOrder).toBe("MM/DD/YYYY");
+
+      const secondConversation = state().conversations.find((doc) => doc.sourceArchiveId === secondArchive.id)!;
+      state().setActiveConversation(secondConversation.id);
+      expect(state().activeArchiveId).toBe(secondArchive.id);
+      expect(state().inventory?.archiveId).toBe(secondArchive.id);
+      expect(state().timings).toEqual(state().timingsByArchive[secondArchive.id]);
+      expect(state().aggregateTotals.archiveCount).toBe(2);
+      expect(state().aggregateTotals.conversationCount).toBe(2);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect((await loadArchive())?.archiveId).toBe(secondArchive.id);
+
+      const firstConversation = state().conversations.find((doc) => doc.sourceArchiveId === firstArchive.id)!;
+      state().setActiveConversation(firstConversation.id);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect((await loadArchive())?.archiveId).toBe(firstArchive.id);
+      state().removeArchive(firstArchive.id);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(state().archives.some((archive) => archive.id === firstArchive.id)).toBe(false);
+      expect(state().fileByArchive[secondArchive.id]).toBe(secondFile);
+      expect(state().files).toEqual([secondFile]);
+      expect(state().inventory?.archiveId).toBe(secondArchive.id);
+      expect(state().overrides[`${firstArchive.id}::Trip _chat.txt`]).toBeUndefined();
+      expect(state().overrides[`${secondArchive.id}::Trip _chat.txt`].dateOrder).toBe("MM/DD/YYYY");
+      expect(state().aggregateTotals.archiveCount).toBe(1);
+      await state().importFiles([firstFile], { append: true });
+      expect(state().archives.some((archive) => archive.id === firstArchive.id && archive.status === "imported")).toBe(true);
+      expect(state().overrides[`${firstArchive.id}::Trip _chat.txt`]).toBeUndefined();
+      expect(await loadArchive()).toBe(null);
+      expect(await state().restoreStored()).toBe(false);
+    } finally {
+      await state().clearSession({ alsoClearStorage: true });
+      await state().setStorageMode("memory");
+      idb.uninstall();
+    }
+  });
+
+  it("removing an appended in-memory archive leaves the selected persisted archive intact", async () => {
+    const idb = installFakeIndexedDb();
+    try {
+      await state().clearSession({ alsoClearStorage: true });
+      await state().setStorageMode("indexeddb");
+      const firstBytes = await zipOf("First _chat.txt", ANDROID_GROUP_SAMPLE, false);
+      const secondBytes = await zipOf("Second _chat.txt", IOS_DIRECT_SAMPLE, false);
+      await state().importFiles([asFile(firstBytes, "first.zip")]);
+      const first = state().archives.find((archive) => archive.status === "imported")!;
+      await state().importFiles([asFile(secondBytes, "second.zip")], { append: true });
+      const second = state().archives.find((archive) => archive.status === "imported" && archive.id !== first.id)!;
+      expect((await loadArchive())?.archiveId).toBe(first.id);
+      state().removeArchive(second.id);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(state().archives.some((archive) => archive.id === first.id)).toBe(true);
+      expect((await loadArchive())?.archiveId).toBe(first.id);
+      expect(state().persistedArchiveId).toBe(first.id);
+    } finally {
+      await state().clearSession({ alsoClearStorage: true });
+      await state().setStorageMode("memory");
+      idb.uninstall();
+    }
+  });
+
+  it("re-parses archives with the same internal path using archive-scoped overrides", async () => {
+    await state().clearSession();
+    const firstBytes = await zipOf("Trip _chat.txt", ANDROID_GROUP_SAMPLE, false);
+    const secondBytes = await zipOf("Trip _chat.txt", IOS_DIRECT_SAMPLE, false);
+    await state().importFiles([asFile(firstBytes, "first.zip")]);
+    await state().importFiles([asFile(secondBytes, "second.zip")], { append: true });
+    const first = state().archives.find((archive) => archive.status === "imported")!;
+    const second = state().archives.find((archive) => archive.status === "imported" && archive.id !== first.id)!;
+    state().setOverride(first.id, "Trip _chat.txt", { dateOrder: "DD/MM/YYYY" });
+    state().setOverride(second.id, "Trip _chat.txt", { dateOrder: "MM/DD/YYYY" });
+
+    await state().reparse();
+    const firstDoc = state().conversations.find((doc) => doc.sourceArchiveId === first.id)!;
+    const secondDoc = state().conversations.find((doc) => doc.sourceArchiveId === second.id)!;
+    expect(firstDoc.detection.dateOrder).toBe("DD/MM/YYYY");
+    expect(secondDoc.detection.dateOrder).toBe("MM/DD/YYYY");
+    expect(state().inventoriesByArchive[first.id].archiveId).toBe(first.id);
+    expect(state().inventoriesByArchive[second.id].archiveId).toBe(second.id);
+    await state().clearSession();
+  });
+
+  it("keeps the persisted identity truthful when IndexedDB deletion fails", async () => {
+    const idb = installFakeIndexedDb();
+    try {
+      await state().clearSession({ alsoClearStorage: true });
+      await state().setStorageMode("indexeddb");
+      const firstBytes = await zipOf("Trip _chat.txt", ANDROID_GROUP_SAMPLE, false);
+      const secondBytes = await zipOf("Other _chat.txt", IOS_DIRECT_SAMPLE, false);
+      await state().importFiles([asFile(firstBytes, "persisted.zip")]);
+      const persisted = state().archives.find((archive) => archive.status === "imported")!;
+      await state().importFiles([asFile(secondBytes, "memory.zip")], { append: true });
+      idb.failWrites("QuotaExceededError");
+      state().removeArchive(persisted.id);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(state().archives.some((archive) => archive.id === persisted.id)).toBe(false);
+      expect(state().persistedArchiveId).toBe(persisted.id);
+      expect(state().storageNote).toMatch(/Could not remove the stored archive/);
+      expect((await loadArchive())?.archiveId).toBe(persisted.id);
+    } finally {
+      idb.failWrites(null);
+      await state().clearSession({ alsoClearStorage: true });
+      await state().setStorageMode("memory");
+      idb.uninstall();
+    }
   });
 
   it("clearing the session empties everything and releases containers", async () => {

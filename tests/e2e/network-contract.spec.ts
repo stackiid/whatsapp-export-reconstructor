@@ -41,6 +41,10 @@ test("no network request leaves the page while an archive is imported, searched 
   await page.getByRole("button", { name: /Back to conversation/i }).click();
 
   await page.getByRole("button", { name: "Export conversation" }).click();
+  await page.getByRole("switch", { name: "Remove phone numbers" }).click();
+  await page.getByRole("button", { name: /Preview what changes/i }).click();
+  await expect(page.getByRole("dialog", { name: /Redaction preview/i })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^CSV/ }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: /^Generate CSV/ }).click();

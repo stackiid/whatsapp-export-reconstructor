@@ -1,3 +1,5 @@
+> Historical audit or measurement record. These observations predate the current remediation and are not proof of current behavior. Re-run the documented checks before using this report for release decisions.
+
 # Performance measurements
 
 Source: `tests/perf/benchmark.test.ts` (opt-in), results in `docs/reports/performance-results.json`.

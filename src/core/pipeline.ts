@@ -11,11 +11,11 @@
  */
 
 import { ArchiveError, inspectArchive, stableId, truncateMiddle } from "./archive";
-import { selectAdapter } from "./adapters/registry";
+import { isRecognizedWhatsAppFilename, parseWhatsAppExport, recognizeWhatsAppHeaders, selectWhatsAppTextEntries } from "./whatsapp";
 import { sha256OfBlob } from "./integrity";
 import { decodeTextBytes } from "./decoding";
 import { associateMedia } from "./associate";
-import { buildChatDocument, type ParseResult } from "./parser";
+import { buildChatDocument } from "./parser";
 import { registry } from "./resources";
 import {
   DEFAULT_LIMITS,
@@ -74,7 +74,7 @@ export interface ImportContext {
 
 /** Deterministic archive id: derived from the content hash when available. */
 export function archiveIdFor(file: { name: string; size: number }, sha256?: string): string {
-  return sha256 ? `a-${sha256.slice(0, 12)}` : `a-${stableId(`${file.name}:${file.size}`)}`;
+  return sha256 ? `a-${sha256}` : `a-${stableId(`${file.name}:${file.size}:${"lastModified" in file ? file.lastModified : 0}`)}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
 }
 
 export const nextFrame = (): Promise<void> =>
@@ -202,13 +202,11 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
   );
 
   emit(ctx.onStage, "locating-text", "active", null, "Ranking text files");
-  const selection = selectAdapter(inventory.textEntries);
-  const adapter = selection?.adapter;
-  const candidates = selection?.candidates ?? [];
+  const candidates = selectWhatsAppTextEntries(inventory.textEntries);
   await nextFrame();
   cancel();
 
-  if (!adapter || candidates.length === 0) {
+  if (candidates.length === 0) {
     emit(ctx.onStage, "locating-text", "failed", null, "No .txt conversation file found");
     throw new ArchiveError(
       "no-conversation-text",
@@ -222,7 +220,6 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
 
   const conversations: ChatDocument[] = [];
   const detectionBySource: Record<string, DetectionResult> = {};
-  const parseResults: ParseResult[] = [];
   const allUnreferenced = new Map<string, ArchiveEntry>();
   const parseStart = Date.now();
 
@@ -250,13 +247,17 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
     if (decoded.lossy) diagnostics.push(`${entry.name}: ${decoded.encoding} decoding was lossy (${decoded.evidence[decoded.evidence.length - 1]})`);
 
     // Header sniffing on the real content, used as extra evidence.
-    const { hits: headerHits, samples: headerSamples } = adapter.sampleRecognition(decoded.text);
+    const { hits: headerHits, samples: headerSamples } = recognizeWhatsAppHeaders(decoded.text);
+    if (headerHits === 0 && !isRecognizedWhatsAppFilename(entry.name)) {
+      diagnostics.push(`${entry.name}: skipped because neither its filename nor sampled content identified a WhatsApp export`);
+      continue;
+    }
     if (headerHits === 0) {
-      diagnostics.push(`${entry.name}: no ${adapter.label}-style timestamp header in the first 50 candidate lines; kept for parsing anyway`);
+      diagnostics.push(`${entry.name}: recognized WhatsApp filename, but no timestamp header appeared in the first 50 candidate lines; retained for diagnostic parsing`);
     }
 
-    const override = ctx.overrides?.[entry.path] ?? {};
-    const parse = adapter.parse({
+    const override = ctx.overrides?.[`${archiveId}::${entry.path}`] ?? {};
+    const parse = parseWhatsAppExport({
       text: decoded.text,
       entry,
       siblingNames: inventory.textEntries.map((t) => t.name),
@@ -266,11 +267,10 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
       dateOrder: override.dateOrder ?? "auto",
       evidence: [
         ...decoded.evidence,
-        `${headerHits} of ${headerSamples} sampled candidate lines matched a ${adapter.label} timestamp header`,
+        `${headerHits} of ${headerSamples} sampled candidate lines matched a WhatsApp timestamp header`,
         ...candidate.reasons,
       ],
     });
-    parseResults.push(parse);
     detectionBySource[entry.path] = parse.detection;
 
     emit(ctx.onStage, "parsing", "active", candidates.length > 1 ? (i + 0.5) / candidates.length : null, `${parse.stats.messageCount.toLocaleString()} records in ${truncateMiddle(entry.name, 40)}`);
@@ -292,6 +292,7 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
       attachmentsAmbiguous: 0,
       attachmentsUnsupported: 0,
     });
+    doc.sourceArchiveId = archiveId;
     doc.importSummary.parseDurationMs = Date.now() - parseStart;
 
     emit(ctx.onStage, "matching", "active", candidates.length > 1 ? i / candidates.length : null, `Matching attachments for ${truncateMiddle(doc.title, 36)}`);
@@ -306,6 +307,7 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
     doc.importSummary.attachmentsUnsupported = counts.unsupported;
     doc.importSummary.unreferencedMediaCount = association.unreferenced.length;
     doc.importSummary.diagnostics = [...parse.diagnostics, ...association.diagnostics.slice(0, 40)];
+    diagnostics.push(...association.diagnostics.slice(0, 40).map((message) => `${doc.title}: ${message}`));
 
     for (const entry2 of association.unreferenced) allUnreferenced.set(entry2.id, entry2);
     conversations.push(doc);
@@ -331,7 +333,7 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
   return {
     archiveId,
     integrity,
-    adapter: { id: adapter.id, version: adapter.version },
+    parser: { id: "whatsapp", version: "1.0.0" },
     inventory,
     conversations,
     detectionBySource,

@@ -46,6 +46,21 @@ test.describe("import to export workflow", () => {
     await expect(page.getByText(/5 records/)).toBeVisible();
   });
 
+  test("keeps inventory reports separate and shows session aggregates for multiple archives", async ({ page }) => {
+    const second = new JSZip();
+    second.file("Trip _chat.txt", ANDROID_GROUP_SAMPLE.replace("Morning", "Evening"));
+    const secondBytes = Buffer.from(await second.generateAsync({ type: "uint8array" }));
+    await page.goto("/");
+    await page.locator('[data-testid="file-input"]').setInputFiles([
+      { name: "first.zip", mimeType: "application/zip", buffer: await buildFixtureZip() },
+      { name: "second.zip", mimeType: "application/zip", buffer: secondBytes },
+    ]);
+    await expect(page.getByRole("heading", { name: /Reconstructed conversations/i })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: /Detection & inventory/i }).first().click();
+    await expect(page.getByText(/Session aggregate, all imported archives/i)).toBeVisible();
+    await expect(page.getByText(/The inventory and timings below belong only to the selected archive/i)).toBeVisible();
+  });
+
   test("reports the real inventory and detection evidence", async ({ page }) => {
     await importFixture(page);
     await page.getByRole("button", { name: /Detection & inventory/i }).first().click();
@@ -130,6 +145,41 @@ test.describe("import to export workflow", () => {
     expect(json.suggestedFilename()).toMatch(/\.json$/);
   });
 
+  test("exports the evidence ZIP and the documented image-based PDF", async ({ page }) => {
+    await importFixture(page);
+    await page.getByRole("button", { name: /Trip/ }).click();
+    await page.getByRole("button", { name: /Export conversation/i }).click();
+
+    await page.getByRole("button", { name: /^ZIP/ }).click();
+    const zipDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: /Generate ZIP/i }).click();
+    expect((await zipDownload).suggestedFilename()).toMatch(/\.zip$/);
+
+    await page.getByRole("button", { name: /^PDF/ }).click();
+    const pdfDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: /Generate PDF/i }).click();
+    expect((await pdfDownload).suggestedFilename()).toMatch(/\.pdf$/);
+  });
+
+  test("previews redaction before generating a redacted export", async ({ page }) => {
+    await importFixture(page);
+    await page.getByRole("button", { name: /Trip/ }).click();
+    await page.getByRole("button", { name: /Export conversation/i }).click();
+    await page.getByRole("switch", { name: "Remove phone numbers" }).click();
+    await page.getByRole("button", { name: /Preview what changes/i }).click();
+    await expect(page.getByRole("dialog", { name: /Redaction preview/i })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: /Redaction preview/i })).toHaveCount(0);
+  });
+
+  test("keeps keyboard focus visible on initial navigation", async ({ page }) => {
+    await page.goto("/");
+    await page.keyboard.press("Tab");
+    const activeTag = await page.evaluate(() => document.activeElement?.tagName ?? "");
+    expect(activeTag).not.toBe("BODY");
+    await expect(page.locator(":focus")).toBeVisible();
+  });
+
   test("renders an SVG layout preview before downloading", async ({ page }) => {
     await importFixture(page);
     await page.getByRole("button", { name: /Trip/ }).click();
@@ -137,6 +187,18 @@ test.describe("import to export workflow", () => {
     await page.getByRole("button", { name: /Preview layout/i }).click();
     await expect(page.getByText(/page 1\//)).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('img[alt^="Export layout preview"]')).toBeVisible();
+  });
+
+  test("restores an explicitly persisted archive after a reload", async ({ page }) => {
+    await importFixture(page);
+    await page.getByRole("button", { name: "Settings" }).first().click();
+    await page.getByRole("radio", { name: "Keep in this browser" }).click();
+    await expect(page.getByText(/Selected archive stored locally in IndexedDB/i)).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: /Back to import/i }).click();
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Restore last import stored in this browser/i })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: /Restore last import stored in this browser/i }).click();
+    await expect(page.getByRole("heading", { name: /Reconstructed conversations/i })).toBeVisible({ timeout: 20_000 });
   });
 
   test("clears the session and returns to a genuine empty state", async ({ page }) => {

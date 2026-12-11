@@ -565,6 +565,49 @@ describe("media association", () => {
     expect(omitted.entryId).toBeUndefined();
   });
 
+
+  it("keeps duplicate basenames ambiguous even when their sizes are equal", async () => {
+    const { zipBytes } = await buildTestArchive();
+    const { inventory } = await inspectArchive(asFile(zipBytes, "Chats-sample.zip"));
+    const source = inventory.mediaEntries.find((entry) => entry.name.endsWith(".jpg"))!;
+    const duplicate = { ...source, id: "duplicate-entry", path: `duplicate/${source.name}` };
+    const withDuplicate = { ...inventory, mediaEntries: [...inventory.mediaEntries, duplicate] };
+    const parsed = parse(ANDROID_GROUP_SAMPLE, "Trip _chat.txt");
+    const doc = buildChatDocument(parsed, {
+      sourceFileName: "Trip _chat.txt", sourceFilePath: "Trip _chat.txt", parseDurationMs: 1,
+      skippedLines: 0, unreferencedMediaCount: 0, attachmentsMatched: 0,
+      attachmentsMissing: 0, attachmentsAmbiguous: 0, attachmentsUnsupported: 0,
+    });
+    const result = associateMedia(doc, withDuplicate);
+    const photo = doc.messages.flatMap((message) => message.attachments).find((attachment) => attachment.filename === source.name)!;
+    expect(result.ambiguous).toBeGreaterThan(0);
+    expect(photo.status).toBe("ambiguous");
+    expect(photo.entryId).toBeUndefined();
+    expect(photo.candidateEntryIds).toEqual(expect.arrayContaining([source.id, duplicate.id]));
+    expect(photo.statusReason).toMatch(/No file was attached/);
+  });
+
+  it("uses a unique exact archive path to disambiguate a duplicate basename", async () => {
+    const { zipBytes } = await buildTestArchive();
+    const { inventory } = await inspectArchive(asFile(zipBytes, "Chats-sample.zip"));
+    const source = inventory.mediaEntries.find((entry) => entry.name.endsWith(".jpg"))!;
+    const pathEntry = { ...source, id: "path-entry", path: `media/${source.name}` };
+    const duplicate = { ...source, id: "other-entry", path: `other/${source.name}` };
+    const withPaths = { ...inventory, mediaEntries: [pathEntry, duplicate] };
+    const parsed = parse(ANDROID_GROUP_SAMPLE, "Trip _chat.txt");
+    const doc = buildChatDocument(parsed, {
+      sourceFileName: "Trip _chat.txt", sourceFilePath: "Trip _chat.txt", parseDurationMs: 1,
+      skippedLines: 0, unreferencedMediaCount: 0, attachmentsMatched: 0,
+      attachmentsMissing: 0, attachmentsAmbiguous: 0, attachmentsUnsupported: 0,
+    });
+    const photo = doc.messages.flatMap((message) => message.attachments).find((attachment) => attachment.filename === source.name)!;
+    photo.filename = `media/${source.name}`;
+    associateMedia(doc, withPaths);
+    expect(photo.status).toBe("matched");
+    expect(photo.entryId).toBe(pathEntry.id);
+    expect(photo.originalPath).toBe(pathEntry.path);
+  });
+
   it("lists archive files that no message names instead of guessing an owner", async () => {
     const { zipBytes } = await buildTestArchive();
     const { inventory } = await inspectArchive(asFile(zipBytes, "Chats-sample.zip"));
@@ -685,6 +728,25 @@ describe("export serializers", () => {
     expect(json.messages).toHaveLength(9);
     expect(json.messages[2].sourceLines).toEqual([3, 5]);
     expect(json.conversation.detection.platformEvidence.length).toBeGreaterThan(0);
+  });
+
+  it("preserves ambiguous attachment candidate references in JSON exports", () => {
+    const copy = {
+      ...doc,
+      messages: doc.messages.map((message) => ({ ...message, attachments: message.attachments.map((attachment) => ({ ...attachment })) })),
+    };
+    const message = copy.messages.find((item) => item.attachments.length > 0)!;
+    message.attachments[0] = {
+      ...message.attachments[0],
+      status: "ambiguous",
+      statusReason: "Two archive paths match this basename.",
+      candidateEntryIds: ["entry-a", "entry-b"],
+    };
+    const exported = JSON.parse(toJson(copy, copy.messages)) as { messages: { attachments: { status: string; statusReason?: string; candidateEntryIds?: string[] }[] }[] };
+    const attachment = exported.messages.find((item) => item.attachments.length > 0)!.attachments[0];
+    expect(attachment.status).toBe("ambiguous");
+    expect(attachment.statusReason).toContain("Two archive paths");
+    expect(attachment.candidateEntryIds).toEqual(["entry-a", "entry-b"]);
   });
 
   it("escapes imported content so it can never become live markup", async () => {

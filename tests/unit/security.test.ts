@@ -12,7 +12,7 @@ import { inspectArchive } from "@/core/archive";
 import { buildChatDocument, parseConversation } from "@/core/parser";
 import { BROWSER_RENDERABLE } from "@/core/signatures";
 import { registry } from "@/core/resources";
-import { clearStored, loadArchive, loadState, saveArchive, saveState, storageAvailable } from "@/core/storage";
+import { clearStored, loadArchive, loadState, removeStoredArchive, saveArchive, saveState, storageAvailable } from "@/core/storage";
 import { runImport } from "@/core/pipeline";
 import { DEFAULT_EXPORT_OPTIONS } from "@/core/export/options";
 import { DEFAULT_LIMITS } from "@/core/types";
@@ -447,6 +447,7 @@ describe("local storage handling", () => {
       expect((await saveArchive(file)).ok).toBe(true);
       expect(await saveState("marks", { "c-1": { bookmarks: ["m-1"] } })).toBe(true);
       expect((await loadArchive())!.file.size).toBe(3);
+      expect((await loadArchive())!.archiveId).toBe("legacy-single-archive");
       expect(await loadState("marks")).toEqual({ "c-1": { bookmarks: ["m-1"] } });
       expect(Object.keys(idb.stores()).sort()).toEqual(["archive", "state"]);
 
@@ -470,8 +471,48 @@ describe("local storage handling", () => {
       idb.failWrites(null);
       expect((await loadArchive())!.file.size).toBe(1);
       idb.failWrites("QuotaExceededError");
-      await expect(clearStored()).resolves.toBeUndefined();
+      await expect(clearStored()).rejects.toThrow();
     } finally {
+      idb.uninstall();
+    }
+  });
+
+  it("deletes only the matching persisted archive and reports delete failures", async () => {
+    const idb = installFakeIndexedDb();
+    try {
+      const first = asFile(new Uint8Array([1, 2, 3]), "first.zip");
+      const second = asFile(new Uint8Array([4, 5, 6]), "second.zip");
+      expect((await saveArchive(first, "archive-a")).ok).toBe(true);
+      expect((await removeStoredArchive("archive-b")).removed).toBe(false);
+      expect((await loadArchive())?.archiveId).toBe("archive-a");
+      idb.failWrites("QuotaExceededError");
+      const failed = await removeStoredArchive("archive-a");
+      expect(failed.ok).toBe(false);
+      expect((await loadArchive())?.file.size).toBe(first.size);
+      idb.failWrites(null);
+      const removed = await removeStoredArchive("archive-a");
+      expect(removed).toEqual({ ok: true, removed: true });
+      expect(await loadArchive()).toBe(null);
+      expect((await saveArchive(second, "archive-b")).ok).toBe(true);
+      expect((await loadArchive())?.archiveId).toBe("archive-b");
+    } finally {
+      await clearStored();
+      idb.uninstall();
+    }
+  });
+
+  it("restores the user's explicit persistence opt-in on a new application session", async () => {
+    const idb = installFakeIndexedDb();
+    const state = () => useApp.getState();
+    try {
+      await state().setStorageMode("indexeddb");
+      expect(await loadState("storage-mode")).toBe(true);
+      useApp.setState({ storageMode: "memory", storagePreferenceReady: false });
+      await state().initializeStoragePreference();
+      expect(state().storageMode).toBe("indexeddb");
+      expect(state().storageAvailable).toBe(true);
+    } finally {
+      await state().setStorageMode("memory");
       idb.uninstall();
     }
   });
@@ -482,6 +523,7 @@ describe("local storage handling", () => {
     try {
       await state().clearSession();
       await state().setStorageMode("indexeddb");
+      expect(await loadState("storage-mode")).toBe(true);
       const zip = new JSZip();
       zip.file("a _chat.txt", ANDROID_GROUP_SAMPLE);
       const bytes = await zip.generateAsync({ type: "uint8array" });
@@ -498,11 +540,13 @@ describe("local storage handling", () => {
       await new Promise((r) => setTimeout(r, 30));
       expect(await loadArchive()).toBe(null);
       expect(await loadState("marks")).toBeUndefined();
+      expect(await state().restoreStored()).toBe(false);
 
       await state().importFiles([asFile(bytes, "a.zip")]);
       expect((await loadArchive()) !== null).toBe(true);
       await state().setStorageMode("memory");
       expect(await loadArchive()).toBe(null);
+      expect(await loadState("storage-mode")).toBeUndefined();
     } finally {
       await useApp.getState().clearSession({ alsoClearStorage: true });
       idb.uninstall();

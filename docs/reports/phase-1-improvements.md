@@ -1,3 +1,5 @@
+> Historical implementation report. This document predates the current audit-driven remediation. Its completion claims and test counts are not current verification evidence. Use the current source, `docs/testing.md`, and the latest remediation handoff for release decisions.
+
 # Improvement Phase 1: foundation and archive intelligence
 
 ## Scope delivered

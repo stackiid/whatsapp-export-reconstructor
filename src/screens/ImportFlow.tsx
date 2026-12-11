@@ -220,7 +220,9 @@ export function ReviewView() {
   const inventory = useApp((s) => s.inventory);
   const timings = useApp((s) => s.timings);
   const diagnostics = useApp((s) => s.importDiagnostics);
-  const unmatched = useApp((s) => s.unmatchedMedia);
+  const unmatchedMedia = useApp((s) => s.unmatchedMedia);
+  const activeArchiveId = useApp((s) => s.activeArchiveId);
+  const aggregateTotals = useApp((s) => s.aggregateTotals);
   const setScreen = useApp((s) => s.setScreen);
   const setActiveConversation = useApp((s) => s.setActiveConversation);
   const setOverride = useApp((s) => s.setOverride);
@@ -237,12 +239,18 @@ export function ReviewView() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [inventory]);
 
+  const unmatched = useMemo(() => unmatchedMedia.filter((entry) => entry.archiveId === activeArchiveId), [unmatchedMedia, activeArchiveId]);
   const ambiguous = conversations.filter((c) => c.detection.dateOrderAmbiguous);
 
   return (
     <div>
       <FlowHeader title="Import review" subtitle={inventory ? `${inventory.entries.length.toLocaleString()} entries inspected` : undefined} />
       <main className="mx-auto max-w-[1080px] space-y-6 px-4 py-6">
+        {aggregateTotals.archiveCount > 1 ? (
+          <Callout tone="info" title="Session aggregate, all imported archives">
+            {aggregateTotals.archiveCount.toLocaleString()} archives, {aggregateTotals.conversationCount.toLocaleString()} conversations, {aggregateTotals.entryCount.toLocaleString()} entries, {aggregateTotals.mediaCount.toLocaleString()} media files, and {formatBytes(aggregateTotals.totalUncompressedBytes)} uncompressed. The inventory and timings below belong only to the selected archive.
+          </Callout>
+        ) : null}
         {ambiguous.length > 0 ? (
           <Callout tone="warn" title="Date convention needs your confirmation">
             {ambiguous.length} conversation(s) contain no date with a component above 12, so day and month cannot be told apart from the data. Raw
@@ -327,7 +335,11 @@ export function ReviewView() {
               </div>
             ) : null}
           </section>
-        ) : null}
+        ) : (
+          <Callout tone="warn" title="No archive selected">
+            Select an imported conversation to load its archive-specific inventory and processing timings.
+          </Callout>
+        )}
 
         <section className="space-y-4">
           {conversations.map((doc, index) => (
@@ -410,10 +422,11 @@ function DetectionCard({
 }: {
   doc: ChatDocument;
   overrides: Record<string, { platform?: Platform | "auto"; dateOrder?: DateOrder | "auto" }>;
-  setOverride: (path: string, override: { platform?: Platform | "auto"; dateOrder?: DateOrder | "auto" }) => void;
+  setOverride: (archiveId: string, path: string, override: { platform?: Platform | "auto"; dateOrder?: DateOrder | "auto" }) => void;
   onOpen: () => void;
 }) {
-  const override = overrides[doc.importSummary.sourceFilePath] ?? {};
+  const overrideKey = `${doc.sourceArchiveId ?? ""}::${doc.importSummary.sourceFilePath}`;
+  const override = overrides[overrideKey] ?? {};
   const d = doc.detection;
   const platformValue = override.platform ?? "auto";
   const dateValue = override.dateOrder ?? "auto";
@@ -472,7 +485,7 @@ function DetectionCard({
               { value: "android", label: "Android" },
               { value: "ios", label: "iOS" },
             ]}
-            onChange={(value) => setOverride(doc.importSummary.sourceFilePath, { platform: value as Platform | "auto" })}
+            onChange={(value) => setOverride(doc.sourceArchiveId ?? "", doc.importSummary.sourceFilePath, { platform: value as Platform | "auto" })}
           />
           <Segmented
             label="Date convention"
@@ -484,7 +497,7 @@ function DetectionCard({
               { value: "MM/DD/YYYY", label: "MM/DD" },
               { value: "YYYY/MM/DD", label: "YYYY/MM" },
             ]}
-            onChange={(value) => setOverride(doc.importSummary.sourceFilePath, { dateOrder: value as DateOrder | "auto" })}
+            onChange={(value) => setOverride(doc.sourceArchiveId ?? "", doc.importSummary.sourceFilePath, { dateOrder: value as DateOrder | "auto" })}
           />
 
           <div>

@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  *
  *   npm run test:e2e:subpath
  */
-const BASE = "/export-reconstructor/";
+const BASE = process.env.VITE_TEST_BASE_PATH ?? "/export-reconstructor/";
 
 export default defineConfig({
   testDir: "./tests/e2e",

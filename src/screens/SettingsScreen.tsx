@@ -3,7 +3,6 @@ import { cn } from "@/utils/cn";
 import { useActiveDoc, useApp, type Appearance, type StorageMode, type Theme } from "@/store";
 import { registry } from "@/core/resources";
 import { formatBytes } from "@/core/archive";
-import { clearStored } from "@/core/storage";
 import { readStorageUsage, type StorageUsage } from "@/core/workspace";
 import { IconAlert, IconArrowLeft, IconCheck, IconCode, IconLock, IconShield, IconTrash } from "@/components/icons";
 import { Callout, Divider, KeyValue, Segmented, Sheet, Stat } from "@/components/ui";
@@ -53,6 +52,7 @@ export default function SettingsScreen() {
   const setAppearance = useApp((s) => s.setAppearance);
   const storageMode = useApp((s) => s.storageMode);
   const setStorageMode = useApp((s) => s.setStorageMode);
+  const deleteStoredArchive = useApp((s) => s.deleteStoredArchive);
   const storageNote = useApp((s) => s.storageNote);
   const limits = useApp((s) => s.limits);
   const setLimits = useApp((s) => s.setLimits);
@@ -64,7 +64,6 @@ export default function SettingsScreen() {
   const doc = useActiveDoc();
   const meId = useApp((s) => s.meId);
   const setMe = useApp((s) => s.setMe);
-  const setToast = useApp((s) => s.setToast);
 
   const [confirmClear, setConfirmClear] = useState(false);
   const [resourceStats, setResourceStats] = useState(registry.stats);
@@ -118,18 +117,15 @@ export default function SettingsScreen() {
           <div className="mt-3 space-y-2">
             <Callout tone={storageMode === "memory" ? "brand" : "warn"} icon={storageMode === "memory" ? <IconLock size={18} /> : <IconAlert size={18} />}>
               {storageMode === "memory"
-                ? "Nothing is written to disk by this app. Reloading the tab means importing the archive again."
-                : "IndexedDB will hold the archive you selected so a reload can restore it, plus your reader marks (pins, favorites, bookmarks), reading positions and, if you switched it on, search history. IndexedDB is browser storage, not an encrypted vault: anyone with access to this browser profile can read it."}
+                ? "Imported archives and session state are not persisted by this app in memory-only mode. Reloading the tab means importing the archive again."
+                : "IndexedDB stores the explicit opt-in preference and one selected archive. Selecting another conversation replaces that archive. Other archives in the current multi-archive session remain in memory. Reader marks, reading positions and optional search history are also stored. IndexedDB is browser storage, not an encrypted vault: anyone with access to this browser profile can read it."}
             </Callout>
             {storageNote ? <p className="hint">{storageNote}</p> : null}
             <StorageUsagePanel />
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              onClick={async () => {
-                await clearStored();
-                setToast({ text: "Stored archive deleted from this browser.", tone: "ok" });
-              }}
+              onClick={() => void deleteStoredArchive()}
             >
               <IconTrash size={15} /> Delete stored archive now
             </button>
@@ -170,8 +166,7 @@ export default function SettingsScreen() {
             <NumberField label="Max text file size (MB)" value={limits.maxTextBytes / 1048576} min={4} max={512} onChange={(v) => setLimits({ maxTextBytes: Math.round(v * 1048576) })} />
           </div>
           <p className="hint mt-2">
-            Path traversal, absolute paths, decompression bombs, duplicate names and active content (HTML/SVG/script) are checked regardless of these
-            numbers.
+            The default archive cap is 64 MiB. SHA-256 duplicate detection also stops at 64 MiB, so raising the archive limit does not raise the hashing limit. Path traversal, absolute paths, decompression bombs, duplicate names and active content (HTML/SVG/script) are checked regardless of these numbers.
           </p>
         </section>
 
@@ -356,16 +351,16 @@ export function PrivacyView() {
           "Text is decoded locally, parsed into records, and rendered. Media bytes are extracted on demand, wrapped in temporary object URLs, and displayed by your browser.",
           "Search runs against an in-memory index built from the parsed records. Queries never leave the tab.",
           "Exports (SVG, PNG, PDF, HTML, JSON, TXT, CSV, ZIP and the documentation bundle) are generated locally and handed to your browser's download manager.",
-          "Hashes (SHA-256) of the archive and of exported files are calculated locally with your browser's Web Crypto. A hash identifies exact bytes; it does not show who created a file or that its content is genuine.",
+          "SHA-256 hashes are calculated locally with Web Crypto for files up to 64 MiB. Larger files are not hashed for duplicate detection. A hash identifies exact bytes; it does not show who created a file or that its content is genuine.",
         ]}
       />
 
       <H>Network requests</H>
       <UL
         items={[
-          "The only network requests are the ones your browser makes to fetch this application's own static files (HTML, JS, CSS, fonts) from the host that serves it.",
-          "No chat content, filename, participant name, archive metadata or search query is transmitted anywhere.",
-          "Fonts are self-hosted inside the build. There is no runtime request to a font CDN and no third-party request of any kind.",
+          "The application source contains no configured chat-upload endpoint, remote processing integration, analytics or telemetry client. Static source inspection does not prove runtime network behavior.",
+          "The app is designed to process chat content locally. A real-browser network audit must be completed for the production build before claiming that no unexpected request occurs.",
+          "The interface uses local system font stacks. It does not require a remote font service.",
         ]}
       />
 
@@ -374,7 +369,7 @@ export function PrivacyView() {
         items={[
           "No cookies are set. No analytics, telemetry, crash reporting or advertising library is included.",
           "By default the session is memory-only: parsed records and object URLs live for the lifetime of the tab and disappear on reload or close.",
-          "If you explicitly switch on “Keep in this browser”, the archive file you selected (one archive; sessions with several archives stay in memory) is stored in IndexedDB so a reload can restore the session, together with your pins, favorites, bookmarks, reading positions and, only if you also switched it on, your search history. IndexedDB is browser storage, not an encrypted vault. Anyone with access to this browser profile, or a malicious extension running in it, could read that data.",
+          "If you explicitly switch on “Keep in this browser”, the opt-in preference and one explicitly selected archive are stored in IndexedDB so a reload can offer restoration. Selecting another conversation replaces the persisted archive. Other archives in a multi-archive session remain in memory. Pins, favorites, bookmarks, reading positions and, only if separately enabled, search history are also stored. IndexedDB is browser storage, not an encrypted vault. Anyone with access to this browser profile, or a malicious extension running in it, could read that data.",
           "Records you mark for text removal in redacted exports are never stored; they exist for the current session only.",
           "Switching back to memory-only, or using “Delete stored archive now”, removes the stored copy.",
         ]}
@@ -515,12 +510,7 @@ export function AboutView() {
       </p>
 
       <H>Fonts</H>
-      <KeyValue
-        items={[
-          ["Bricolage Grotesque (display)", "SIL Open Font License 1.1 — self-hosted"],
-          ["IBM Plex Sans (interface & chat)", "SIL Open Font License 1.1 — self-hosted"],
-        ]}
-      />
+      <p className="text-[12.8px] text-[var(--text-3)]">The interface uses the operating system's local sans-serif font stack. No font files are bundled and no remote font service is required.</p>
 
       <H>Project license</H>
       <P>MIT. A copy is included in the repository as LICENSE.</P>

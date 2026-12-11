@@ -21,6 +21,15 @@ export interface AssociationResult {
 
 const categoryFromEntry = (entry: ArchiveEntry): AttachmentCategory | undefined => entry.category;
 
+/** Exact archive-path normalization preserves case and accents so distinct valid paths never collapse. */
+function normalizeArchivePath(value: string): string {
+  return stripPathControls(value).normalize("NFC");
+}
+
+function stripPathControls(value: string): string {
+  return value.replace(/[\u0000-\u001f\u007f]/g, "");
+}
+
 function typeForCategory(category: AttachmentCategory, mime?: string): MessageType {
   if (category === "sticker") return "sticker";
   if (category === "image") return mime === "image/gif" ? "gif" : "image";
@@ -59,10 +68,15 @@ export function associateMedia(doc: ChatDocument, inventory: ArchiveInventory): 
         continue;
       }
       const key = normalizeForKey(attachment.filename);
-      let candidates = byName.get(key) ?? [];
+      // A path-bearing reference is stronger evidence than a basename. Only an
+      // exact normalized path may disambiguate duplicate basenames.
+      const pathCandidates = attachment.filename.includes("/")
+        ? usable.filter((entry) => normalizeArchivePath(entry.path) === normalizeArchivePath(attachment.filename))
+        : [];
+      let candidates = pathCandidates.length > 0 ? pathCandidates : byName.get(key) ?? [];
       if (candidates.length === 0) {
         // Suffix match handles exports that store media in subfolders.
-        candidates = usable.filter((e) => normalizeForKey(e.path).endsWith(`/${key}`) || normalizeForKey(e.path) === key);
+        candidates = usable.filter((entry) => normalizeForKey(entry.path).endsWith(`/${key}`) || normalizeForKey(entry.path) === key);
       }
       if (candidates.length === 0) {
         attachment.status = "missing";
@@ -71,19 +85,18 @@ export function associateMedia(doc: ChatDocument, inventory: ArchiveInventory): 
         continue;
       }
 
-      let chosen = candidates[0];
       if (candidates.length > 1) {
-        const sameSize = candidates.every((c) => c.uncompressedSize === candidates[0].uncompressedSize);
-        if (sameSize) {
-          attachment.statusReason = `${candidates.length} identical-named files found with equal size; the first occurrence is used`;
-          diagnostics.push(`Duplicate filename resolved by first occurrence: ${attachment.filename}`);
-        } else {
-          attachment.status = "ambiguous";
-          attachment.statusReason = `${candidates.length} files share this name with different sizes; association is uncertain`;
-          diagnostics.push(`Ambiguous association (${candidates.length} candidates, differing sizes): ${attachment.filename}`);
-          ambiguous += 1;
-        }
+        attachment.status = "ambiguous";
+        attachment.candidateEntryIds = candidates.map((candidate) => candidate.id);
+        attachment.statusReason = `${candidates.length} archive files share this filename. Their sizes or matching basenames cannot prove which file belongs to this message. No file was attached.`;
+        diagnostics.push(`Ambiguous attachment (${candidates.length} candidate paths): ${attachment.filename}`);
+        for (const candidate of candidates) used.add(candidate.id);
+        ambiguous += 1;
+        continue;
       }
+
+      const chosen = candidates[0];
+      attachment.candidateEntryIds = undefined;
 
       const entryCategory = categoryFromEntry(chosen);
       if (entryCategory && entryCategory !== attachment.category) {

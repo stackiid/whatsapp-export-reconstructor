@@ -20,7 +20,7 @@ export function toHex(bytes: Uint8Array): string {
 }
 
 /** Above this size the whole-file read would risk exhausting memory; the reason is reported instead. */
-export const MAX_HASH_BYTES = 2 * 1024 * 1024 * 1024;
+export const MAX_HASH_BYTES = 64 * 1024 * 1024;
 
 export async function sha256OfBytes(bytes: Uint8Array): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
@@ -30,12 +30,14 @@ export async function sha256OfBytes(bytes: Uint8Array): Promise<string> {
 }
 
 /** Never throws: failure is returned as a human-readable reason. */
-export async function sha256OfBlob(blob: Blob): Promise<HashOutcome> {
+export async function sha256OfBlob(blob: Blob, signal?: AbortSignal): Promise<HashOutcome> {
   if (blob.size > MAX_HASH_BYTES) {
-    return { unavailableReason: `File is larger than the ${MAX_HASH_BYTES / 1024 ** 3} GB hashing limit.` };
+    return { unavailableReason: `File is larger than the ${MAX_HASH_BYTES / 1024 ** 2} MB in-memory hashing limit. Import can continue, but duplicate detection is unavailable for this file.` };
   }
   try {
+    if (signal?.aborted) return { unavailableReason: "Hashing was cancelled." };
     const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (signal?.aborted) return { unavailableReason: "Hashing was cancelled." };
     return { sha256: await sha256OfBytes(bytes) };
   } catch (err) {
     return { unavailableReason: err instanceof Error ? err.message : String(err) };

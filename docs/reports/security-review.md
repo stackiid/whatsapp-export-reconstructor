@@ -1,3 +1,5 @@
+> Historical audit or measurement record. These observations predate the current remediation and are not proof of current behavior. Re-run the documented checks before using this report for release decisions.
+
 # Security review (improvement Phase 3)
 
 Scope: the browser application as shipped from this repository. Method: reading the code,

@@ -1,3 +1,5 @@
+> Historical audit or measurement record. These observations predate the current remediation and are not proof of current behavior. Re-run the documented checks before using this report for release decisions.
+
 # Archive inspection report
 
 ## 0. Status of the supplied reference archive

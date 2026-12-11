@@ -5,9 +5,6 @@ import { inspectArchive, findDuplicateContent } from "@/core/archive";
 import { sha256OfBlob, sha256OfBytes, MAX_HASH_BYTES } from "@/core/integrity";
 import { archiveIdFor, runImport, toFailure } from "@/core/pipeline";
 import { registry } from "@/core/resources";
-import { listAdapters, registerAdapter, selectAdapter, unregisterAdapter } from "@/core/adapters/registry";
-import { whatsappAdapter } from "@/core/adapters/whatsapp";
-import type { PlatformAdapter } from "@/core/adapters/contracts";
 import { UnsupportedSchemaError, migrateChatDocument } from "@/core/domain";
 import { buildFailureReport, buildHealthReport, healthReportFileName, healthReportToJson, healthReportToText } from "@/core/health";
 import { DEFAULT_LIMITS, type ArchiveEntry } from "@/core/types";
@@ -40,6 +37,14 @@ describe("SHA-256 integrity", () => {
     const huge = await sha256OfBlob({ size: MAX_HASH_BYTES + 1 } as unknown as Blob);
     expect(huge.sha256).toBeUndefined();
     expect(huge.unavailableReason).toMatch(/hashing limit/);
+  });
+
+  it("returns a cancellation reason when hashing is cancelled", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const result = await sha256OfBlob(new Blob(["cancel me"]), controller.signal);
+    expect(result.sha256).toBeUndefined();
+    expect(result.unavailableReason).toMatch(/cancelled/i);
   });
 
   it("reports a reason when Web Crypto is unavailable", async () => {
@@ -125,19 +130,25 @@ describe("archive safety limits (additional)", () => {
 /* ------------------------------------------------------- import + scope */
 
 describe("runImport with archive identity", () => {
-  it("returns archive id, SHA-256 and adapter info; uses a precomputed hash when given", async () => {
+  it("returns archive id, SHA-256 and parser info; uses a precomputed hash when given", async () => {
     const bytes = await chatZip();
     const file = asFile(bytes, "one.zip");
     const expected = (await sha256OfBlob(file)).sha256!;
     const result = await runImport({ file, onStage: () => {} });
     expect(result.integrity.sha256).toBe(expected);
     expect(result.archiveId).toBe(archiveIdFor(file, expected));
-    expect(result.adapter.id).toBe("whatsapp");
+    expect(result.archiveId).toBe(`a-${expected}`);
+    expect(result.parser.id).toBe("whatsapp");
     expect(result.conversations[0].id.startsWith("c-")).toBe(true);
 
     const forced = await runImport({ file, sha256: "f".repeat(64), onStage: () => {} });
     expect(forced.integrity.sha256).toBe("f".repeat(64));
     registry.revokeAll();
+  });
+
+  it("uses a unique fallback archive identity when no content hash exists", () => {
+    const sameMetadata = { name: "same.zip", size: 42 };
+    expect(archiveIdFor(sameMetadata)).not.toBe(archiveIdFor(sameMetadata));
   });
 
   it("keeps two archives with identical paths separate (ids, bytes, release)", async () => {
@@ -184,60 +195,20 @@ describe("runImport with archive identity", () => {
     expect(registry.stats.containers).toBe(0);
   });
 
+  it("does not treat an unrelated plain-text file as a WhatsApp export", async () => {
+    const zip = new JSZip();
+    zip.file("meeting-notes.txt", "Project notes\nNo exported chat records here.");
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+    await expect(runImport({ file: asFile(bytes, "notes.zip"), onStage: () => {} })).rejects.toMatchObject({ code: "no-conversation-text" });
+    registry.revokeAll();
+  });
+
   it("fails with no-conversation-text for an archive without a chat file", async () => {
     const zip = new JSZip();
     zip.file("photo.jpg", fakeJpeg());
     const bytes = await zip.generateAsync({ type: "uint8array" });
     await expect(runImport({ file: asFile(bytes, "nochat.zip"), onStage: () => {} })).rejects.toMatchObject({ code: "no-conversation-text" });
     registry.revokeAll();
-  });
-});
-
-/* ----------------------------------------------------------- adapters */
-
-describe("platform adapter registry", () => {
-  const fakeAdapter: PlatformAdapter = {
-    id: "test-platform",
-    label: "Test",
-    version: "0.0.1",
-    status: "experimental",
-    review: {
-      ...Object.fromEntries(
-        ["sampleFormatDocumentation", "deterministicDetection", "parserSpecification", "normalizationMapping", "unsupportedFieldBehavior", "privacyReview", "securityReview", "unitFixtures", "regressionTests", "compatibilityReport"].map((k) => [k, { ref: "x", summary: "y" }]),
-      ),
-      legalAndTermsReview: { ref: "x", summary: "y", reviewedBy: "test", reviewedOn: "2026-01-01" },
-    } as unknown as PlatformAdapter["review"],
-    scoreTextEntry: (entry) => ({ entry, score: entry.name === "special.json" ? 500 : 0, reasons: [] }),
-    sampleRecognition: () => ({ hits: 0, samples: 0 }),
-    parse: (input) => whatsappAdapter.parse(input),
-  };
-  const entry = (name: string): ArchiveEntry => ({
-    id: name, path: name, name, extension: name.split(".").pop() ?? "", depth: 0, containerPath: "",
-    kind: "text", signatureVerified: true, compressedSize: 10, uncompressedSize: 2000, flags: [],
-  });
-
-  it("ships WhatsApp as the only built-in adapter", () => {
-    expect(listAdapters().map((a) => a.id)).toEqual(["whatsapp"]);
-  });
-
-  it("selects WhatsApp for chat text files and null when nothing matches", () => {
-    expect(selectAdapter([entry("Trip _chat.txt")])!.adapter.id).toBe("whatsapp");
-    expect(selectAdapter([])).toBe(null);
-    expect(selectAdapter([{ ...entry("x.txt"), flags: ["path-traversal"] }])).toBe(null);
-  });
-
-  it("lets an independent adapter register, win on score, and be removed without touching WhatsApp", () => {
-    registerAdapter(fakeAdapter);
-    try {
-      expect(() => registerAdapter(fakeAdapter)).toThrow();
-      expect(selectAdapter([entry("special.json")])!.adapter.id).toBe("test-platform");
-      expect(selectAdapter([entry("Trip _chat.txt")])!.adapter.id).toBe("whatsapp");
-    } finally {
-      unregisterAdapter("test-platform");
-    }
-    expect(listAdapters().map((a) => a.id)).toEqual(["whatsapp"]);
-    unregisterAdapter("whatsapp");
-    expect(listAdapters().map((a) => a.id)).toEqual(["whatsapp"]);
   });
 });
 
@@ -266,7 +237,7 @@ describe("Archive Health Report", () => {
 
     expect(report.archive.sha256).toBe(result.integrity.sha256);
     expect(report.inspection!.entryCount).toBe(result.inventory.entries.length);
-    expect(report.inspection!.adapter.id).toBe("whatsapp");
+    expect(report.inspection!.parser.id).toBe("whatsapp");
     expect(report.generatedAt).toBe("2026-01-02T03:04:05.000Z");
     // The fixture references media that are not in the archive, so findings must be reported.
     expect(report.media.referencedMissing > 0).toBe(true);

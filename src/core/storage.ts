@@ -1,8 +1,9 @@
 /**
  * Optional local persistence. Off unless the user opts in.
  *
- * IndexedDB is browser storage, not an encrypted vault. Only the archive the
- * user selected is stored, and only so a reload can restore the session.
+ * IndexedDB is browser storage, not an encrypted vault. Exactly one selected
+ * archive is persisted. Other archives in a multi-archive session remain in
+ * memory unless the user explicitly selects one for persistence.
  */
 
 const DB_NAME = "wxr-local";
@@ -10,13 +11,19 @@ const STORE = "archive";
 const STATE_STORE = "state";
 const KEY = "last-archive";
 
+export interface StoredArchive {
+  file: File;
+  savedAt: string;
+  archiveId: string;
+}
+
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined") {
       reject(new Error("IndexedDB is not available in this browser"));
       return;
     }
-    const request = indexedDB.open(DB_NAME, 2);
+    const request = indexedDB.open(DB_NAME, 3);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
@@ -37,108 +44,131 @@ export async function storageAvailable(): Promise<boolean> {
   }
 }
 
-export async function saveArchive(file: File): Promise<{ ok: boolean; error?: string }> {
+export async function saveArchive(file: File, archiveId = "legacy-single-archive"): Promise<{ ok: boolean; error?: string }> {
+  let db: IDBDatabase | undefined;
   try {
-    const db = await openDb();
+    db = await openDb();
     return await new Promise((resolve) => {
-      const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).put({ file, savedAt: new Date().toISOString() }, KEY);
-      tx.oncomplete = () => {
-        db.close();
-        resolve({ ok: true });
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve({ ok: false, error: tx.error?.message ?? "Write failed" });
-      };
-      tx.onabort = () => {
-        db.close();
-        resolve({ ok: false, error: tx.error?.name === "QuotaExceededError" ? "Browser storage quota exceeded" : "Write aborted" });
-      };
+      const tx = db!.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put({ file, archiveId, savedAt: new Date().toISOString() }, KEY);
+      tx.oncomplete = () => resolve({ ok: true });
+      tx.onerror = () => resolve({ ok: false, error: tx.error?.name === "QuotaExceededError" ? "Browser storage quota exceeded" : tx.error?.message ?? "Write failed" });
+      tx.onabort = () => resolve({ ok: false, error: tx.error?.name === "QuotaExceededError" ? "Browser storage quota exceeded" : tx.error?.message ?? "Write aborted" });
     });
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    db?.close();
   }
 }
 
-export async function loadArchive(): Promise<{ file: File; savedAt: string } | null> {
+export async function loadArchive(): Promise<StoredArchive | null> {
+  let db: IDBDatabase | undefined;
   try {
-    const db = await openDb();
-    return await new Promise((resolve) => {
-      const tx = db.transaction(STORE, "readonly");
+    db = await openDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db!.transaction(STORE, "readonly");
       const request = tx.objectStore(STORE).get(KEY);
       request.onsuccess = () => {
-        db.close();
-        const value = request.result as { file: File; savedAt: string } | undefined;
-        resolve(value && value.file instanceof Blob ? { file: value.file as File, savedAt: value.savedAt } : null);
+        const value = request.result as { file?: File; savedAt?: string; archiveId?: string } | undefined;
+        resolve(value?.file instanceof Blob && typeof value.savedAt === "string"
+          ? { file: value.file as File, savedAt: value.savedAt, archiveId: value.archiveId ?? "legacy-single-archive" }
+          : null);
+      };
+      request.onerror = () => reject(request.error ?? new Error("Could not read the stored archive"));
+      tx.onerror = () => reject(tx.error ?? new Error("Could not read the stored archive"));
+      tx.onabort = () => reject(tx.error ?? new Error("Reading the stored archive was aborted"));
+    });
+  } catch (err) {
+    if (typeof indexedDB === "undefined") return null;
+    throw err;
+  } finally {
+    db?.close();
+  }
+}
+
+/** Remove the persisted record only when it belongs to the requested archive. */
+export async function removeStoredArchive(archiveId: string): Promise<{ ok: boolean; removed: boolean; error?: string }> {
+  let db: IDBDatabase | undefined;
+  try {
+    db = await openDb();
+    return await new Promise((resolve) => {
+      const tx = db!.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      const request = store.get(KEY);
+      let removed = false;
+      request.onsuccess = () => {
+        const value = request.result as { archiveId?: string } | undefined;
+        if (value && (value.archiveId ?? "legacy-single-archive") === archiveId) {
+          // A null sentinel is used instead of delete so this also works with
+          // the small IndexedDB test double. loadArchive treats it as empty.
+          store.put(null, KEY);
+          removed = true;
+        }
       };
       request.onerror = () => {
-        db.close();
-        resolve(null);
+        try { tx.abort(); } catch { /* transaction may already be inactive */ }
       };
+      tx.oncomplete = () => resolve({ ok: true, removed });
+      tx.onerror = () => resolve({ ok: false, removed: false, error: tx.error?.message ?? "Delete failed" });
+      tx.onabort = () => resolve({ ok: false, removed: false, error: tx.error?.message ?? "Delete aborted" });
     });
-  } catch {
-    return null;
+  } catch (err) {
+    return { ok: false, removed: false, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    db?.close();
   }
 }
 
 export async function clearStored(): Promise<void> {
+  let db: IDBDatabase | undefined;
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction([STORE, STATE_STORE], "readwrite");
+    db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db!.transaction([STORE, STATE_STORE], "readwrite");
       tx.objectStore(STORE).clear();
       tx.objectStore(STATE_STORE).clear();
       tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("Could not clear local browser storage"));
+      tx.onabort = () => reject(tx.error ?? new Error("Clearing local browser storage was aborted"));
     });
-    db.close();
-  } catch {
-    /* nothing stored, nothing to clear */
+  } catch (err) {
+    if (typeof indexedDB !== "undefined") throw err;
+  } finally {
+    db?.close();
   }
 }
 
-/**
- * Small JSON values (reader marks, search history) stored alongside the archive.
- * Same opt-in rule applies: callers only write when the user enabled persistence.
- * Browser storage is not encrypted.
- */
+/** Small JSON values stored alongside the archive under the same opt-in rule. */
 export async function saveState(key: string, value: unknown): Promise<boolean> {
+  let db: IDBDatabase | undefined;
   try {
-    const db = await openDb();
+    db = await openDb();
     return await new Promise<boolean>((resolve) => {
-      const tx = db.transaction(STATE_STORE, "readwrite");
+      const tx = db!.transaction(STATE_STORE, "readwrite");
       tx.objectStore(STATE_STORE).put(value, key);
-      tx.oncomplete = () => {
-        db.close();
-        resolve(true);
-      };
-      tx.onerror = tx.onabort = () => {
-        db.close();
-        resolve(false);
-      };
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = tx.onabort = () => resolve(false);
     });
   } catch {
     return false;
+  } finally {
+    db?.close();
   }
 }
 
 export async function loadState(key: string): Promise<unknown> {
+  let db: IDBDatabase | undefined;
   try {
-    const db = await openDb();
+    db = await openDb();
     return await new Promise<unknown>((resolve) => {
-      const request = db.transaction(STATE_STORE, "readonly").objectStore(STATE_STORE).get(key);
-      request.onsuccess = () => {
-        db.close();
-        resolve(request.result);
-      };
-      request.onerror = () => {
-        db.close();
-        resolve(undefined);
-      };
+      const request = db!.transaction(STATE_STORE, "readonly").objectStore(STATE_STORE).get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(undefined);
     });
   } catch {
     return undefined;
+  } finally {
+    db?.close();
   }
 }

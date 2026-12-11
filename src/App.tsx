@@ -69,7 +69,12 @@ export default function App() {
   const toast = useApp((s) => s.toast);
   const setToast = useApp((s) => s.setToast);
   const clearSession = useApp((s) => s.clearSession);
+  const initializeStoragePreference = useApp((s) => s.initializeStoragePreference);
   const [hashReady, setHashReady] = useState(false);
+
+  useEffect(() => {
+    void initializeStoragePreference();
+  }, [initializeStoragePreference]);
 
   // Reflect theme and presentation mode on the root element for CSS variables.
   useEffect(() => {

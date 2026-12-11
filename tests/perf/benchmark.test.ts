@@ -99,7 +99,7 @@ describe("performance benchmarks (opt-in)", () => {
     await measure("documentation bundle (no media)", "10,000 records", () =>
       buildDocumentationBundle({
         doc, messages: doc.messages.slice(0, 10_000), options: { ...DEFAULT_EXPORT_OPTIONS, includeMedia: false },
-        provenance: { archiveName: "b.zip", sourceFilePath: "b _chat.txt", adapter: { id: "whatsapp", version: "1.0.0" }, importDiagnostics: [] }, entriesById: new Map(),
+        provenance: { archiveName: "b.zip", sourceFilePath: "b _chat.txt", parser: { id: "whatsapp", version: "1.0.0" }, importDiagnostics: [] }, entriesById: new Map(),
       }),
     );
   });

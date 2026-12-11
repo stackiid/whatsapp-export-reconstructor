@@ -28,8 +28,8 @@ export function stripXmlInvalid(value: string): string {
     .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd");
 }
 
-const BODY_FONT = '"IBM Plex Sans", Helvetica, Arial, sans-serif';
-const DISPLAY_FONT = '"Bricolage Grotesque", "IBM Plex Sans", Helvetica, Arial, sans-serif';
+const BODY_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+const DISPLAY_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
 
 const ACCENTS = ["#0f766e", "#b45309", "#1d4ed8", "#be123c", "#15803d", "#0e7490", "#9a3412", "#4d7c0f"];
 
@@ -281,11 +281,11 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
         }
       }
       const label = a.filename || `${a.category} attachment`;
-      const sub = a.status === "missing" ? `${a.status} — ${a.statusReason}` : `${a.status} · ${a.mimeType ?? "type from extension"}`;
+      const sub = a.status === "missing" || a.status === "ambiguous" ? `${a.status} — ${a.statusReason}` : `${a.status} · ${a.mimeType ?? "type from extension"}`;
       mediaBlocks.push({
         height: 66,
         draw: async (x, by) => {
-          page.rect(x, by, boxWidth, 48, palette.mediaBox, 6, palette.rule, a.status === "missing" ? "4 3" : undefined);
+          page.rect(x, by, boxWidth, 48, palette.mediaBox, 6, palette.rule, a.status === "missing" || a.status === "ambiguous" ? "4 3" : undefined);
           drawGlyph(page, a.category, x + 12, by + 14, palette.meta);
           const labelLines = wrapText(label, `600 11.5px ${BODY_FONT}`, boxWidth - 52).slice(0, 2);
           labelLines.forEach((l, li) => page.text(x + 40, by + 19 + li * 14, l, 11.5, 600, palette.text));

@@ -42,7 +42,7 @@ export interface ArchiveHealthReport {
     nestedArchiveCount: number;
     maxNestingDepth: number;
     totalUncompressedBytes: number;
-    adapter: { id: string; version: string };
+    parser: { id: string; version: string };
   };
   conversations: {
     sourceFile: string;
@@ -165,7 +165,7 @@ export function buildHealthReport(result: ImportResult, now: Date = new Date()):
       nestedArchiveCount: inventory.nestedArchives.length,
       maxNestingDepth: inventory.maxDepthReached,
       totalUncompressedBytes: inventory.totalUncompressedBytes,
-      adapter: result.adapter,
+      parser: result.parser,
     },
     conversations: result.conversations.map((doc) => ({
       sourceFile: doc.importSummary.sourceFilePath,

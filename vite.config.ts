@@ -9,7 +9,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // https://vite.dev/config/
+const repositoryName = process.env.GITHUB_REPOSITORY?.split("/")[1];
+const base = process.env.VITE_BASE_PATH ?? (process.env.GITHUB_ACTIONS && repositoryName ? `/${repositoryName}/` : "/");
+
 export default defineConfig({
+  base,
   plugins: [react(), tailwindcss(), viteSingleFile()],
   resolve: {
     alias: {
