@@ -4,7 +4,7 @@ import { useActiveDoc, useApp } from "@/store";
 import { formatBytes } from "@/core/archive";
 import type { ArchiveEntry, ChatAttachment } from "@/core/types";
 import { useLazyObjectUrl, MediaViewer, type ViewerItem } from "@/components/messages";
-import { IconAlert, IconArrowLeft, IconDownload, IconGrid, IconInfo } from "@/components/icons";
+import { IconAlert, IconArrowLeft, IconDownload, IconMedia, IconInfo } from "@/components/icons";
 import { Callout } from "@/components/ui";
 
 type Tab = "all" | "image" | "video" | "audio" | "sticker" | "document" | "missing" | "unreferenced";
@@ -82,7 +82,7 @@ export default function GalleryScreen() {
   if (!doc) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <IconGrid size={26} />
+        <IconMedia size={26} />
         <h1 className="mt-3 text-[19px]">No media to show</h1>
         <p className="mt-2 text-[13.4px] text-[var(--text-3)]">Import an export containing media to browse it here.</p>
         <button type="button" className="btn btn-primary mt-5" onClick={() => setScreen("landing")}>

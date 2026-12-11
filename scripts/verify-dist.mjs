@@ -29,6 +29,7 @@ export const KNOWN_INERT = [
   /^https?:\/\/github\.com\/Stuk\/jszip/,
   /^https?:\/\/stuk\.github\.io\/jszip/,
   /^https?:\/\/json-schema\.org\//,
+  /^https?:\/\/fontawesome\.com(?:\/|$)/, // licence banner text inside the bundled Font Awesome Free packages; never requested
   /^https?:\/\/www\.sitemaps\.org\//,
   /^https?:\/\/schema\.org\//,
   /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/?$/,

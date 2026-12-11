@@ -13,7 +13,7 @@ import {
   IconChart,
   IconChevronDown,
   IconDoc,
-  IconGrid,
+  IconMedia,
   IconInfo,
   IconSearch,
   IconUsers,
@@ -239,7 +239,7 @@ export default function Conversation() {
               <IconChart />
             </button>
             <button type="button" className="icon-btn" onClick={() => setScreen("gallery")} aria-label="Open media gallery">
-              <IconGrid />
+              <IconMedia />
             </button>
             <button type="button" className="icon-btn" onClick={() => setScreen("export")} aria-label="Export conversation">
               <IconDoc />
@@ -664,7 +664,7 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: "ok
   return (
     <div className="panel px-3 py-2">
       <div className="text-[10.8px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">{label}</div>
-      <div className={cn("mt-0.5 text-[17px] font-extrabold tabular-nums leading-tight", toneClass)} style={{ fontFamily: "var(--font-display)" }}>
+      <div className={cn("mt-0.5 text-[17px] font-bold tabular-nums leading-tight", toneClass)} style={{ fontFamily: "var(--font-display)" }}>
         {value}
       </div>
     </div>

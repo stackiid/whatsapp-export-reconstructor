@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+- Presentation-only redesign with a WhatsApp-inspired design system (see `docs/ui-design-system.md`): new palette tokens, Figtree typeface (bundled), Font Awesome icons, pill controls, restyled navigation, dialogs, toasts, landing screen and reader. `src/core` and `src/store.ts` are unchanged.
+- `scripts/verify-dist.mjs`: allow-listed the inert `fontawesome.com` licence-banner URL that ships inside Font Awesome Free.
+
+### Added
+- Dependencies: `@fontsource-variable/figtree`, `@fortawesome/fontawesome-svg-core`, `@fortawesome/free-solid-svg-icons`, `@fortawesome/react-fontawesome`. Run `npm install` once to refresh `package-lock.json`.
+
 ## [0.4.0] - unreleased
 
 Delivery state: Phases 1-4 scope implemented, Phase 5 partially complete

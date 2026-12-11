@@ -130,8 +130,8 @@ export default function Landing() {
       />
 
       {dragging ? (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[rgba(6,12,10,0.45)] p-6">
-          <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-[var(--brand-bright)] bg-[var(--surface)] px-10 py-8 text-center shadow-[var(--shadow-3)]">
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[var(--scrim)] p-6">
+          <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border-2 border-dashed border-[var(--brand)] bg-[var(--surface)] px-10 py-8 text-center shadow-[var(--shadow-3)]">
             <IconUpload size={30} />
             <p className="font-semibold" style={{ fontFamily: "var(--font-display)" }}>
               Drop the WhatsApp export to reconstruct it
@@ -142,12 +142,12 @@ export default function Landing() {
       ) : null}
 
       {/* ---------------------------------------------------------- header */}
-      <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_86%,transparent)] backdrop-blur-[6px] safe-top">
-        <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3 px-4 py-2.5">
+      <header className="site-header sticky top-0 z-30 safe-top">
+        <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Wordmark />
             <div className="leading-none">
-              <div className="text-[14.5px] font-extrabold tracking-[-0.02em]" style={{ fontFamily: "var(--font-display)" }}>
+              <div className="text-[15px] font-bold tracking-[-0.02em]" style={{ fontFamily: "var(--font-display)" }}>
                 WhatsApp Export Reconstructor
               </div>
               <div className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-3)]">Local-first chat archive reader</div>
@@ -174,23 +174,20 @@ export default function Landing() {
         <section className="grid gap-8 pt-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-12 lg:pt-12">
           <div>
             <Reveal>
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] font-semibold uppercase tracking-[0.16em] text-[var(--brand)]">
+              <p className="eyebrow flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span>Frontend only</span>
                 <span className="text-[var(--line-strong)]">/</span>
                 <span className="text-[var(--text-3)]">No backend</span>
                 <span className="text-[var(--line-strong)]">/</span>
                 <span className="text-[var(--text-3)]">No AI</span>
               </p>
-              <h1 className="mt-3 text-[clamp(2.3rem,8.4vw,4.05rem)]">
+              <h1 className="mt-4 text-[clamp(2.4rem,8.4vw,4.3rem)] leading-[1.04]">
                 Your exported chats,
                 <br />
-                <span className="relative inline-block">
-                  readable again
-                  <span className="absolute inset-x-0 bottom-[0.1em] -z-10 h-[0.28em] bg-[var(--brand-soft)]" />
-                </span>
+                <span className="hero-mark">readable again</span>
                 .
               </h1>
-              <p className="mt-4 max-w-[54ch] text-[15.5px] leading-relaxed text-[var(--text-2)]">
+              <p className="mt-5 max-w-[54ch] text-[16.5px] leading-relaxed text-[var(--text-2)]">
                 WhatsApp exports a conversation as a ZIP: one text file, and a folder of loose media. This tool rebuilds that export into a
                 navigable chat — messages, multiline bodies, group events and matched attachments in the right places — without sending a single
                 byte anywhere.
@@ -200,10 +197,8 @@ export default function Landing() {
             <Reveal delay={80}>
               {/* The single primary action lives inside the import dock. */}
               <div
-                className={cn(
-                  "mt-7 rounded-[var(--radius-lg)] border-2 border-dashed p-5 transition-colors sm:p-6",
-                  dragging ? "border-[var(--brand-bright)] bg-[var(--brand-soft)]" : "border-[var(--line-strong)] bg-[var(--surface)]",
-                )}
+                className="dropzone mt-8 p-5 sm:p-6"
+                data-active={dragging ? "true" : "false"}
               >
                 <button type="button" className="btn btn-primary btn-lg btn-block" onClick={pick} disabled={importing}>
                   <IconUpload size={19} />
@@ -305,7 +300,7 @@ export default function Landing() {
         <section className="mt-16">
           <Reveal>
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 className="text-[clamp(1.5rem,4.6vw,2.1rem)]">What gets reconstructed</h2>
+              <h2 className="text-[clamp(1.6rem,4.6vw,2.3rem)]">What gets reconstructed</h2>
               <p className="max-w-[42ch] text-[13.4px] text-[var(--text-3)]">
                 Only what the export actually contains. Nothing is invented to fill a gap.
               </p>
@@ -314,11 +309,11 @@ export default function Landing() {
           <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
             {RECONSTRUCTS.map((item, i) => (
               <Reveal key={item.label} delay={i * 35}>
-                <div className="group h-full rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface)] p-3.5 transition-all hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-[var(--shadow-2)]">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] bg-[var(--brand-soft)] text-[var(--brand-ink)] transition-colors group-hover:bg-[var(--brand)] group-hover:text-[var(--on-brand)]">
+                <div className="lift group h-full rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-4">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)] transition-colors duration-[var(--dur-base)] group-hover:bg-[var(--action)] group-hover:text-[var(--on-action)]">
                     <item.icon size={17} />
                   </span>
-                  <div className="mt-2.5 text-[13.8px] font-semibold">{item.label}</div>
+                  <div className="mt-3 text-[14.4px] font-semibold">{item.label}</div>
                   <p className="mt-0.5 text-[12.2px] leading-snug text-[var(--text-3)]">{item.note}</p>
                 </div>
               </Reveal>
@@ -329,12 +324,12 @@ export default function Landing() {
         {/* --------------------------------------------------- how to export */}
         <section className="mt-16 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <Reveal>
-            <div className="card h-full p-5">
-              <h2 className="text-[clamp(1.35rem,4vw,1.75rem)]">Export the chat first</h2>
+            <div className="card h-full p-6">
+              <h2 className="text-[clamp(1.4rem,4vw,1.85rem)]">Export the chat first</h2>
               <p className="mt-2 text-[13.6px] leading-relaxed text-[var(--text-2)]">
                 This tool reads an export you create inside WhatsApp. Choose your platform for the exact steps.
               </p>
-              <div className="mt-4 inline-flex rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface-2)] p-1">
+              <div className="mt-4 inline-flex gap-1 rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--surface-2)] p-1">
                 {(["android", "ios"] as const).map((platform) => (
                   <button
                     key={platform}
@@ -342,8 +337,8 @@ export default function Landing() {
                     onClick={() => setTab(platform)}
                     aria-pressed={tab === platform}
                     className={cn(
-                      "rounded-[7px] px-4 py-1.5 text-[13px] font-semibold transition-colors",
-                      tab === platform ? "bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-1)]" : "text-[var(--text-3)]",
+                      "min-h-9 rounded-[var(--radius-pill)] px-5 py-1.5 text-[13px] font-semibold transition-colors duration-[var(--dur-base)]",
+                      tab === platform ? "bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-1 ring-[var(--brand)]" : "text-[var(--text-3)] hover:bg-[var(--surface)] hover:text-[var(--text)]",
                     )}
                   >
                     {platform === "android" ? "Android" : "iOS"}
@@ -366,8 +361,8 @@ export default function Landing() {
           </Reveal>
 
           <Reveal delay={70}>
-            <div className="card h-full p-5">
-              <h2 className="text-[clamp(1.35rem,4vw,1.75rem)]">Honest limits</h2>
+            <div className="card h-full p-6">
+              <h2 className="text-[clamp(1.4rem,4vw,1.85rem)]">Honest limits</h2>
               <ul className="mt-4 space-y-3">
                 {LIMITS.map((limit) => (
                   <li key={limit.title} className="flex gap-3">
@@ -461,16 +456,8 @@ const LIMITS = [
 
 function Wordmark() {
   return (
-    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-[10px] bg-[var(--brand)] text-[var(--on-brand)]">
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M4 9.2A3.2 3.2 0 0 1 7.2 6h6.1A3.2 3.2 0 0 1 16.5 9.2v2.3a3.2 3.2 0 0 1-3.2 3.2H9.4L5.6 17.4a.5.5 0 0 1-.8-.4v-2.3A3.2 3.2 0 0 1 4 11.5Z"
-          stroke="currentColor"
-          strokeWidth="1.6"
-        />
-        <path d="M8.4 16.6h6.4a3.2 3.2 0 0 0 3.2-3.2V8.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity=".55" />
-        <path d="M7.2 9.6h6M7.2 12h3.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
+    <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-[var(--action)] text-[var(--on-action)]" aria-hidden="true">
+      <IconChats size={20} />
     </span>
   );
 }

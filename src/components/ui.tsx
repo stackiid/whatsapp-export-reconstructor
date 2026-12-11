@@ -94,7 +94,7 @@ export function Sheet({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <div
-        className="overlay-in absolute inset-0 bg-[rgba(6,12,10,0.55)]"
+        className="overlay-in absolute inset-0 bg-[var(--scrim)]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -105,13 +105,13 @@ export function Sheet({
         aria-label={title}
         tabIndex={-1}
         className={cn(
-          "sheet-in relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow-3)] sm:rounded-2xl",
+          "sheet-in relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow-3)] sm:rounded-[var(--radius-lg)]",
           width,
         )}
       >
         <header className="flex items-start justify-between gap-4 border-b border-[var(--line)] px-5 py-4">
           <div>
-            <h2 className="text-[19px]">{title}</h2>
+            <h2 className="text-[20px]">{title}</h2>
             {description ? <p className="mt-1 text-[13px] text-[var(--text-3)]">{description}</p> : null}
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close dialog">
@@ -152,7 +152,7 @@ export function Segmented<T extends string>({
       <div
         role="radiogroup"
         aria-label={label}
-        className="flex gap-1 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface-2)] p-1"
+        className="flex gap-1 rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--surface-2)] p-1"
       >
         {options.map((option) => {
           const active = option.value === value;
@@ -165,11 +165,11 @@ export function Segmented<T extends string>({
               onClick={() => onChange(option.value)}
               title={option.hint}
               className={cn(
-                "flex-1 rounded-[7px] font-semibold transition-all",
+                "flex-1 rounded-[var(--radius-pill)] font-semibold transition-[background-color,color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-in-out)]",
                 size === "sm" ? "px-2 py-1.5 text-[12.5px]" : "px-3 py-2 text-[13.5px]",
                 active
-                  ? "bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-1)] ring-1 ring-[var(--line-strong)]"
-                  : "text-[var(--text-3)] hover:text-[var(--text)]",
+                  ? "bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-1 ring-[var(--brand)]"
+                  : "text-[var(--text-3)] hover:bg-[var(--surface)] hover:text-[var(--text)]",
               )}
             >
               {option.label}
@@ -203,7 +203,7 @@ export function Callout({
   };
   const Default = tone === "danger" || tone === "warn" ? IconAlert : tone === "ok" ? IconCheck : IconInfo;
   return (
-    <div className={cn("flex gap-3 rounded-[var(--radius)] border px-3.5 py-3", tones[tone])}>
+    <div className={cn("flex gap-3 rounded-[var(--radius)] border px-4 py-3.5", tones[tone])}>
       <span className="mt-0.5 flex-none">{icon ?? <Default size={18} />}</span>
       <div className="min-w-0 text-[13.4px] leading-[1.45]">
         {title ? <p className="font-semibold">{title}</p> : null}
@@ -237,9 +237,9 @@ export function Stat({ label, value, tone }: { label: string; value: ReactNode; 
   const toneClass =
     tone === "ok" ? "text-[var(--ok)]" : tone === "warn" ? "text-[var(--warn)]" : tone === "danger" ? "text-[var(--danger)]" : tone === "muted" ? "text-[var(--text-3)]" : "text-[var(--text)]";
   return (
-    <div className="panel px-3 py-2.5">
+    <div className="panel px-3.5 py-3">
       <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">{label}</div>
-      <div className={cn("mt-0.5 text-[19px] font-extrabold tabular-nums leading-tight", toneClass)} style={{ fontFamily: "var(--font-display)" }}>
+      <div className={cn("mt-0.5 text-[20px] font-bold tabular-nums leading-tight", toneClass)} style={{ fontFamily: "var(--font-display)" }}>
         {value}
       </div>
     </div>
@@ -279,8 +279,8 @@ export function Divider({ label }: { label?: string }) {
 
 export function EmptyState({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--line-strong)] px-6 py-10 text-center">
-      {icon ? <span className="text-[var(--text-3)]">{icon}</span> : null}
+    <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-6 py-10 text-center">
+      {icon ? <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)]">{icon}</span> : null}
       <h3 className="text-[17px]">{title}</h3>
       {children ? <div className="max-w-md text-[13.4px] leading-relaxed text-[var(--text-3)]">{children}</div> : null}
     </div>
@@ -289,7 +289,7 @@ export function EmptyState({ title, children, icon }: { title: string; children?
 
 export function KeyValue({ items }: { items: [string, ReactNode][] }) {
   return (
-    <dl className="divide-y divide-[var(--line)] overflow-hidden rounded-[var(--radius)] border border-[var(--line)]">
+    <dl className="divide-y divide-[var(--line)] overflow-hidden rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface)]">
       {items.map(([key, value]) => (
         <div key={key} className="flex items-start justify-between gap-4 bg-[var(--surface)] px-3.5 py-2.5">
           <dt className="flex-none text-[12.6px] font-semibold text-[var(--text-3)]">{key}</dt>

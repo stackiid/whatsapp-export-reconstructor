@@ -11,13 +11,13 @@ import SettingsScreen, { AboutView, PrivacyView, TermsView } from "@/screens/Set
 import { ImportingView, LibraryView, ReviewView } from "@/screens/ImportFlow";
 import {
   IconAlert,
+  IconCheck,
   IconChats,
   IconClose,
   IconDoc,
   IconGear,
-  IconGrid,
-  IconInfo,
   IconLayers,
+  IconMedia,
   IconMoon,
   IconSearch,
   IconSun,
@@ -83,7 +83,7 @@ export default function App() {
     root.dataset.appearance = appearance;
     root.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#0a1210" : "#00806a");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#111b21" : "#fcf5eb");
   }, [theme, appearance]);
 
   // Hash routing keeps deep links and the back button working on static hosts
@@ -129,21 +129,16 @@ export default function App() {
       </div>
 
       {toast ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[86px] z-[70] flex justify-center px-4 lg:bottom-6">
-          <div
-            role="status"
-            className={cn(
-              "fade-in pointer-events-auto flex max-w-[520px] items-start gap-2.5 rounded-[var(--radius)] border px-3.5 py-2.5 text-[13.2px] shadow-[var(--shadow-2)]",
-              toast.tone === "ok"
-                ? "border-[var(--ok)]/40 bg-[var(--ok-soft)] text-[var(--ok)]"
-                : toast.tone === "warn"
-                  ? "border-[var(--warn)]/40 bg-[var(--warn-soft)] text-[var(--warn)]"
-                  : "border-[var(--danger)]/40 bg-[var(--danger-soft)] text-[var(--danger)]",
-            )}
-          >
-            <span className="mt-0.5 flex-none">{toast.tone === "ok" ? <IconInfo size={16} /> : <IconAlert size={16} />}</span>
-            <span className="text-[var(--text-2)]">{toast.text}</span>
-            <button type="button" className="ml-1 flex-none text-[var(--text-3)] hover:text-[var(--text)]" onClick={() => setToast(null)} aria-label="Dismiss notification">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[92px] z-[70] flex justify-center px-4 lg:bottom-6">
+          <div role="status" className={cn("toast toast-in pointer-events-auto", toast.tone === "ok" ? "toast-ok" : toast.tone === "warn" ? "toast-warn" : "toast-danger")}>
+            <span className="toast-icon mt-0.5 flex-none">{toast.tone === "ok" ? <IconCheck size={16} /> : <IconAlert size={16} />}</span>
+            <span className="min-w-0 flex-1 text-[var(--text)]">{toast.text}</span>
+            <button
+              type="button"
+              className="-my-1 -mr-1.5 flex h-7 min-w-7 flex-none items-center justify-center rounded-full text-[var(--text-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss notification"
+            >
               <IconClose size={15} />
             </button>
           </div>
@@ -154,7 +149,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => void clearSession()}
-          className="fixed right-3 top-3 z-[65] hidden items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-3)] shadow-[var(--shadow-1)] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)] xl:flex"
+          className="fixed right-4 top-3 z-[65] hidden items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-3)] shadow-[var(--shadow-1)] transition-colors duration-[var(--dur-base)] hover:border-[var(--danger)] hover:text-[var(--danger)] xl:flex"
           aria-label="Clear session and release all local resources"
           title="Clear session and release all local resources"
         >
@@ -202,7 +197,7 @@ function NotFound() {
   const setScreen = useApp((s) => s.setScreen);
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-5 py-20 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand-ink)]">
+      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)]">
         <IconAlert size={26} />
       </span>
       <h1 className="mt-5 text-[clamp(2rem,9vw,2.8rem)]">404</h1>
@@ -219,7 +214,7 @@ function NotFound() {
 const NAV_ITEMS: { id: Screen; label: string; icon: typeof IconChats }[] = [
   { id: "conversation", label: "Chat", icon: IconChats },
   { id: "search", label: "Search", icon: IconSearch },
-  { id: "gallery", label: "Media", icon: IconGrid },
+  { id: "gallery", label: "Media", icon: IconMedia },
   { id: "export", label: "Export", icon: IconDoc },
   { id: "settings", label: "Settings", icon: IconGear },
 ];
@@ -235,7 +230,7 @@ function TabBar({ current }: { current: Screen }) {
         {NAV_ITEMS.map((item) => {
           const active = current === item.id;
           return (
-            <li key={item.id} className="flex-1">
+            <li key={item.id} className="min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => {
@@ -244,15 +239,13 @@ function TabBar({ current }: { current: Screen }) {
                   }
                   setScreen(item.id);
                 }}
-                className={cn(
-                  "relative flex h-[58px] w-full flex-col items-center justify-center gap-1 transition-colors",
-                  active ? "text-[var(--brand)]" : "text-[var(--text-3)]",
-                )}
+                className="tab-item"
                 aria-current={active ? "page" : undefined}
               >
-                {active ? <span className="absolute inset-x-4 top-0 h-[2.5px] rounded-b-full bg-[var(--brand)]" /> : null}
-                <item.icon size={20} />
-                <span className="text-[10.6px] font-semibold tracking-[0.02em]">{item.label}</span>
+                <span className="tab-pill">
+                  <item.icon size={19} />
+                </span>
+                <span className="text-[11px] font-semibold tracking-[0.01em]">{item.label}</span>
               </button>
             </li>
           );
@@ -271,16 +264,16 @@ function SideRail({ current }: { current: Screen }) {
   const activeDoc = conversations.find((c) => c.id === activeConversationId);
 
   return (
-    <aside className="hidden w-[236px] flex-none flex-col border-r border-[var(--line)] bg-[var(--surface)] lg:flex">
+    <aside className="hidden w-[256px] flex-none flex-col border-r border-[var(--line)] bg-[var(--surface)] lg:flex">
       <div className="flex items-center gap-2.5 border-b border-[var(--line)] px-4 py-3.5">
-        <span className="flex h-8 w-8 flex-none items-center justify-center rounded-[9px] bg-[var(--brand)] text-[var(--on-brand)]">
+        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--action)] text-[var(--on-action)]">
           <IconChats size={17} />
         </span>
         <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[13.2px] font-extrabold" style={{ fontFamily: "var(--font-display)" }}>
+          <span className="block truncate text-[14px] font-bold" style={{ fontFamily: "var(--font-display)" }}>
             Export Reconstructor
           </span>
-          <span className="block text-[10.6px] font-semibold uppercase tracking-[0.1em] text-[var(--text-3)]">local only</span>
+          <span className="block text-[10.6px] font-semibold uppercase tracking-[0.12em] text-[var(--text-3)]">local only</span>
         </span>
       </div>
 
@@ -294,10 +287,7 @@ function SideRail({ current }: { current: Screen }) {
                   type="button"
                   onClick={() => setScreen(item.id)}
                   aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 rounded-[var(--radius)] px-2.5 py-2 text-[13.4px] font-semibold transition-colors",
-                    active ? "bg-[var(--brand-soft)] text-[var(--brand-ink)]" : "text-[var(--text-2)] hover:bg-[var(--surface-2)]",
-                  )}
+                  className="nav-item"
                 >
                   <item.icon size={18} />
                   {item.label}
@@ -313,10 +303,8 @@ function SideRail({ current }: { current: Screen }) {
             <button
               type="button"
               onClick={() => setScreen("review")}
-              className={cn(
-                "flex w-full items-center gap-2.5 rounded-[var(--radius)] px-2.5 py-2 text-[13.4px] font-semibold transition-colors",
-                current === "review" ? "bg-[var(--brand-soft)] text-[var(--brand-ink)]" : "text-[var(--text-2)] hover:bg-[var(--surface-2)]",
-              )}
+              aria-current={current === "review" ? "page" : undefined}
+              className="nav-item"
             >
               <IconLayers size={18} /> Detection & inventory
             </button>
@@ -326,10 +314,8 @@ function SideRail({ current }: { current: Screen }) {
               <button
                 type="button"
                 onClick={() => setScreen("library")}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-[var(--radius)] px-2.5 py-2 text-[13.4px] font-semibold transition-colors",
-                  current === "library" ? "bg-[var(--brand-soft)] text-[var(--brand-ink)]" : "text-[var(--text-2)] hover:bg-[var(--surface-2)]",
-                )}
+                aria-current={current === "library" ? "page" : undefined}
+                className="nav-item"
               >
                 <IconChats size={18} /> Conversations ({conversations.length})
               </button>
@@ -339,7 +325,7 @@ function SideRail({ current }: { current: Screen }) {
             <button
               type="button"
               onClick={() => setScreen("landing")}
-              className="flex w-full items-center gap-2.5 rounded-[var(--radius)] px-2.5 py-2 text-[13.4px] font-semibold text-[var(--text-2)] transition-colors hover:bg-[var(--surface-2)]"
+              className="nav-item"
             >
               <IconUpload size={18} /> Import another
             </button>

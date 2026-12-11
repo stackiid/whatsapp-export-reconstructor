@@ -170,7 +170,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   return (
     <div className="panel px-3 py-2">
       <div className="text-[10.8px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">{label}</div>
-      <div className="mt-0.5 text-[17px] font-extrabold tabular-nums leading-tight" style={{ fontFamily: "var(--font-display)" }}>
+      <div className="mt-0.5 text-[17px] font-bold tabular-nums leading-tight" style={{ fontFamily: "var(--font-display)" }}>
         {value}
       </div>
       {note ? <div className="mt-0.5 text-[11px] text-[var(--text-3)]">{note}</div> : null}
