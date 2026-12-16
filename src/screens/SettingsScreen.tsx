@@ -1,6 +1,7 @@
+import { CompanionPicker, DeleteSavedCopy, SourceControls } from "@/components/SourceControls";
 import { useEffect, useState } from "react";
 import { cn } from "@/utils/cn";
-import { useActiveDoc, useApp, type Appearance, type StorageMode, type Theme } from "@/store";
+import { useActiveDoc, useApp, type Appearance, type Theme } from "@/store";
 import { registry } from "@/core/resources";
 import { formatBytes } from "@/core/archive";
 import { readStorageUsage, type StorageUsage } from "@/core/workspace";
@@ -50,9 +51,10 @@ export default function SettingsScreen() {
   const setTheme = useApp((s) => s.setTheme);
   const appearance = useApp((s) => s.appearance);
   const setAppearance = useApp((s) => s.setAppearance);
-  const storageMode = useApp((s) => s.storageMode);
-  const setStorageMode = useApp((s) => s.setStorageMode);
-  const deleteStoredArchive = useApp((s) => s.deleteStoredArchive);
+  const source = useApp((s) => s.archives.find((a) => a.id === s.activeArchiveId));
+  const saved = useApp((s) => s.savedFileName);
+  const remove = useApp((s) => s.removeArchive);
+  const busy = useApp((s) => s.storageBusy || s.importing);
   const storageNote = useApp((s) => s.storageNote);
   const limits = useApp((s) => s.limits);
   const setLimits = useApp((s) => s.setLimits);
@@ -106,29 +108,27 @@ export default function SettingsScreen() {
 
         <section className="card p-4">
           <span className="label">Processing & storage</span>
-          <Segmented
-            value={storageMode}
-            options={[
-              { value: "memory", label: "Memory only (default)" },
-              { value: "indexeddb", label: "Keep in this browser" },
-            ]}
-            onChange={(value) => void setStorageMode(value as StorageMode)}
-          />
-          <div className="mt-3 space-y-2">
-            <Callout tone={storageMode === "memory" ? "brand" : "warn"} icon={storageMode === "memory" ? <IconLock size={20} /> : <IconAlert size={20} />}>
-              {storageMode === "memory"
-                ? "Imported archives and session state are not persisted by this app in memory-only mode. Reloading the tab means importing the archive again."
-                : "IndexedDB stores the explicit opt-in preference and one selected archive. Selecting another conversation replaces that archive. Other archives in the current multi-archive session remain in memory. Reader marks, reading positions and optional search history are also stored. IndexedDB is browser storage, not an encrypted vault: anyone with access to this browser profile can read it."}
+          <div className="mt-3 space-y-3">
+            <Callout tone={saved ? "warn" : "brand"} icon={saved ? <IconAlert size={20} /> : <IconLock size={20} />}>
+              <p className="break-words font-semibold">{saved ? `Saved on this device · ${saved}` : "Memory only (default)"}</p>
+              <p>Opening another chat leaves the saved copy unchanged. You can save one ZIP with its contents or one TXT without loose attachments. The app does not encrypt browser storage. The browser may clear it.</p>
             </Callout>
-            {storageNote ? <p className="hint">{storageNote}</p> : null}
+            {source ? (
+              <>
+                <p className="break-words text-[14px] font-semibold">Open · {source.fileName}</p>
+                <SourceControls source={source} onRemove={remove} />
+                <CompanionPicker id={source.id} />
+              </>
+            ) : null}
+            <p className="hint">Saving includes reader marks and positions for that source. If enabled, search history covers all open chats. Delete saved copy keeps open chats in memory.</p>
+            {storageNote ? <p role="status" className="hint">{storageNote}</p> : null}
             <StorageUsagePanel />
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => void deleteStoredArchive()}
-            >
-              <IconTrash size={16} /> Delete stored archive now
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <DeleteSavedCopy />
+              <button type="button" disabled={busy} className="btn btn-danger btn-sm" onClick={() => setConfirmClear(true)}>
+                <IconTrash size={16} /> Clear all data
+              </button>
+            </div>
           </div>
         </section>
 
@@ -154,16 +154,16 @@ export default function SettingsScreen() {
         <section className="card p-4">
           <span className="label">Archive safety limits</span>
           <p className="hint mb-3">
-            Applied before extraction. Lower values protect low-memory phones; raise them only for archives you trust.
+            Limits apply before and during extraction. Lower limits can help on phones with less memory.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <NumberField label="Max archive size (MB)" value={limits.maxArchiveBytes / 1048576} min={10} max={4096} onChange={(v) => setLimits({ maxArchiveBytes: Math.round(v * 1048576) })} />
+            <NumberField label="Max archive size (MiB)" value={limits.maxArchiveBytes / 1048576} min={10} max={4096} onChange={(v) => setLimits({ maxArchiveBytes: Math.round(v * 1048576) })} />
             <NumberField label="Max entries" value={limits.maxEntries} min={100} max={200000} step={500} onChange={(v) => setLimits({ maxEntries: Math.round(v) })} />
             <NumberField label="Max nesting depth" value={limits.maxNestingDepth} min={1} max={6} onChange={(v) => setLimits({ maxNestingDepth: Math.round(v) })} />
-            <NumberField label="Max per-file size (MB)" value={limits.maxEntryUncompressedBytes / 1048576} min={10} max={4096} onChange={(v) => setLimits({ maxEntryUncompressedBytes: Math.round(v * 1048576) })} />
-            <NumberField label="Max total uncompressed (MB)" value={limits.maxTotalUncompressedBytes / 1048576} min={100} max={8192} step={100} onChange={(v) => setLimits({ maxTotalUncompressedBytes: Math.round(v * 1048576) })} />
+            <NumberField label="Max per-file size (MiB)" value={limits.maxEntryUncompressedBytes / 1048576} min={10} max={4096} onChange={(v) => setLimits({ maxEntryUncompressedBytes: Math.round(v * 1048576) })} />
+            <NumberField label="Max total uncompressed (MiB)" value={limits.maxTotalUncompressedBytes / 1048576} min={100} max={8192} step={100} onChange={(v) => setLimits({ maxTotalUncompressedBytes: Math.round(v * 1048576) })} />
             <NumberField label="Max compression ratio" value={limits.maxCompressionRatio} min={10} max={2000} step={10} onChange={(v) => setLimits({ maxCompressionRatio: Math.round(v) })} />
-            <NumberField label="Max text file size (MB)" value={limits.maxTextBytes / 1048576} min={4} max={512} onChange={(v) => setLimits({ maxTextBytes: Math.round(v * 1048576) })} />
+            <NumberField label="Max text file size (MiB)" value={limits.maxTextBytes / 1048576} min={4} max={512} onChange={(v) => setLimits({ maxTextBytes: Math.round(v * 1048576) })} />
           </div>
           <p className="hint mt-2">
             The default archive cap is 64 MiB. SHA-256 duplicate detection also stops at 64 MiB, so raising the archive limit does not raise the hashing limit. Path traversal, absolute paths, decompression bombs, duplicate names and active content (HTML/SVG/script) are checked regardless of these numbers.
@@ -197,9 +197,7 @@ export default function SettingsScreen() {
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("review")}>
                 Detection & inventory
               </button>
-              <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmClear(true)}>
-                <IconTrash size={16} /> Clear session
-              </button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("landing")}>Open another ZIP or TXT</button>
             </div>
           </section>
         ) : null}
@@ -239,7 +237,7 @@ export default function SettingsScreen() {
       <Sheet
         open={confirmClear}
         onClose={() => setConfirmClear(false)}
-        title="Clear this session?"
+        title="Clear all data?"
         description="Every object URL is revoked and parsed records are released"
         size="sm"
         footer={
@@ -248,7 +246,7 @@ export default function SettingsScreen() {
               type="button"
               className="btn btn-danger flex-1"
               onClick={async () => {
-                await clearSession({ alsoClearStorage: storageMode === "indexeddb" });
+                await clearSession({ alsoClearStorage: true });
                 setConfirmClear(false);
               }}
             >
@@ -261,8 +259,7 @@ export default function SettingsScreen() {
         }
       >
         <p className="text-[14px] leading-relaxed text-[var(--text-2)]">
-          This releases the parsed conversation, the attachment cache and{storageMode === "indexeddb" ? " the archive stored in IndexedDB" : " temporary resources"}.
-          The file you selected stays wherever you saved it; this app never moved it.
+          This closes every chat, releases the attachment cache and deletes the saved copy, reader marks, search history and storage preferences. The original files on your device stay where they are.
         </p>
       </Sheet>
     </div>
@@ -369,9 +366,10 @@ export function PrivacyView() {
         items={[
           "No cookies are set. No analytics, telemetry, crash reporting or advertising library is included.",
           "By default the session is memory-only: parsed records and object URLs live for the lifetime of the tab and disappear on reload or close.",
-          "If you explicitly switch on “Keep in this browser”, the opt-in preference and one explicitly selected archive are stored in IndexedDB so a reload can offer restoration. Selecting another conversation replaces the persisted archive. Other archives in a multi-archive session remain in memory. Pins, favorites, bookmarks, reading positions and, only if separately enabled, search history are also stored. IndexedDB is browser storage, not an encrypted vault. Anyone with access to this browser profile, or a malicious extension running in it, could read that data.",
+          "Save on this device stores one ZIP or TXT in IndexedDB with reader marks and positions for that source. Replacing a saved copy requires confirmation. Loose companion files stay in memory and must be selected again after reload.",
+          "Optional search history covers all open chats. The app does not encrypt browser storage. Anyone who uses this profile can read it and the browser may clear it.",
           "Records you mark for text removal in redacted exports are never stored; they exist for the current session only.",
-          "Switching back to memory-only, or using “Delete stored archive now”, removes the stored copy.",
+          "Delete saved copy removes the saved file and associated state. Clear all data also closes the current session.",
         ]}
       />
 
@@ -395,8 +393,7 @@ export function PrivacyView() {
 
       <H>Data retention</H>
       <P>
-        Retention is controlled entirely by you: “Clear session” releases parsed records and revokes every object URL immediately, and deleting stored
-        data removes the IndexedDB copy. Nothing is retained by the project itself because nothing is ever sent to it.
+        Use Clear all data to close the current session and delete the saved copy, reader marks and optional search history from this browser. Your original files remain on your device.
       </P>
 
       <H>Contact</H>

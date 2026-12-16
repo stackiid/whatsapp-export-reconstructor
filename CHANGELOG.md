@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Phase 2 · 14 December 2026
+
+- Open ZIP and TXT exports together. Choose loose companion files for one transcript, cancel individual imports and retry failed inputs.
+- Check size before hashing, reuse source bytes, bound ZIP reads and yield during parsing, matching and indexing.
+- Save or replace one source explicitly. Opening another file preserves the saved copy. Removal failures keep the original session available.
+- See [Phase 2 verification](docs/reports/phase-02-import.md).
+
 ### Phase 1 · 14 December 2026
 
 - Restored the locked build and checks, including strict test type checking, distribution asset validation and generated dependency notices.

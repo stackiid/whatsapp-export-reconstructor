@@ -17,23 +17,10 @@ engine to be unit-tested in plain Node.
 
 ## Data flow
 
-```
-File
- └─ readZipSignature / size limits                      core/archive.ts
-     └─ inspectArchive (nested archives, signatures)    core/archive.ts + core/signatures.ts
-         └─ candidate ranking of text files             core/pipeline.ts
-             └─ decodeTextBytes                         core/decoding.ts
-                 └─ detectFormat                        core/detection.ts + core/tokenizer.ts
-                     └─ parseConversation               core/parser.ts
-                         ├─ participants, messages, diagnostics
-                         └─ associateMedia              core/associate.ts
-                             └─ buildChatDocument       core/parser.ts
-                                 ├─ buildIndex          core/search.ts
-                                 └─ render / export     components + core/export/*
-```
-
-All processing runs inside `runImport()` in `core/pipeline.ts`, which is the
-only orchestrator. Screens never parse or unzip anything themselves.
+1. `src/store.ts` opens sources in order. `core/source.ts` checks size before reading and reads larger files in 1 MiB slices. Hashing and decoding share the same byte buffer.
+2. `core/archive.ts` inspects ZIPs and nested containers. Direct TXT uses a separate inventory. Its selected companion files belong to that transcript alone.
+3. `core/pipeline.ts` coordinates decoding, WhatsApp header recognition, detection, normalization and matching. The store builds the search index before committing resource handles. A failed correction keeps the previous working source.
+4. Each source has an inventory, timings and a health report. Totals cover successful imports. Failed attempts retain original File handles for retry until dismissal, return to import or clearing the session.
 
 ## Domain model
 
@@ -62,8 +49,7 @@ the device locale.
 
 ## Archives, identity and WhatsApp parsing
 
-A session holds one or more archives (`ArchiveRecord` in `store.ts`). Each import
-computes the archive's SHA-256 first; `archiveId` is `a-` plus the full 64-character SHA-256 digest. If hashing is unavailable, the session uses a unique fallback id and duplicate detection is unavailable for that archive.
+A session holds one or more archives (`ArchiveRecord` in `store.ts`). After size checks, each import attempts SHA-256 over the source bytes. `archiveId` is `a-` plus the full 64-character SHA-256 digest. If hashing is unavailable, the session uses a unique fallback id and duplicate detection is unavailable for that archive.
 Entry ids and conversation ids are derived from `archiveId` plus the path, and
 `ResourceRegistry` keys its containers by `archiveId|containerPath`, so two
 archives that both contain `IMG-0001.jpg` or `_chat.txt` stay independent.
@@ -86,7 +72,13 @@ does not prove authorship, authenticity or admissibility. `core/health.ts` build
 the Archive Health Report from inventory metadata and measured counts. Duplicate
 files are "probable": same uncompressed size and same CRC-32 from the ZIP
 directory, which is not collision resistant. Nothing is merged or deleted
-automatically. IndexedDB stores one explicitly selected archive and records its stable archive id. The explicit persistence opt-in preference is also stored so the restore control remains available after reload. Other archives in a multi-archive session remain in memory. Selecting a conversation explicitly replaces the persisted archive.
+automatically.
+
+### Saving one source
+
+`saveOnDevice` makes the first save or a confirmed replacement. The IndexedDB transaction compares the saved identity with the expected identity, then writes the original file, scoped marks, optional history and preference together. A quota failure leaves the old copy intact. Background writes verify the owning source ID. Only the saved source retains positions and marks on reload. Search history is a separate opt-in across all open chats. Deleting the saved copy clears its saved state.
+
+Opening, selecting and re-parsing never write a new file to the saved slot. A saved ZIP includes its original files. A saved TXT excludes loose companions. Those File references remain in tab memory.
 
 ## Workspace, search, analytics (Phase 2)
 
@@ -127,32 +119,17 @@ and released by `revokeAll()` when the session is cleared. Settings shows live
 counters for object URLs, bytes held and files extracted, so the cost of a
 session is visible rather than hidden.
 
-Inventory sniffing reads at most 32 bytes per entry through JSZip's internal
-stream and pauses it, so a 400 MB video does not get decompressed to identify
-its type. Files too large or blocked by a safety flag fall back to extension
-identification and are marked `signatureVerified: false`, which the UI reports.
+Inventory keeps a 32-byte prefix and pauses the stream. JSZip can produce a larger first chunk internally. Each file reserves its expanded size in the shared tree budget, counting nested containers and their contents. Read operations reject chunks beyond the file reservation or the caller’s smaller limit. Later media reads use the same bound. Blocked files stay out of the candidate pools. Browser allocations, ZIP metadata and parser objects need additional memory.
 
 ## Stages and progress
 
-`STAGE_ORDER` is `reading → inspecting → identifying-media → locating-text →
-detecting → parsing → matching → preparing`. Each stage emits
-`{ status, progress, detail }`; `progress` is `null` when nothing measurable
-exists, which renders an indeterminate bar. There is no timer-driven animation
-anywhere in the pipeline and no artificial delay. Cancellation is cooperative:
-`shouldCancel()` is checked between entries and between files, and the
-resulting error is mapped to a user-facing failure with a hint.
+`reading → inspecting → identifying-media → locating-text → detecting → parsing → matching → preparing`
 
-### Why there is no Web Worker
+Every input has an AbortController. Cancelling stops the current file and continues the queue. Inspection counts visited entries while the final total is unknown. The app revokes URLs and releases companion references on removal.
 
-The production build inlines the application into a single `dist/index.html`
-(`vite-plugin-singlefile`), and a separate worker script cannot be inlined by
-that plugin — it would be emitted as an extra file and 404 on hosts that serve
-only `index.html`. The engine therefore runs on the main thread and yields
-between units of work (`nextFrame()` between files and every 25 export
-records). This is a deliberate, documented trade-off; if the deployment target
-ever serves a full `dist/` directory, moving `core/pipeline.ts`,
-`core/search.ts` and `core/export/*` into a worker requires no API change,
-because they are already React-free and message-shaped.
+### Responsiveness
+
+`core/importWork.ts` runs shared parser, association and indexing generators synchronously for direct callers or in cooperative slices during import. It checks elapsed time at bounded iteration intervals and yields to browser input after about 12 ms of work. This is a scheduling target. Large individual lines, decoding, JSZip directory loading and Web Crypto calls may take longer. This approach keeps one main-thread representation of the conversation and requires no worker or external hashing dependency.
 
 ## Security model
 
@@ -160,14 +137,14 @@ Threats and the mitigation that answers each one:
 
 | Threat | Mitigation |
 | --- | --- |
-| ZIP bomb | per-entry, total-uncompressed, entry-count and compression-ratio limits, checked from ZIP metadata before extraction |
+| ZIP bomb | per-entry, total-uncompressed, entry-count and compression-ratio limits, checked against metadata and bounded during streamed reads |
 | Deeply nested archives | `maxNestingDepth` (default 3); skipped archives are reported as violations |
 | Path traversal / absolute paths | `isUnsafePath()` rejects the entry, flags it and excludes it from text and media pools |
 | MIME spoofing | magic-byte identification wins over extension; disagreement raises `signature-mismatch` |
 | Active content (HTML/JS/SVG) | flagged, never rendered; only downloadable as original bytes |
 | Script injection through message text | React text nodes everywhere; no `dangerouslySetInnerHTML` for imported content; export serializers escape `< > & " '`; the export preview is rasterized through an `<img>` instead of being injected |
 | Memory exhaustion | lazy extraction, capped base64 embedding, bounded search results (400), revocation on clear |
-| Accidental transmission | Static source review found no application fetch/XHR upload client or remote asset dependency. This is not runtime network evidence; the Playwright network-contract audit remains required. |
+| Accidental transmission | Production browser tests exercise offline import, reading, search, redaction and CSV download, plus the TXT companion flow. |
 | Secret leakage | no API keys, no `.env` values, nothing to leak — `docs/deployment.md` includes a scan step |
 
 A frontend-only app cannot defend against a compromised browser, a malicious

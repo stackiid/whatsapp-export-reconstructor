@@ -31,6 +31,7 @@ function openDb(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open local storage"));
+    request.onblocked = () => reject(new Error("Close other tabs using this app and try again."));
   });
 }
 
@@ -44,19 +45,72 @@ export async function storageAvailable(): Promise<boolean> {
   }
 }
 
-export async function saveArchive(file: File, archiveId = "legacy-single-archive"): Promise<{ ok: boolean; error?: string }> {
+interface SaveOptions {
+  expectedId: string | null;
+  marks: unknown;
+  rememberSearches: boolean;
+  history: string[];
+}
+
+function storedId(value: StoredArchive | undefined): string | null {
+  return value ? value.archiveId ?? "legacy-single-archive" : null;
+}
+
+/** Compare and replace in a single transaction, including the associated state.
+ * A quota error or stale confirmation leaves the previously saved copy intact. */
+export async function saveArchive(file: File, archiveId = "legacy-single-archive", options?: SaveOptions): Promise<{ ok: boolean; error?: string }> {
   let db: IDBDatabase | undefined;
   try {
     db = await openDb();
     return await new Promise((resolve) => {
-      const tx = db!.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).put({ file, archiveId, savedAt: new Date().toISOString() }, KEY);
-      tx.oncomplete = () => resolve({ ok: true });
-      tx.onerror = () => resolve({ ok: false, error: tx.error?.name === "QuotaExceededError" ? "Browser storage quota exceeded" : tx.error?.message ?? "Write failed" });
-      tx.onabort = () => resolve({ ok: false, error: tx.error?.name === "QuotaExceededError" ? "Browser storage quota exceeded" : tx.error?.message ?? "Write aborted" });
+      const tx = db!.transaction([STORE, STATE_STORE], "readwrite");
+      const store = tx.objectStore(STORE);
+      const previous = store.get(KEY);
+      let conflict = false;
+      previous.onsuccess = () => {
+        if (options && storedId(previous.result) !== options.expectedId) {
+          conflict = true;
+          return;
+        }
+        store.put({ file, archiveId, savedAt: new Date().toISOString() }, KEY);
+        if (options) {
+          const data = tx.objectStore(STATE_STORE);
+          data.put(true, "storage-mode");
+          data.put(options.marks, "marks");
+          data.put(options.rememberSearches, "remember-searches");
+          data.put(options.rememberSearches ? options.history : [], "search-history");
+        }
+      };
+      tx.oncomplete = () => resolve(conflict
+        ? { ok: false, error: "The saved copy changed. Check the saved file before replacing it." }
+        : { ok: true });
+      tx.onabort = () => resolve({ ok: false, error: tx.error?.name === "QuotaExceededError" ? "Browser storage quota exceeded" : tx.error?.message ?? "This browser could not store the file." });
     });
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    db?.close();
+  }
+}
+
+/** In-flight writes cannot recreate state after the owning copy has been removed. */
+export async function saveRelatedState(archiveId: string, updates: Record<string, unknown>): Promise<boolean> {
+  let db: IDBDatabase | undefined;
+  try {
+    db = await openDb();
+    return await new Promise<boolean>((resolve) => {
+      const tx = db!.transaction([STORE, STATE_STORE], "readwrite");
+      const previous = tx.objectStore(STORE).get(KEY);
+      previous.onsuccess = () => {
+        if (storedId(previous.result) !== archiveId) return;
+        const store = tx.objectStore(STATE_STORE);
+        for (const [key, value] of Object.entries(updates)) store.put(value, key);
+      };
+      tx.oncomplete = () => resolve(true);
+      tx.onabort = () => resolve(false);
+    });
+  } catch {
+    return false;
   } finally {
     db?.close();
   }
@@ -93,7 +147,7 @@ export async function removeStoredArchive(archiveId: string): Promise<{ ok: bool
   try {
     db = await openDb();
     return await new Promise((resolve) => {
-      const tx = db!.transaction(STORE, "readwrite");
+      const tx = db!.transaction([STORE, STATE_STORE], "readwrite");
       const store = tx.objectStore(STORE);
       const request = store.get(KEY);
       let removed = false;
@@ -101,6 +155,7 @@ export async function removeStoredArchive(archiveId: string): Promise<{ ok: bool
         const value = request.result as { archiveId?: string } | undefined;
         if (value && (value.archiveId ?? "legacy-single-archive") === archiveId) {
           store.delete(KEY);
+          tx.objectStore(STATE_STORE).clear();
           removed = true;
         }
       };

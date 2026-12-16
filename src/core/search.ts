@@ -1,3 +1,4 @@
+import { finish, type Steps } from "./importWork";
 /**
  * Search index and filtering. Everything runs locally on normalized text;
  * original text is always what gets displayed.
@@ -27,10 +28,15 @@ export interface SearchIndex {
 }
 
 export function buildIndex(messages: ChatMessage[]): SearchIndex {
+  return finish(buildIndexSteps(messages));
+}
+
+export function* buildIndexSteps(messages: ChatMessage[]): Steps<SearchIndex> {
   const started = Date.now();
   const entries: SearchEntry[] = [];
   const byId = new Map<string, SearchEntry>();
   for (let i = 0; i < messages.length; i += 1) {
+    if (i % 512 === 0) yield;
     const m = messages[i];
     const entry: SearchEntry = {
       messageId: m.id,

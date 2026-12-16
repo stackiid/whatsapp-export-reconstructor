@@ -1,24 +1,25 @@
 import { create } from "zustand";
 import { registry } from "@/core/resources";
 import { archiveIdFor, ImportCancelled, runImport, toFailure, STAGE_ORDER, STAGE_LABELS, type ImportContext, type PerSourceOverride } from "@/core/pipeline";
-import { sha256OfBlob } from "@/core/integrity";
+import { readSource } from "@/core/source";
+import { runSteps } from "@/core/importWork";
 import { buildFailureReport, buildHealthReport, type ArchiveHealthReport } from "@/core/health";
-import { clearStored, loadArchive, loadState, removeStoredArchive, saveArchive, saveState, storageAvailable } from "@/core/storage";
+import { clearStored, loadArchive, loadState, removeStoredArchive, saveArchive, saveRelatedState, saveState, storageAvailable } from "@/core/storage";
 import { sanitizeMarks, setReadingPosition as setReadingPositionPure, toggleMark, touchOpened, type MarkKind, type MarksState } from "@/core/marks";
 import { addHistory, sanitizeHistory } from "@/core/searchHistory";
 import { EMPTY_LIBRARY_FILTER, type LibraryFilter, type LibrarySort } from "@/core/workspace";
-import { buildIndex, EMPTY_FILTERS, type SearchFilters, type SearchIndex } from "@/core/search";
+import { buildIndexSteps, EMPTY_FILTERS, type SearchFilters, type SearchIndex } from "@/core/search";
 import {
   DEFAULT_LIMITS,
   type ArchiveEntry,
   type ArchiveInventory,
+  type ArchiveIntegrity,
   type ChatDocument,
   type DateOrder,
   type ImportFailure,
   type ImportTimings,
   type Platform,
   type ResourceLimits,
-  type StageId,
   type StageState,
 } from "@/core/types";
 
@@ -56,6 +57,9 @@ export interface ArchiveRecord {
   conversationIds: string[];
   entryIds: string[];
   report?: ArchiveHealthReport;
+  retry?: { file: File; companions: File[]; replaceId?: string };
+  diagnostics?: string[];
+  stages?: StageState[];
 }
 
 function aggregateArchiveTotals(inventories: ArchiveInventory[], conversationCount: number): ArchiveAggregateTotals {
@@ -121,6 +125,12 @@ interface AppState extends SessionData {
   storagePreferenceReady: boolean;
   storageNote: string | null;
   persistedArchiveId: string | null;
+  savedFileName: string | null;
+  storageBusy: boolean;
+  saveOnDevice: (id: string, expectedId?: string | null) => Promise<boolean>;
+  retryImport: (id: string) => Promise<void>;
+  attachCompanions: (id: string, companions: File[]) => Promise<void>;
+  companionsByArchive: Record<string, File[]>;
   limits: ResourceLimits;
   meId: string | undefined;
   overrides: Record<string, PerSourceOverride>;
@@ -186,7 +196,13 @@ interface AppState extends SessionData {
   loadPersisted: () => Promise<void>;
   initializeStoragePreference: () => Promise<void>;
   importFile: (file: File) => Promise<void>;
-  importFiles: (files: File[], options?: { append?: boolean; archiveId?: string; archiveIds?: string[]; preferredArchiveId?: string; preferredConversationId?: string; preserveOverrides?: boolean }) => Promise<void>;
+  importFiles: (files: File[], options?: {
+    append?: boolean;
+    archiveId?: string;
+    companions?: File[];
+    replaceId?: string;
+    retryId?: string;
+  }) => Promise<void>;
   removeArchive: (archiveId: string) => Promise<void>;
   reparse: () => Promise<void>;
   cancelImport: () => void;
@@ -195,24 +211,29 @@ interface AppState extends SessionData {
   clearSession: (options?: { alsoClearStorage?: boolean }) => Promise<void>;
 }
 
-let cancelRef = false;
-let hashAbort: AbortController | null = null;
+let currentImport: AbortController | null = null;
 let storagePreferencePromise: Promise<void> | null = null;
 
+function sourceMarks(state: AppState, archiveId: string) {
+  const ids = new Set(state.archives.find((a) => a.id === archiveId)?.conversationIds);
+  return Object.fromEntries(Object.entries(state.marks).filter(([id]) => ids.has(id)));
+}
+
 function persistMarks(get: () => AppState): void {
-  if (get().storageMode !== "indexeddb") return;
-  void saveState("marks", get().marks).then((ok) => {
-    if (!ok) setStorageFailure(get, "Reader marks could not be saved to browser storage.");
+  const state = get();
+  const id = state.persistedArchiveId;
+  if (!id || state.activeArchiveId !== id || state.storageBusy) return;
+  void saveRelatedState(id, { marks: sourceMarks(state, id) }).then((ok) => {
+    if (!ok && get().persistedArchiveId === id) setStorageFailure(get, "Reader marks could not be saved to browser storage.");
   });
 }
 
 function persistHistory(get: () => AppState): void {
-  if (get().storageMode !== "indexeddb") return;
-  void Promise.all([
-    saveState("remember-searches", get().rememberSearches),
-    saveState("search-history", get().searchHistory),
-  ]).then((results) => {
-    if (results.some((ok) => !ok)) setStorageFailure(get, "Search preferences or history could not be saved to browser storage.");
+  const state = get();
+  const id = state.persistedArchiveId;
+  if (!id || state.storageBusy) return;
+  void saveRelatedState(id, { "remember-searches": state.rememberSearches, "search-history": state.searchHistory }).then((ok) => {
+    if (!ok && get().persistedArchiveId === id) setStorageFailure(get, "Search history could not be saved to browser storage.");
   });
 }
 
@@ -232,6 +253,9 @@ export const useApp = create<AppState>()((set, get) => ({
   storagePreferenceReady: false,
   storageNote: null,
   persistedArchiveId: null,
+  savedFileName: null,
+  storageBusy: false,
+  companionsByArchive: {},
   limits: DEFAULT_LIMITS,
   meId: undefined,
   overrides: {},
@@ -267,42 +291,45 @@ export const useApp = create<AppState>()((set, get) => ({
   setAppearance: (appearance) => set({ appearance }),
 
   setStorageMode: async (mode) => {
+    if (get().storageBusy) return;
     if (mode === "indexeddb") {
-      set({ storageMode: mode, storagePreferenceReady: true });
       const available = await storageAvailable();
-      set({ storageAvailable: available });
-      if (!available) {
-        set({ storageMode: "memory", storageNote: "This browser blocked IndexedDB, so memory-only mode stays on." });
+      if (!available || !(await saveState("storage-mode", true))) {
+        setStorageFailure(get, "Browser storage is unavailable. You can keep reading in memory.");
         return;
       }
-      const preferenceSaved = await saveState("storage-mode", true);
-      if (!preferenceSaved) {
-        set({ storageNote: "Local persistence is enabled for this session, but the opt-in preference could not be saved for the next visit." });
-      }
-      await get().loadPersisted();
-      persistMarks(get);
-      persistHistory(get);
-      const selectedId = get().activeArchiveId;
-      const file = selectedId ? get().fileByArchive[selectedId] : undefined;
-      if (file && selectedId) {
-        const result = await saveArchive(file, selectedId);
-        set({
-          persistedArchiveId: result.ok ? selectedId : get().persistedArchiveId,
-          storageNote: result.ok
-            ? preferenceSaved ? "Selected archive stored locally in IndexedDB." : "Archive stored for this session, but the opt-in preference could not be saved for the next visit."
-            : `Could not store the archive: ${result.error ?? "unknown error"}`,
-        });
-      } else {
-        set({ storageNote: preferenceSaved ? "Local persistence is on. Select or import an archive to store it in this browser." : "Local persistence is on for this session, but the opt-in preference could not be saved for the next visit." });
-      }
+      set({ storageMode: mode, storageAvailable: true, storagePreferenceReady: true, storageNote: "Choose Save on this device to store a source." });
     } else {
       try {
         await clearStored();
-        set({ storageMode: "memory", storagePreferenceReady: true, persistedArchiveId: null, storageNote: "Memory-only mode. Stored archive and local state deleted from this browser." });
+        set({ storageMode: "memory", storagePreferenceReady: true, persistedArchiveId: null, savedFileName: null, storageNote: "Saved data removed. Open chats remain in this tab." });
       } catch (err) {
-        set({ storageNote: `Could not disable persistence because local data could not be deleted: ${err instanceof Error ? err.message : String(err)}` });
+        setStorageFailure(get, `Could not disable persistence because local data could not be deleted: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
+  },
+
+  saveOnDevice: async (id, expectedId = null) => {
+    if (!get().storagePreferenceReady) await get().initializeStoragePreference();
+    const state = get();
+    const file = state.fileByArchive[id];
+    if (!file || state.storageBusy || state.importing) return false;
+    if (state.persistedArchiveId !== expectedId) {
+      setStorageFailure(get, "A saved copy already exists. Confirm replacement first.");
+      return false;
+    }
+    set({ storageBusy: true });
+    const outcome = await saveArchive(file, id, {
+      expectedId, marks: sourceMarks(state, id), rememberSearches: state.rememberSearches, history: state.searchHistory,
+    });
+    if (!outcome.ok) {
+      set({ storageBusy: false });
+      setStorageFailure(get, `Could not save this file. ${outcome.error ?? "Storage unavailable."} Open chats are unchanged.`);
+      return false;
+    }
+    set({ storageBusy: false, storageMode: "indexeddb", storageAvailable: true, savedFileName: file.name, persistedArchiveId: id,
+      storageNote: state.inventoriesByArchive[id]?.validZip ? "Saved the ZIP and its attachments on this device." : "Saved the TXT only. Choose its companion files again after reopening." });
+    return true;
   },
 
   setLimits: (limits) => set((s) => ({ limits: { ...s.limits, ...limits } })),
@@ -328,15 +355,7 @@ export const useApp = create<AppState>()((set, get) => ({
       filters: { ...EMPTY_FILTERS },
       meId: doc && doc.participants.length > 0 ? state.meId : undefined,
     });
-    if (state.storageMode === "indexeddb" && archiveId) {
-      const file = state.fileByArchive[archiveId];
-      if (file) {
-        void saveArchive(file, archiveId).then((result) => set({
-          persistedArchiveId: result.ok ? archiveId : get().persistedArchiveId,
-          storageNote: result.ok ? "The selected archive is stored locally in IndexedDB. Other archives remain in memory." : `Could not store the selected archive: ${result.error ?? "unknown error"}`,
-        }));
-      }
-    }
+    persistMarks(get);
   },
 
   setFocusMessage: (id) => set({ focusMessageId: id, flashMessageId: id }),
@@ -355,8 +374,8 @@ export const useApp = create<AppState>()((set, get) => ({
   },
 
   cancelImport: () => {
-    cancelRef = true;
-    hashAbort?.abort();
+    if (!currentImport) return;
+    currentImport.abort();
     set({ cancelRequested: true });
   },
 
@@ -380,7 +399,7 @@ export const useApp = create<AppState>()((set, get) => ({
     const convId = get().activeConversationId;
     if (!convId) return;
     // Reading position is only remembered when the user opted into local persistence.
-    if (get().storageMode !== "indexeddb") return;
+    if (!get().persistedArchiveId || get().activeArchiveId !== get().persistedArchiveId) return;
     set({ marks: setReadingPositionPure(get().marks, convId, messageId) });
     persistMarks(get);
   },
@@ -424,11 +443,10 @@ export const useApp = create<AppState>()((set, get) => ({
           set({ storageNote: `Stored archive status could not be checked: ${err instanceof Error ? err.message : String(err)}` });
         }
         if (preference === true || stored !== null) {
-          set({ storageMode: "indexeddb", storageAvailable: true, persistedArchiveId: stored?.archiveId ?? null });
-          await saveState("storage-mode", true);
+          set({ storageMode: "indexeddb", storageAvailable: true, persistedArchiveId: stored?.archiveId ?? null, savedFileName: stored?.file.name ?? null });
           await get().loadPersisted();
         }
-        set({ storagePreferenceReady: true });
+        set({ storagePreferenceReady: true, storageAvailable: true });
       })().finally(() => {
         storagePreferencePromise = null;
       });
@@ -450,226 +468,164 @@ export const useApp = create<AppState>()((set, get) => ({
 
   importFile: async (file) => get().importFiles([file]),
 
-  importFiles: async (incoming, options) => {
-    if (!get().storagePreferenceReady) await get().initializeStoragePreference();
-    if (incoming.length === 0 || get().importing) return;
-    cancelRef = false;
-    const append = options?.append === true && get().archives.some((a) => a.status === "imported");
-    if (!append) {
-      let stored: Awaited<ReturnType<typeof loadArchive>> = null;
-      if (get().storageMode === "indexeddb") {
-        try {
-          stored = await loadArchive();
-        } catch (err) {
-          set({ toast: { text: `The stored archive could not be checked: ${err instanceof Error ? err.message : String(err)}`, tone: "danger" } });
-          return;
-        }
-      }
-      const retainedStoredArchiveId = stored?.archiveId ?? null;
-      registry.revokeAll();
-      set({
-        ...emptySession(),
-        files: [],
-        fileByArchive: {},
-        activeConversationId: null,
-        meId: undefined,
-        persistedArchiveId: retainedStoredArchiveId,
-        overrides: options?.preserveOverrides ? get().overrides : {},
-      });
-    }
-    set({
-      fileName: incoming[0].name,
-      file: incoming[0],
-      importing: true,
-      failure: null,
-      stages: initialStages(),
-      screen: "importing",
-      cancelRequested: false,
-      batch: { total: incoming.length, index: 0 },
-    });
-
-    const onStage: ImportContext["onStage"] = (stage) => {
-      set((s) => ({
-        stages: s.stages.map((existing) => {
-          if (existing.id === stage.id) return stage;
-          const currentIndex = STAGE_ORDER.indexOf(stage.id);
-          const existingIndex = STAGE_ORDER.indexOf(existing.id as StageId);
-          if (stage.status === "active" && existingIndex < currentIndex && existing.status === "pending") {
-            return { ...existing, status: "done", progress: 1 };
-          }
-          return existing;
-        }),
-      }));
-    };
-
-    let lastFailure: ImportFailure | null = null;
-
-    for (let i = 0; i < incoming.length; i += 1) {
-      const file = incoming[i];
-      if (cancelRef) {
-        const rest = incoming.slice(i).map<ArchiveRecord>((f) => ({
-          id: `cancelled-${f.name}-${f.size}`,
-          fileName: f.name,
-          fileSize: f.size,
-          status: "cancelled",
-          conversationIds: [],
-          entryIds: [],
-        }));
-        lastFailure = toFailure(new ImportCancelled("cancelled"));
-        set((s) => ({ archives: [...s.archives, ...rest] }));
-        break;
-      }
-      set({ fileName: file.name, file, stages: initialStages(), batch: { total: incoming.length, index: i } });
-
-      // Hash first: a duplicate is detected before any inspection work is spent on it.
-      hashAbort = new AbortController();
-      const integrity = await sha256OfBlob(file, hashAbort.signal);
-      hashAbort = null;
-      if (cancelRef) {
-        lastFailure = toFailure(new ImportCancelled("cancelled"));
-        set((s) => ({ archives: [...s.archives, { id: `cancelled-${archiveIdFor(file)}-${i}`, fileName: file.name, fileSize: file.size, status: "cancelled", conversationIds: [], entryIds: [] }] }));
-        break;
-      }
-      const archiveId = options?.archiveIds?.[i] ?? (i === 0 && options?.archiveId ? options.archiveId : archiveIdFor(file, integrity.sha256));
-      const existing = integrity.sha256 ? get().archives.find((a) => a.sha256 === integrity.sha256 && a.status === "imported") : undefined;
-      if (existing) {
-        set((s) => ({
-          archives: [
-            ...s.archives,
-            { id: `duplicate-${archiveId}-${i}`, fileName: file.name, fileSize: file.size, sha256: integrity.sha256, status: "duplicate", duplicateOf: existing.fileName, conversationIds: [], entryIds: [] },
-          ],
-        }));
-        continue;
-      }
-
-      try {
-        const result = await runImport({
-          file,
-          archiveId,
-          sha256: integrity.sha256,
-          limits: get().limits,
-          overrides: get().overrides,
-          onStage,
-          shouldCancel: () => cancelRef,
-        });
-
-        const entryIds = result.inventory.entries.map((e) => e.id);
-        const indexes: Record<string, SearchIndex> = {};
-        for (const doc of result.conversations) indexes[doc.id] = buildIndex(doc.messages);
-        const record: ArchiveRecord = {
-          id: result.archiveId,
-          fileName: file.name,
-          fileSize: file.size,
-          sha256: result.integrity.sha256,
-          status: "imported",
-          importedAt: new Date().toISOString(),
-          conversationIds: result.conversations.map((c) => c.id),
-          entryIds,
-          report: buildHealthReport(result),
-        };
-        set((s) => {
-          const entriesById = new Map(s.entriesById);
-          for (const entry of result.inventory.entries) entriesById.set(entry.id, entry);
-          const conversations = [...s.conversations, ...result.conversations];
-          return {
-            inventory: s.activeArchiveId ? s.inventoriesByArchive[s.activeArchiveId] ?? result.inventory : result.inventory,
-            inventoriesByArchive: { ...s.inventoriesByArchive, [result.archiveId]: result.inventory },
-            timingsByArchive: { ...s.timingsByArchive, [result.archiveId]: result.timings },
-            activeArchiveId: s.activeArchiveId ?? result.archiveId,
-            aggregateTotals: aggregateArchiveTotals([...s.archives.filter((archive) => archive.status === "imported").map((archive) => s.inventoriesByArchive[archive.id]).filter((value): value is ArchiveInventory => Boolean(value)), result.inventory], conversations.length),
-            conversations,
-            entriesById,
-            unmatchedMedia: [...s.unmatchedMedia, ...result.unmatchedMedia],
-            timings: s.activeArchiveId ? s.timingsByArchive[s.activeArchiveId] ?? result.timings : result.timings,
-            importDiagnostics: [...s.importDiagnostics, ...result.diagnostics],
-            indexes: { ...s.indexes, ...indexes },
-            archives: [...s.archives, record],
-            files: [...s.files, file],
-            fileByArchive: { ...s.fileByArchive, [result.archiveId]: file },
-            activeConversationId: s.activeConversationId ?? result.conversations[0]?.id ?? null,
-          };
-        });
-
-        if (get().storageMode === "indexeddb" && get().activeArchiveId === result.archiveId) {
-          const saved = await saveArchive(file, result.archiveId);
-          set({ persistedArchiveId: saved.ok ? result.archiveId : get().persistedArchiveId, storageNote: saved.ok ? "Selected archive stored locally in IndexedDB. Other archives remain in memory." : `Local storage failed: ${saved.error ?? "unknown error"}` });
-        } else if (get().storageMode === "indexeddb") {
-          set({ storageNote: "The selected archive remains stored locally. Newly appended archives remain in memory until selected for persistence." });
-        }
-      } catch (err) {
-        const failure = toFailure(err);
-        registry.releaseArchive(archiveId, []);
-        lastFailure = failure;
-        set((s) => ({
-          stages: s.stages.map((st) => (st.status === "active" ? { ...st, status: "failed" } : st)),
-          archives: [
-            ...s.archives,
-            {
-              id: `failed-${archiveId}-${i}`,
-              fileName: file.name,
-              fileSize: file.size,
-              sha256: integrity.sha256,
-              status: failure.code === "cancelled" ? "cancelled" : "failed",
-              failure,
-              conversationIds: [],
-              entryIds: [],
-              report: failure.code === "cancelled" ? undefined : buildFailureReport(file, integrity, failure),
-            },
-          ],
-        }));
-      }
-    }
-
-    await get().loadPersisted();
-    const state = get();
-    const total = state.conversations.length;
-    const duplicates = state.archives.filter((a) => a.status === "duplicate").length;
-    if (duplicates > 0) {
-      set({ toast: { text: `${duplicates} archive${duplicates === 1 ? " was" : "s were"} skipped because identical content (same SHA-256) is already imported.`, tone: "warn" } });
-    }
-    if (total === 0) {
-      // Nothing usable: single-file imports keep the existing failure card with Retry.
-      set({ importing: false, batch: null, failure: lastFailure ?? { code: "unknown", title: "Nothing was imported", message: "No archive produced a conversation." } });
+  importFiles: async (incoming, options = {}) => {
+    if (!incoming.length || get().importing || get().storageBusy) return;
+    if (options.companions?.length && incoming.length !== 1) {
+      set({ toast: { text: "Choose one TXT transcript for the selected media.", tone: "warn" } });
       return;
     }
-    const preferredArchive = options?.preferredArchiveId
-      ? state.archives.find((archive) => archive.id === options.preferredArchiveId && archive.status === "imported")
-      : undefined;
-    const preferredConversation = options?.preferredConversationId && state.conversations.some((doc) => doc.id === options.preferredConversationId)
-      ? options.preferredConversationId
-      : preferredArchive?.conversationIds[0] ?? null;
-    if (preferredArchive) {
-      set({
-        activeArchiveId: preferredArchive.id,
-        activeConversationId: preferredConversation,
-        fileName: preferredArchive.fileName,
-        file: state.fileByArchive[preferredArchive.id] ?? null,
-        inventory: state.inventoriesByArchive[preferredArchive.id] ?? null,
-        timings: state.timingsByArchive[preferredArchive.id] ?? null,
-      });
-      if (get().storageMode === "indexeddb") {
-        const preferredFile = get().fileByArchive[preferredArchive.id];
-        if (preferredFile) {
-          const saved = await saveArchive(preferredFile, preferredArchive.id);
-          set({ persistedArchiveId: saved.ok ? preferredArchive.id : get().persistedArchiveId, storageNote: saved.ok ? "Selected archive stored locally in IndexedDB. Other archives remain in memory." : `Local storage failed: ${saved.error ?? "unknown error"}` });
+    // Each input is prepared privately. Publish its resources only once all
+    // stages succeed, so failure, retry or correction cannot destroy another chat.
+    const first = new AbortController();
+    currentImport = first;
+    set((state) => ({
+      importing: true, failure: null, file: incoming[0], fileName: incoming[0].name,
+      batch: { total: incoming.length, index: 0 }, cancelRequested: false,
+      screen: "importing", stages: initialStages(),
+      archives: state.archives.filter((a) => a.id !== options.retryId && (state.conversations.length > 0 || Boolean(options.retryId))),
+    }));
+    if (!get().storagePreferenceReady) await get().initializeStoragePreference();
+    let lastFailure: ImportFailure | null = null;
+    let duplicates = 0;
+    for (const [i, file] of incoming.entries()) {
+      const controller = i === 0 ? first : new AbortController();
+      currentImport = controller;
+      const { signal } = controller;
+      const check = () => { if (signal.aborted) throw new ImportCancelled(); };
+      const companions = options.companions ?? [];
+      const started = Date.now();
+      const limits = { ...get().limits };
+      set({ fileName: file.name, file, stages: initialStages(), cancelRequested: signal.aborted, batch: { total: incoming.length, index: i } });
+      const onStage: ImportContext["onStage"] = (stage) => {
+        if (signal.aborted) return;
+        set((s) => ({
+          stages: s.stages.map((old) => {
+            if (old.id === stage.id) return stage;
+            if (stage.status === "active" && (old.status === "active" ||
+                (old.status === "pending" && STAGE_ORDER.indexOf(old.id) < STAGE_ORDER.indexOf(stage.id)))) return { ...old, status: "done", progress: 1 };
+            return old;
+          }),
+        }));
+      };
+      const reading = (progress: number | null, detail: string) =>
+        onStage({ id: "reading", label: STAGE_LABELS.reading, status: "active", progress, detail });
+      let integrity: ArchiveIntegrity = {};
+      try {
+        reading(null, file.name);
+        // Only an explicit re-parse of the same File object can reuse its digest.
+        const old = options.replaceId ? get().archives.find((a) => a.id === options.replaceId) : undefined;
+        const known = old?.sha256 && get().fileByArchive[old.id] === file ? { sha256: old.sha256 } : undefined;
+        const prepared = await readSource(file, companions, limits, check, (done) => {
+          reading(done / file.size, `${done.toLocaleString()} bytes read`);
+        }, known);
+        integrity = prepared.integrity;
+        const readMs = Date.now() - started;
+        check();
+        const archiveId = old?.id ?? options.archiveId ?? archiveIdFor(file, integrity.sha256);
+        const duplicate = get().archives.find((a) => a.status === "imported" && a.id !== old?.id &&
+          (a.id === archiveId || (integrity.sha256 && a.sha256 === integrity.sha256)));
+        if (duplicate) {
+          duplicates += 1;
+          set((s) => ({ archives: [...s.archives, {
+            id: `duplicate-${archiveIdFor(file)}`, fileName: file.name, fileSize: file.size, status: "duplicate",
+            sha256: integrity.sha256, duplicateOf: duplicate.fileName, conversationIds: [], entryIds: [],
+          }] }));
+          continue;
         }
+        let commit: (() => void) | undefined;
+        const result = await runImport({
+          file, archiveId, prepared, companions, limits, overrides: get().overrides, onStage, signal,
+          stageResources: (publish) => { commit = publish; },
+        });
+        check();
+        const indexes: Record<string, SearchIndex> = {};
+        for (const doc of result.conversations) indexes[doc.id] = await runSteps(buildIndexSteps(doc.messages), check);
+        result.timings.readMs = readMs;
+        result.timings.totalMs = Date.now() - started;
+        const report = buildHealthReport(result);
+        onStage({ id: "preparing", label: STAGE_LABELS.preparing, status: "done", progress: 1, detail: "Ready" });
+        check();
+        const record: ArchiveRecord = {
+          id: archiveId, fileName: file.name, fileSize: file.size, sha256: integrity.sha256,
+          status: "imported", importedAt: old?.importedAt ?? new Date().toISOString(),
+          conversationIds: result.conversations.map((doc) => doc.id), entryIds: result.inventory.entries.map((e) => e.id),
+          report, diagnostics: result.diagnostics, stages: get().stages,
+        };
+        if (old) registry.releaseArchive(old.id, old.entryIds);
+        commit!();
+        set((s) => {
+          const archives = old ? s.archives.map((a) => a.id === old.id ? record : a) : [...s.archives, record];
+          const inventoriesByArchive = { ...s.inventoriesByArchive, [archiveId]: result.inventory };
+          const timingsByArchive = { ...s.timingsByArchive, [archiveId]: result.timings };
+          const fileByArchive = { ...s.fileByArchive, [archiveId]: file };
+          const entriesById = new Map(s.entriesById);
+          const nextIndexes = { ...s.indexes };
+          if (old) {
+            for (const id of old.entryIds) entriesById.delete(id);
+            for (const id of old.conversationIds) delete nextIndexes[id];
+          }
+          for (const entry of result.inventory.entries) entriesById.set(entry.id, entry);
+          const conversations = [...s.conversations.filter((doc) => doc.sourceArchiveId !== archiveId), ...result.conversations];
+          const activeArchiveId = s.activeArchiveId ?? archiveId;
+          const activeConversationId = conversations.some((doc) => doc.id === s.activeConversationId)
+            ? s.activeConversationId : result.conversations[0].id;
+          return {
+            inventory: inventoriesByArchive[activeArchiveId], timings: timingsByArchive[activeArchiveId],
+            inventoriesByArchive, timingsByArchive, activeArchiveId, activeConversationId, archives, conversations,
+            aggregateTotals: aggregateArchiveTotals(Object.values(inventoriesByArchive), conversations.length),
+            entriesById, indexes: { ...nextIndexes, ...indexes }, fileByArchive,
+            files: archives.filter((a) => a.status === "imported").map((a) => fileByArchive[a.id]),
+            companionsByArchive: { ...s.companionsByArchive, [archiveId]: companions },
+            unmatchedMedia: [...s.unmatchedMedia.filter((entry) => entry.archiveId !== archiveId), ...result.unmatchedMedia],
+            importDiagnostics: archives.flatMap((a) => a.diagnostics ?? []),
+          };
+        });
+      } catch (err) {
+        const failure = toFailure(err);
+        lastFailure = failure;
+        set((s) => {
+          const stages = s.stages.map((stage): StageState => stage.status === "active" ? { ...stage, status: "failed" } : stage);
+          const failed: ArchiveRecord = {
+            id: `attempt-${archiveIdFor(file)}`, fileName: file.name, fileSize: file.size, sha256: integrity.sha256,
+            status: failure.code === "cancelled" ? "cancelled" : "failed", failure, stages,
+            retry: { file, companions, replaceId: options.replaceId }, conversationIds: [], entryIds: [],
+            report: failure.code === "cancelled" ? undefined : buildFailureReport(file, integrity, failure),
+          };
+          return { stages, archives: [...s.archives, failed] };
+        });
       }
     }
-    const selectedArchiveId = get().activeArchiveId;
-    if (selectedArchiveId) {
-      const selectedArchive = get().archives.find((archive) => archive.id === selectedArchiveId);
-      const selectedFile = get().fileByArchive[selectedArchiveId];
-      if (selectedArchive && selectedFile) set({ fileName: selectedArchive.fileName, file: selectedFile });
-    }
+    currentImport = null;
+    const state = get();
+    if (duplicates) set({ toast: { text: `Skipped ${duplicates} already open file(s).`, tone: "warn" } });
+    const selected = state.activeArchiveId ? state.fileByArchive[state.activeArchiveId] : null;
+    const total = state.conversations.length;
     set({
-      importing: false,
-      batch: null,
-      failure: null,
-      screen: total > 1 || state.archives.length > 1 ? "library" : "conversation",
+      importing: false, batch: null, cancelRequested: false, file: selected ?? state.file, fileName: selected?.name ?? state.fileName,
+      failure: total === 0 ? lastFailure : null,
+      screen: !total ? "importing" : total > 1 || state.archives.length > 1 ? "library" : "conversation",
     });
   },
 
+  retryImport: async (id) => {
+    const retry = get().archives.find((a) => a.id === id)?.retry;
+    if (!retry) return;
+    await get().importFiles([retry.file], { append: true, retryId: id, replaceId: retry.replaceId, companions: retry.companions });
+  },
+
+  attachCompanions: async (id, files) => {
+    const state = get();
+    const file = state.fileByArchive[id];
+    if (!file || state.inventoriesByArchive[id]?.validZip) return;
+    await get().importFiles([file], { replaceId: id, companions: files });
+  },
+
   removeArchive: async (archiveId) => {
+    if (get().storageBusy || get().importing) return;
+    if (get().persistedArchiveId === archiveId) {
+      await get().deleteStoredArchive();
+      if (get().persistedArchiveId === archiveId) return;
+    }
     const state = get();
     const record = state.archives.find((archive) => archive.id === archiveId);
     if (!record) return;
@@ -680,7 +636,9 @@ export const useApp = create<AppState>()((set, get) => ({
     const indexes = { ...state.indexes };
     for (const id of gone) delete indexes[id];
     const conversations = state.conversations.filter((conversation) => !gone.has(conversation.id));
-    const archives = state.archives.filter((archive) => archive.id !== archiveId);
+    const archives = state.archives.filter((archive) => archive.id !== archiveId && archive.retry?.replaceId !== archiveId);
+    const companionsByArchive = { ...state.companionsByArchive };
+    delete companionsByArchive[archiveId];
     const files = state.files.filter((file) => state.fileByArchive[archiveId] !== file);
     const fileByArchive = { ...state.fileByArchive };
     delete fileByArchive[archiveId];
@@ -697,8 +655,15 @@ export const useApp = create<AppState>()((set, get) => ({
     const selectedInventory = nextArchiveId ? inventoriesByArchive[nextArchiveId] ?? null : null;
     const selectedTimings = nextArchiveId ? timingsByArchive[nextArchiveId] ?? null : null;
     const importedArchives = archives.filter((archive) => archive.status === "imported");
+    const removedMessages = new Set(state.conversations.filter((doc) => gone.has(doc.id)).flatMap((doc) => doc.messages.map((message) => message.id)));
+    const changed = nextArchiveId !== state.activeArchiveId;
     set({
-      marks,
+      redactMessageIds: state.redactMessageIds.filter((id) => !removedMessages.has(id)),
+      ...(changed ? {
+        filters: EMPTY_FILTERS, readerHighlight: [], selectMode: false, selectedIds: [], focusMessageId: null,
+        flashMessageId: null, viewerAttachmentId: null, meId: undefined,
+      } : {}),
+      marks, companionsByArchive, importDiagnostics: archives.flatMap((a) => a.diagnostics ?? []),
       conversations,
       entriesById,
       indexes,
@@ -716,47 +681,29 @@ export const useApp = create<AppState>()((set, get) => ({
       timings: selectedTimings,
       aggregateTotals: aggregateArchiveTotals(importedArchives.map((archive) => inventoriesByArchive[archive.id]).filter((value): value is ArchiveInventory => Boolean(value)), conversations.length),
       unmatchedMedia: state.unmatchedMedia.filter((entry) => entry.archiveId !== archiveId),
-      activeConversationId: state.activeConversationId && gone.has(state.activeConversationId) ? conversations[0]?.id ?? null : state.activeConversationId,
+      activeConversationId: changed ? conversations.find((doc) => doc.sourceArchiveId === nextArchiveId)?.id ?? null : state.activeConversationId,
       screen: state.screen === "conversation" && state.activeConversationId && gone.has(state.activeConversationId) ? "library" : state.screen,
       toast: { text: `Removed ${record.fileName} from this session.`, tone: "ok" },
     });
-    if (importedArchives.length === 0) {
-      await get().clearSession({ alsoClearStorage: state.storageMode === "indexeddb" });
-      return;
-    }
-    if (state.storageMode !== "indexeddb") return;
-    // Keep any failed archive deletion visible even if writing marks fails too.
-    const [result, marksSaved] = await Promise.all([removeStoredArchive(archiveId), saveState("marks", marks)]);
-    if (get().storageMode !== "indexeddb") return;
-    const marksError = marksSaved ? "" : "Reader marks could not be saved to browser storage.";
-    if (!result.ok) {
-      const message = `Could not remove the stored archive: ${result.error ?? "unknown error"}`;
-      set({ storageNote: [message, marksError].filter(Boolean).join(" "), toast: { text: message, tone: "danger" } });
-    } else if (result.removed && get().persistedArchiveId === archiveId) {
-      set({ persistedArchiveId: null, storageNote: marksError || "The removed archive was also deleted from IndexedDB. Remaining archives are in memory." });
-    } else if (marksError) {
-      setStorageFailure(get, marksError);
+    if (!importedArchives.length) {
+      const last = archives.find((a) => a.retry);
+      if (last) {
+        set({ screen: "importing", file: last.retry!.file, fileName: last.fileName, failure: last.failure });
+      } else {
+        await get().clearSession({ alsoClearStorage: false });
+      }
     }
   },
 
   reparse: async () => {
     const state = get();
-    const activeArchiveId = state.activeArchiveId;
-    const activeConversationId = state.activeConversationId;
-    const imported = state.archives.filter((archive) => archive.status === "imported");
-    const items = imported
-      .map((archive) => ({ archiveId: archive.id, file: state.fileByArchive[archive.id] }))
-      .filter((item): item is { archiveId: string; file: File } => Boolean(item.file));
-    if (items.length === 0) {
-      set({ toast: { text: "The original archive is no longer available. Import it again.", tone: "warn" } });
-      return;
+    if (state.importing) return;
+    for (const source of state.archives.filter((a) => a.status === "imported")) {
+      const file = state.fileByArchive[source.id];
+      if (!file) continue;
+      await get().importFiles([file], { replaceId: source.id, companions: state.companionsByArchive[source.id] });
+      if (get().archives.some((a) => a.retry?.replaceId === source.id)) break;
     }
-    await get().importFiles(items.map((item) => item.file), {
-      archiveIds: items.map((item) => item.archiveId),
-      preferredArchiveId: activeArchiveId ?? undefined,
-      preferredConversationId: activeConversationId ?? undefined,
-      preserveOverrides: true,
-    });
   },
 
   restoreStored: async () => {
@@ -767,46 +714,44 @@ export const useApp = create<AppState>()((set, get) => ({
       set({ toast: { text: `The stored archive could not be read: ${err instanceof Error ? err.message : String(err)}`, tone: "danger" } });
       return false;
     }
-    if (!stored) return false;
-    set({ storageMode: "indexeddb", storageAvailable: true });
-    await get().importFiles([stored.file], { archiveId: stored.archiveId });
-    set({ persistedArchiveId: stored.archiveId });
-    return true;
+    if (!stored) {
+      set({ persistedArchiveId: null, savedFileName: null, storageMode: "memory", toast: { text: "The saved file is no longer in this browser.", tone: "warn" } });
+      return false;
+    }
+    set({ storageMode: "indexeddb", storageAvailable: true, persistedArchiveId: stored.archiveId, savedFileName: stored.file.name });
+    await get().loadPersisted();
+    if (!get().fileByArchive[stored.archiveId]) await get().importFiles([stored.file], { archiveId: stored.archiveId });
+    return Boolean(get().fileByArchive[stored.archiveId]);
   },
 
   deleteStoredArchive: async () => {
-    let stored: Awaited<ReturnType<typeof loadArchive>>;
-    try {
-      stored = await loadArchive();
-    } catch (err) {
-      set({ storageNote: `Could not check the stored archive: ${err instanceof Error ? err.message : String(err)}`, toast: { text: "Stored archive status could not be checked.", tone: "danger" } });
+    const id = get().persistedArchiveId;
+    if (get().storageBusy || !id) return;
+    set({ storageBusy: true });
+    const result = await removeStoredArchive(id);
+    set({ storageBusy: false });
+    if (!result.ok || !result.removed) {
+      setStorageFailure(get, `Could not remove the stored archive. ${result.error ?? "The saved copy changed. Reload to check its status."}`);
       return;
     }
-    if (!stored) {
-      set({ persistedArchiveId: null, storageNote: "No persisted archive is stored in this browser." });
-      return;
-    }
-    const result = await removeStoredArchive(stored.archiveId);
-    if (!result.ok) {
-      set({ storageNote: `Could not delete the stored archive: ${result.error ?? "unknown error"}`, toast: { text: "Stored archive deletion failed.", tone: "danger" } });
-      return;
-    }
-    set({ persistedArchiveId: null, storageNote: "Stored archive deleted from this browser. Reader marks remain stored if persistence stays enabled.", toast: { text: "Stored archive deleted.", tone: "ok" } });
+    set({ persistedArchiveId: null, savedFileName: null, storageMode: "memory", rememberSearches: false, searchHistory: [],
+      storageNote: "Saved file, saved marks and search history deleted. Open chats stay in memory.",
+      toast: { text: "Saved copy deleted.", tone: "ok" } });
   },
 
   clearSession: async (options) => {
+    if (get().storageBusy || get().importing) return;
     const shouldClearStorage = options?.alsoClearStorage ?? get().storageMode === "indexeddb";
     if (shouldClearStorage) {
+      set({ storageBusy: true });
       try {
         await clearStored();
       } catch (err) {
-        set({ toast: { text: `Local data could not be deleted: ${err instanceof Error ? err.message : String(err)}`, tone: "danger" }, storageNote: "Local data deletion failed. The current session was kept." });
+        setStorageFailure(get, `Local data could not be deleted. Your open chats were kept. ${err instanceof Error ? err.message : String(err)}`);
         return;
+      } finally {
+        set({ storageBusy: false });
       }
-    }
-    let preferenceRetained = true;
-    if (shouldClearStorage && get().storageMode === "indexeddb") {
-      preferenceRetained = await saveState("storage-mode", true);
     }
     registry.revokeAll();
     set({
@@ -814,7 +759,18 @@ export const useApp = create<AppState>()((set, get) => ({
       file: null,
       files: [],
       fileByArchive: {},
-      persistedArchiveId: null,
+      persistedArchiveId: shouldClearStorage ? null : get().persistedArchiveId,
+      savedFileName: shouldClearStorage ? null : get().savedFileName,
+      storageMode: shouldClearStorage ? "memory" : get().storageMode,
+      companionsByArchive: {},
+      cancelRequested: false,
+      readerHighlight: [],
+      filters: EMPTY_FILTERS,
+      searchScope: "active",
+      libraryFilter: EMPTY_LIBRARY_FILTER,
+      flashMessageId: null,
+      rememberSearches: false,
+      toast: null,
       batch: null,
       importing: false,
       failure: null,
@@ -830,11 +786,7 @@ export const useApp = create<AppState>()((set, get) => ({
       selectedIds: [],
       viewerAttachmentId: null,
       focusMessageId: null,
-      storageNote: shouldClearStorage
-        ? get().storageMode === "indexeddb"
-          ? preferenceRetained ? "Local archive and session data cleared. The persistence preference remains enabled." : "Session data was cleared, but the persistence preference could not be retained."
-          : "Local data cleared from this browser."
-        : null,
+      storageNote: shouldClearStorage ? "All local app data cleared." : null,
     });
   },
 }));

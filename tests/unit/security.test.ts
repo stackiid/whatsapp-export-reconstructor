@@ -536,6 +536,7 @@ describe("local storage handling", () => {
       zip.file("a _chat.txt", ANDROID_GROUP_SAMPLE);
       const bytes = await zip.generateAsync({ type: "uint8array" });
       await state().importFiles([asFile(bytes, "a.zip")]);
+      expect(await state().saveOnDevice(state().activeArchiveId!)).toBe(true);
       expect((await loadArchive())!.file.size).toBeGreaterThan(0);
 
       const doc = state().conversations[0];
@@ -550,6 +551,7 @@ describe("local storage handling", () => {
       expect(await state().restoreStored()).toBe(false);
 
       await state().importFiles([asFile(bytes, "a.zip")]);
+      expect(await state().saveOnDevice(state().activeArchiveId!)).toBe(true);
       expect((await loadArchive()) !== null).toBe(true);
       await state().setStorageMode("memory");
       expect(await loadArchive()).toBe(null);

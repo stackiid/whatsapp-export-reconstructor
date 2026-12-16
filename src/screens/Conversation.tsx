@@ -1,3 +1,4 @@
+import { CompanionPicker } from "@/components/SourceControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useActiveDoc, useApp } from "@/store";
@@ -44,7 +45,7 @@ export default function Conversation() {
   const redactMessageIds = useApp((s) => s.redactMessageIds);
   const toggleRedactMessage = useApp((s) => s.toggleRedactMessage);
   const setReadingPosition = useApp((s) => s.setReadingPosition);
-  const storageMode = useApp((s) => s.storageMode);
+  const storageMode = useApp((s) => s.activeArchiveId && s.activeArchiveId === s.persistedArchiveId ? "indexeddb" : "memory");
   const readerHighlight = useApp((s) => s.readerHighlight);
   const setReaderHighlight = useApp((s) => s.setReaderHighlight);
   const setToast = useApp((s) => s.setToast);
@@ -328,6 +329,7 @@ export default function Conversation() {
             <div className="system-chip max-w-[540px]">
               Exports contain no read receipts, reactions or delivery states, so none are shown. {messages.length.toLocaleString()} records reconstructed
               from {doc.importSummary.sourceFileName}.
+              {doc.sourceArchiveId ? <CompanionPicker id={doc.sourceArchiveId} /> : null}
             </div>
           </div>
 

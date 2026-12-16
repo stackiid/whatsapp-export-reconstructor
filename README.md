@@ -1,12 +1,12 @@
 # WhatsApp Export Reconstructor
 
-A mobile-first, privacy-first, **frontend-only** reader that reconstructs a WhatsApp chat export (`.zip`) into a navigable conversation: text and multiline messages, system and group events, and media matched to the message that references it.
+A mobile-first, privacy-first, **frontend-only** reader that reconstructs a WhatsApp chat export (`.zip` or `.txt`) into a navigable conversation: text and multiline messages, system and group events, and media matched to the message that references it.
 
 Everything happens in the browser tab. There is no backend, no upload endpoint, no account, no AI/LLM, no external API and no tracking. Conversation statistics run locally.
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Phase 1 is ready for review.** Read the [baseline and regression results](docs/reports/phase-01-baseline.md) for the build, browser checks, measurements and release gaps. This is a development snapshot.
+**Phase 2 is ready for review.** See the [import and storage report](docs/reports/phase-02-import.md) and [earlier baseline](docs/reports/phase-01-baseline.md). Public deployment is pending.
 
 ---
 
@@ -14,7 +14,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 | Area | Behavior |
 | --- | --- |
-| Import | File picker and drag-and-drop of a `.zip`; nested archives are opened to a bounded depth |
+| Import | Open or drop one or more ZIPs and TXTs, including renamed transcripts with recognizable WhatsApp headers. Nested ZIPs are supported. |
 | Inspection | Real inventory: entry count, sizes, nesting depth, signatures, duplicate names, safety flags |
 | Detection | Platform (Android/iOS), clock, date convention, encoding, media presence — each with confidence and evidence |
 | Overrides | Platform and date convention can be corrected per conversation file, then re-parsed |
@@ -27,8 +27,8 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | Export | SVG, PNG, PDF, self-contained HTML, JSON, TXT, CSV, a ZIP bundle with the original media bytes, and a documentation bundle (numbered transcript, processing record, SHA-256 manifest) |
 | Redaction | Optional, applied to a copy: participant names, phone numbers, emails, chosen records, a date range, chosen attachments, source file names; output is re-scanned before download |
 | Analytics | Deterministic counts with stated limits; every chart has a table alternative |
-| Multi-archive | Several ZIPs per session, SHA-256 duplicate detection for archives up to 64 MiB, per-archive health report |
-| Storage | Memory-only by default; IndexedDB is an explicit opt-in for one selected archive, with a user-accessible delete |
+| Multi-archive | Mixed ZIP and TXT batches, SHA-256 duplicate detection up to 64 MiB when available, health reports, cancellation and retry |
+| Storage | Memory by default. Save one original source after confirmation. Opening a different chat leaves that copy unchanged. |
 | Limits | 64 MiB default ZIP size, 64 MiB per-entry uncompressed size, 256 MiB total uncompressed size, 32 MiB text file size |
 
 ## What it cannot do
@@ -69,10 +69,11 @@ See [testing](docs/testing.md) for paths, environment options and what each chec
 ## Using it
 
 1. In WhatsApp, export the chat (Android: menu → More → Export chat; iOS: contact/group name → Export Chat). Choose *with* or *without* media.
-2. Open the app and press **Import WhatsApp Chat**, or drop the `.zip` anywhere on the page.
-3. Watch the eight real stages, then review detection. Correct the platform or date convention if the evidence is weak, and re-parse.
-4. Read the conversation. Search it, open the gallery, jump by date, then export in the format you need.
-5. Clear the session when finished — every object URL is revoked immediately.
+2. Choose **Import WhatsApp Chat** or drop ZIP or TXT files onto the landing page. A renamed TXT needs recognizable timestamp headers. Use **Choose companion files** in the reader to select photos, voice notes and documents together for one transcript. New selections replace its companion set.
+3. **Cancel this file** stops just the current input in a batch. Use **Retry** on that row or **Try again** on a single failure. Successful chats stay open.
+4. Review detection, correct the date convention when needed and read or export the conversation. Use **Settings → Open another ZIP or TXT** to add another source.
+5. **Save on this device** stores one source in this browser. A ZIP includes its media. A saved TXT reopens by itself, so select its files again after reload. **Replace saved copy** asks for confirmation. **Open saved copy** restores it.
+6. **Remove** closes a source and removes its saved copy if it owns the slot. **Delete saved copy** leaves the open conversation in memory. **Settings → Clear all data** closes all chats and deletes local app data. Original files and previous downloads remain untouched.
 
 ---
 
@@ -91,6 +92,8 @@ src/
     associate.ts   evidence-based media association
     resources.ts   lazy Blob/object-URL registry with revocation
     search.ts      index, phrase search, filters, day buckets
+    source.ts      size preflight, shared source bytes and companion inventory
+    importWork.ts  cooperative work slices and cancellation points
     pipeline.ts    stage orchestration, measured progress, cancellation
     storage.ts     optional IndexedDB persistence
     export/        options, serializers (txt/json/html), svg layout, png/pdf/zip writers
@@ -107,6 +110,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
+- [Phase 2 import and storage report](docs/reports/phase-02-import.md)
 - [Phase 1 report and regression table](docs/reports/phase-01-baseline.md)
 - [November remediation handoff (historical)](docs/reports/remediation-2026-11-28.md)
 
@@ -126,7 +130,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Privacy
 
-Chat content stays in tab memory by default. The production browser test turns the network off after loading the page, then imports, searches, examines analytics, previews redaction and downloads CSV. See the report for the exact scope. Opting into IndexedDB stores one selected archive plus reader marks, positions and optional search history. Anyone with access to this browser profile may read that data. Settings lets you clear it.
+Chat content stays in tab memory by default. The production browser test turns the network off after loading the page, then imports, searches, examines analytics, previews redaction and downloads CSV. See the report for the exact scope. IndexedDB can store one selected source with its marks and positions. Optional search history covers all open chats, including chats kept in memory. It is off by default. The app does not encrypt browser storage. Anyone with access to the browser profile may read it, and the browser may clear it.
 
 ## Bundled assets
 

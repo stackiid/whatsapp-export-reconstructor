@@ -227,19 +227,20 @@ test.describe("import to export workflow", () => {
   storageTest("restores an explicitly persisted archive after a reload", async ({ storagePage: page }) => {
     await importFixture(page);
     await page.getByRole("button", { name: "Settings" }).first().click();
-    await page.getByRole("radio", { name: "Keep in this browser" }).click();
-    await expect(page.getByText(/Selected archive stored locally in IndexedDB/i)).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Save on this device" }).click();
+    await page.getByRole("button", { name: "Confirm save" }).click();
+    await expect(page.getByText(/Saved the ZIP and its attachments/i)).toBeVisible({ timeout: 10_000 });
     await openApp(page);
     await page.reload();
-    await expect(page.getByRole("button", { name: /Restore last import stored in this browser/i })).toBeVisible({ timeout: 10_000 });
-    await page.getByRole("button", { name: /Restore last import stored in this browser/i }).click();
+    await expect(page.getByRole("button", { name: /Open saved copy/i })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: /Open saved copy/i }).click();
     await expect(page.getByRole("heading", { name: /Reconstructed conversations/i })).toBeVisible({ timeout: 20_000 });
   });
 
   test("clears the session and returns to a genuine empty state", async ({ page }) => {
     await importFixture(page);
     await page.getByRole("button", { name: /Settings/i }).first().click();
-    await page.getByRole("button", { name: /Clear session/i }).click();
+    await page.getByRole("button", { name: /Clear all data/i }).click();
     await page.getByRole("button", { name: /Clear everything/i }).click();
     await expect(page.getByRole("button", { name: /Import WhatsApp Chat/i })).toBeVisible();
     await expect(page.getByText(/Reconstructed conversations/)).toHaveCount(0);
@@ -247,15 +248,15 @@ test.describe("import to export workflow", () => {
 });
 
 test.describe("error paths", () => {
-  test("rejects a file that is not a ZIP with an actionable message", async ({ page }) => {
+  test("rejects unrelated TXT with actionable WhatsApp export instructions", async ({ page }) => {
     await openApp(page);
     await page.locator('[data-testid="file-input"]').setInputFiles({
       name: "notes.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("just some notes\nno timestamps\n"),
     });
-    await expect(page.getByRole("heading", { name: /not a ZIP archive/i })).toBeVisible();
-    await expect(page.locator("p:not([role])").filter({ hasText: /exports a chat as a \.zip/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /No conversation text found/i })).toBeVisible();
+    await expect(page.locator("p:not([role])").filter({ hasText: /no recognizable WhatsApp message headers/i })).toBeVisible();
   });
 
   test("reports an archive with no conversation text", async ({ page }) => {
@@ -284,7 +285,7 @@ test.describe("error paths", () => {
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Import cancelled" })).toBeVisible();
     await page.getByRole("button", { name: "Back to import" }).click();
-    await expect(page.getByRole("button", { name: /Restore last import/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Open saved copy/ })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
   });
 
@@ -345,4 +346,134 @@ test.describe("privacy and assets", () => {
     await expect(page).toHaveURL(base + "#/");
     await expect(page.getByRole("button", { name: "Import WhatsApp Chat" })).toBeVisible();
   });
+});
+
+const textFile = (body: string, name: string) => ({ name, mimeType: "text/plain", buffer: Buffer.from(body) });
+const firstTxt = textFile(ANDROID_GROUP_SAMPLE, "Trip.txt");
+const secondTxt = textFile(IOS_DIRECT_SAMPLE, "Dana.txt");
+async function openSavedPair(page: Page) {
+  await openApp(page);
+  await page.getByTestId("file-input").setInputFiles(firstTxt);
+  await expect(page.getByText("Meet at 12:30 tomorrow")).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await page.getByRole("button", { name: "Save on this device" }).click();
+  await page.getByRole("button", { name: "Confirm save" }).click();
+  await expect(page.getByText(/Saved the TXT only/)).toBeVisible();
+  await page.getByRole("button", { name: "Open another ZIP or TXT" }).click();
+  await page.getByTestId("file-input").setInputFiles(secondTxt);
+  await page.getByRole("button", { name: /direct.*5 records/i }).click();
+  await expect(page.getByText("Missed voice call")).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await expect(page.getByText("Saved on this device · Trip.txt", { exact: true })).toBeVisible();
+}
+
+async function reloadReader(page: Page) {
+  await page.reload();
+  await expect(page.getByTestId("file-input")).toHaveAttribute("data-storage-ready", "true");
+  await expect(page.getByRole("button", { name: "Import WhatsApp Chat" })).toBeVisible();
+}
+
+storageTest("save A, open B, remove A, reload without A", async ({ storagePage: page }) => {
+  await openSavedPair(page);
+  await page.getByRole("button", { name: "Open another ZIP or TXT" }).click();
+  await page.getByRole("button", { name: /Continue with 2/ }).click();
+  await page.getByRole("button", { name: "Remove Trip.txt from this session" }).click();
+  await page.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(page.getByRole("button", { name: /group.*9 records/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /direct.*5 records/i })).toBeVisible();
+  await reloadReader(page);
+  await expect(page.getByRole("button", { name: /Open saved copy/ })).toHaveCount(0);
+});
+
+storageTest("save A, open B, remove B, reload and reopen A", async ({ storagePage: page }) => {
+  await openSavedPair(page);
+  await page.getByRole("button", { name: "Remove Dana.txt from this session" }).click();
+  await page.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(page.getByText("Open · Trip.txt", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).first().click();
+  await expect(page.getByText("Meet at 12:30 tomorrow")).toBeVisible();
+  await reloadReader(page);
+  await page.getByRole("button", { name: /Open saved copy · Trip.txt/ }).click();
+  await expect(page.getByText("Meet at 12:30 tomorrow")).toBeVisible();
+  await expect(page.getByText("Missed voice call")).toHaveCount(0);
+});
+
+storageTest("confirm replacement, restore B, then clear all data and reload empty", async ({ storagePage: page }) => {
+  await openSavedPair(page);
+  await page.getByRole("button", { name: "Replace saved copy" }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByText("Saved on this device · Trip.txt", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Replace saved copy" }).click();
+  await page.getByRole("button", { name: "Confirm replacement" }).click();
+  await expect(page.getByText("Saved on this device · Dana.txt", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).first().click();
+  await expect(page.getByText("Missed voice call")).toBeVisible();
+  await reloadReader(page);
+  await page.getByRole("button", { name: /Open saved copy · Dana.txt/ }).click();
+  await expect(page.getByText("Missed voice call")).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await page.getByRole("button", { name: "Clear all data" }).click();
+  await page.getByRole("button", { name: "Clear everything" }).click();
+  await expect(page.getByRole("button", { name: "Import WhatsApp Chat" })).toBeVisible();
+  await reloadReader(page);
+  await expect(page.getByRole("button", { name: /Open saved copy|Continue with|Delete saved copy/ })).toHaveCount(0);
+});
+
+storageTest("renamed TXT and chosen JPEG work offline, reopening saves only the transcript", async ({ storagePage: page }) => {
+  await openApp(page);
+  await page.waitForLoadState("networkidle");
+  const requests: string[] = [];
+  page.on("request", (req) => { if (/^https?:/.test(req.url())) requests.push(req.url()); });
+  await page.context().setOffline(true);
+  await page.getByTestId("file-input").setInputFiles(firstTxt);
+  const jpeg = await sharp({ create: { width: 36, height: 24, channels: 3, background: "#32a064" } }).jpeg().toBuffer();
+  await page.getByTestId("companions").setInputFiles({ name: "IMG-20240512-WA0001.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  const image = page.locator('img[alt*="IMG-20240512-WA0001.jpg"]');
+  await image.scrollIntoViewIfNeeded();
+  await expect(image).toHaveJSProperty("naturalWidth", 36);
+  await expect(page.getByText(/9 records reconstructed/)).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await page.getByRole("button", { name: "Save on this device" }).click();
+  await expect(page.getByRole("dialog").getByText(/Only the TXT reopens/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirm save" }).click();
+  await expect(page.getByText(/Saved the TXT only/)).toBeVisible();
+  expect(requests).toEqual([]);
+  await page.context().setOffline(false);
+  await openApp(page);
+  await reloadReader(page);
+  await page.getByRole("button", { name: /Open saved copy · Trip.txt/ }).click();
+  await expect(page.getByRole("button", { name: "Choose companion files" })).toBeVisible();
+  await expect(image).toHaveCount(0);
+});
+
+test("cancel a large TXT while parsing and retry the same file", async ({ page }) => {
+  await openApp(page);
+  const records = Array.from({ length: 35_000 }, (_, i) => `[21/06/2025, 12:05:00] Sam: Record ${i + 1}`);
+  await page.getByTestId("file-input").setInputFiles(textFile(records.join("\n"), "Large.txt"));
+  await expect(page.getByRole("status").first()).toContainText(/Parsing messages/);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Import cancelled" })).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText(/35,?000 records reconstructed/)).toBeVisible({ timeout: 30_000 });
+});
+
+test("mix a dropped TXT and ZIP with failed input and a true duplicate", async ({ page }) => {
+  await openApp(page);
+  await expect(page.getByTestId("file-input")).toHaveAttribute("data-storage-ready", "true");
+  const archiveBytes = Array.from(await buildFixtureZip());
+  const data = await page.evaluateHandle(({ text, contents }) => {
+    const files = new DataTransfer();
+    files.items.add(new File([text], "Direct.txt", { type: "text/plain" }));
+    files.items.add(new File(["notes"], "Bad.txt", { type: "text/plain" }));
+    files.items.add(new File([new Uint8Array(contents)], "Group.zip", { type: "application/zip" }));
+    files.items.add(new File([text], "Copy.txt", { type: "text/plain" }));
+    return files;
+  }, { text: IOS_DIRECT_SAMPLE, contents: archiveBytes });
+  await page.locator("body").dispatchEvent("drop", { dataTransfer: data });
+  await expect(page.getByRole("button", { name: "Retry Bad.txt" })).toBeVisible();
+  await expect(page.getByText(/identical to Direct.txt/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Trip group/ })).toBeVisible();
+  await page.getByRole("button", { name: "Retry Bad.txt" }).click();
+  await expect(page.getByRole("button", { name: "Retry Bad.txt" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Trip group/ })).toBeVisible();
 });

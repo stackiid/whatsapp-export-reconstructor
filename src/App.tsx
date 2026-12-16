@@ -89,7 +89,13 @@ export default function App() {
   useEffect(() => {
     const apply = () => {
       const raw = window.location.hash.replace(/^#/, "");
-      setScreen(Object.prototype.hasOwnProperty.call(HASH_TO_SCREEN, raw) ? HASH_TO_SCREEN[raw] : "notfound");
+      const requested = Object.prototype.hasOwnProperty.call(HASH_TO_SCREEN, raw) ? HASH_TO_SCREEN[raw] : "notfound";
+      const state = useApp.getState();
+      if (state.importing) return;
+      // A reload loses in-memory routes. Offer the explicit restore control.
+      const needsChat = ["library", "review", "conversation", "gallery", "search", "analytics", "export"].includes(requested);
+      const expired = (needsChat && !state.conversations.length) || (requested === "importing" && !state.failure);
+      setScreen(expired ? "landing" : requested);
     };
     apply();
     setHashReady(true);
@@ -111,7 +117,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast, setToast]);
 
-  const hasSession = conversations.length > 0;
+  const hasSession = conversations.length > 0 && screen !== "importing";
   const fullHeight = FULL_HEIGHT.includes(screen);
 
   return (

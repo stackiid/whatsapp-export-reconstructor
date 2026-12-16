@@ -6,6 +6,7 @@
  * Message objects only ever hold entry ids, not buffers.
  */
 
+import { readEntry } from "./archive";
 import type JSZip from "jszip";
 import type { ArchiveEntry } from "./types";
 
@@ -15,6 +16,11 @@ interface CacheRecord {
 }
 
 export class ResourceRegistry {
+  private loose = new Map<string, File>();
+  registerLoose(files: Map<string, File>): void {
+    for (const [id, file] of files) this.loose.set(id, file);
+  }
+
   private zips = new Map<string, JSZip>();
   private urls = new Map<string, CacheRecord>();
   private dataUrls = new Map<string, string>();
@@ -35,7 +41,10 @@ export class ResourceRegistry {
 
   /** Releases containers, object URLs and cached data for one archive only. */
   releaseArchive(archiveId: string, entryIds: Iterable<string>): void {
-    for (const id of entryIds) this.revokeEntry(id);
+    for (const id of entryIds) {
+      this.loose.delete(id);
+      this.revokeEntry(id);
+    }
     const prefix = `${archiveId}|`;
     for (const key of this.zips.keys()) if (key.startsWith(prefix)) this.zips.delete(key);
   }
@@ -50,14 +59,18 @@ export class ResourceRegistry {
   }
 
   async getBlob(entry: ArchiveEntry): Promise<Blob | null> {
+    if (entry.flags.some((flag) => ["not-extracted", "oversized-entry", "suspicious-ratio", "path-traversal", "unreadable"].includes(flag))) return null;
+    const file = this.loose.get(entry.id);
+    if (file) return file.slice(0, file.size, entry.mime ?? "application/octet-stream");
     const zip = this.zipFor(entry);
     if (!zip) return null;
     // JSZip stores entries under the path relative to their own container.
     const relative = entry.containerPath ? entry.path.slice(entry.containerPath.length + 2) : entry.path;
-    const resolved = zip.file(relative) ?? zip.file(entry.name);
+    const resolved = zip.file(relative);
     if (!resolved) return null;
     try {
-      const bytes = await resolved.async("uint8array");
+      const bytes = await readEntry(resolved, entry.uncompressedSize ?? 0, { shouldCancel: () => zip !== this.zipFor(entry) });
+      if (zip !== this.zipFor(entry)) return null;
       this.extractedCount += 1;
       return new Blob([bytes as unknown as BlobPart], { type: entry.mime ?? "application/octet-stream" });
     } catch {
@@ -65,11 +78,18 @@ export class ResourceRegistry {
     }
   }
 
+  private sourceFor(entry: ArchiveEntry) {
+    return this.loose.get(entry.id) ?? this.zipFor(entry);
+  }
+
   async getObjectUrl(entry: ArchiveEntry): Promise<string | null> {
+    const owner = this.sourceFor(entry);
     const cached = this.urls.get(entry.id);
     if (cached) return cached.url;
     const blob = await this.getBlob(entry);
-    if (!blob) return null;
+    if (!blob || owner !== this.sourceFor(entry)) return null;
+    const existing = this.urls.get(entry.id);
+    if (existing) return existing.url;
     const url = URL.createObjectURL(blob);
     this.urls.set(entry.id, { url, size: blob.size });
     this.bytesHeld += blob.size;
@@ -77,6 +97,7 @@ export class ResourceRegistry {
   }
 
   async getDataUrl(entry: ArchiveEntry, maxBytes = 12 * 1024 * 1024): Promise<string | null> {
+    const owner = this.sourceFor(entry);
     const cached = this.dataUrls.get(entry.id);
     if (cached) return cached;
     if ((entry.uncompressedSize ?? 0) > maxBytes) return null;
@@ -88,6 +109,7 @@ export class ResourceRegistry {
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(blob);
     });
+    if (owner !== this.sourceFor(entry)) return null;
     if (dataUrl) this.dataUrls.set(entry.id, dataUrl);
     return dataUrl;
   }
@@ -107,6 +129,7 @@ export class ResourceRegistry {
     this.urls.clear();
     this.dataUrls.clear();
     this.zips.clear();
+    this.loose.clear();
     this.bytesHeld = 0;
     this.extractedCount = 0;
   }

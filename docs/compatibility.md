@@ -26,6 +26,8 @@ Vocabulary used across the documentation:
 | System events in other languages | Unverified | no non-English fixtures |
 | Right-to-left and non-Latin names and text | Partially tested | Unicode folding tests; no full RTL export fixture |
 | Media matching by `IMG/VID/PTT/STK/AUD/DOC` names | Tested (synthetic fixture) | `core.test.ts`, `phase1.test.ts` |
+| Direct TXT, renamed TXT, mixed ZIP and TXT | Tested on synthetic fixtures | `import-lifecycle.test.ts` and `import-flow.spec.ts` |
+| Companion media | Tested on generated images | Re-select files after reopening a saved TXT |
 | Nested ZIPs | Tested (depth limit) | `core.test.ts` |
 | Multiple conversations in one archive | Tested | `core.test.ts` |
 | Encodings: UTF-8, UTF-8 BOM, UTF-16, windows-1252 | Partially tested | decoder tests |
@@ -41,7 +43,7 @@ Vocabulary used across the documentation:
 
 | Browser | Status |
 | --- | --- |
-| Desktop Chromium, Firefox and WebKit | Phase 1 production flows tested locally. See [test scope and versions](reports/phase-01-baseline.md). |
+| Desktop Chromium, Firefox and WebKit | Production flows tested locally. See [Phase 2 coverage](reports/phase-02-import.md). |
 | Pixel 7 and iPhone 13 profiles | Emulated in Chromium and WebKit. Physical phones and native Safari remain unverified. |
 | Project subpath | Local Chromium production preview. Live Pages verification is pending. |
 | Web Crypto (`crypto.subtle`) | Required for SHA-256; the app reports a reason and continues when it is absent (non-secure context). |
@@ -49,7 +51,8 @@ Vocabulary used across the documentation:
 
 ## Archive size and hashing
 
-- Default archive size limit: 64 MiB.
+- Default ZIP limit is 64 MiB. A direct TXT has a separate 32 MiB limit. The per-file and total limits also apply to loose companions.
+- The inventory allows up to 20,000 files and nesting depth 3. The compression ratio check remains 200 to 1 for entries above 1 MiB.
 - Default per-entry uncompressed limit: 64 MiB.
 - Default total uncompressed limit: 256 MiB.
 - Default conversation text limit: 32 MiB.

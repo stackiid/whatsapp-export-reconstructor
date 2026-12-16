@@ -24,6 +24,7 @@ are whatever the actual `npm test` run reports.
 | File | Coverage |
 | --- | --- |
 | `tests/unit/core.test.ts` | Parsing, timestamps, archive safety, media association, search, serializers, PDF structure |
+| `tests/unit/import-lifecycle.test.ts` | Direct TXT, companion isolation, cleanup, bounded reads, eight-stage cancellation, retry, saved copy identity, quota and removal failures |
 | `tests/unit/phase1.test.ts` | SHA-256, archive identity, limits, cancellation, schema migration, health report |
 | `tests/unit/store-multi-archive.test.ts` | Batch import, duplicates, failures, per-archive state, stable file identity, persistence removal |
 | `tests/unit/phase2-core.test.ts` | Search, marks, library, analytics, CSV, ZIP manifest |
@@ -88,7 +89,7 @@ Playwright builds and inspects production files before serving them locally. Roo
 Use the managed Playwright browsers where available. If the Chromium download is unavailable, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` accepts an existing compatible executable. Record the actual version in the report. Device profiles simulate mobile layout and input on the test host.
 
 - `tests/e2e/navigation.ts` checks the response and final origin and pathname. It resolves paths relative to the configured base.
-- `import-flow.spec.ts` creates an outer group chat, a nested direct chat, genuine tiny JPEG and WebP files and structural audio/video samples. It checks import, date correction, search, gallery, downloaded contents, persistence, errors, cancellation, refresh, 404 recovery and assets. The WebKit restore case uses a temporary persistent profile because the ephemeral profile rejects IndexedDB File storage.
+- `import-flow.spec.ts` creates an outer group chat, a nested direct chat, genuine tiny JPEG and WebP files and structural audio/video samples. It checks import, date correction, search, gallery, downloaded contents, persistence, errors, cancellation, refresh, 404 recovery and assets. Phase 2 also exercises mixed drops, offline JPEG selection, cancelling and retrying a 35,000-record transcript, removing A or B, confirmed replacement and an empty reload after clearing. The WebKit restore cases use a temporary persistent profile because the ephemeral profile rejects IndexedDB File storage.
 - `network-contract.spec.ts` takes the browser offline after the assets finish loading. The test checks the requests and exported CSV through the full local workflow. The local manifest may be requested during page load.
 - `baseline.spec.ts` measures load, visible heading with Figtree ready and time from file selection to a visible first message plus the 1,000-record total. Run `npm run test:e2e -- --grep "measures initial" --workers=1 --repeat-each=3` for the timing sample. Use medians of the BASELINE rows. The test imposes no timing score.
 

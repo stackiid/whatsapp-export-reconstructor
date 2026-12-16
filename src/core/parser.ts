@@ -1,3 +1,4 @@
+import { finish, type Steps } from "./importWork";
 /**
  * Conversation reconstruction: staged parser (tokenize -> boundaries ->
  * continuations -> timestamps -> senders -> system events -> attachments ->
@@ -324,6 +325,10 @@ interface RawRecord {
 }
 
 export function parseConversation(text: string, options: ParseOptions): ParseResult {
+  return finish(parseConversationSteps(text, options));
+}
+
+export function* parseConversationSteps(text: string, options: ParseOptions): Steps<ParseResult> {
   const lines = text.split(/\r?\n/);
   const diagnostics: string[] = [];
   const unparsed: UnparsedRecord[] = [];
@@ -380,6 +385,7 @@ export function parseConversation(text: string, options: ParseOptions): ParseRes
   };
 
   for (let i = 0; i < lines.length; i += 1) {
+    if (i % 512 === 0) yield;
     const line = lines[i];
     if (line.length === 0) {
       if (current) current.continuation.push("");
@@ -422,7 +428,8 @@ export function parseConversation(text: string, options: ParseOptions): ParseRes
   let previousMs: number | undefined;
   let outOfOrderCount = 0;
 
-  records.forEach((record, index) => {
+  for (const [index, record] of records.entries()) {
+    if (index % 256 === 0) yield;
     const messageDiagnostics: string[] = [];
     if (record.hadDirectionalMarks) {
       messageDiagnostics.push("Invisible directional marks (U+200E/U+200F) removed from this record");
@@ -566,7 +573,7 @@ export function parseConversation(text: string, options: ParseOptions): ParseRes
       const last = messages[messages.length - 1];
       last.diagnostics = [...last.diagnostics, `Classified as "${systemLabel}"`];
     }
-  });
+  }
 
   const participants = [...participantMap.values()].sort((a, b) => (a.firstSeenSequence ?? 0) - (b.firstSeenSequence ?? 0));
   const kindResult = detectKind(participants.length, messages.filter((m) => m.isSystemEvent).length, groupPhraseHits);

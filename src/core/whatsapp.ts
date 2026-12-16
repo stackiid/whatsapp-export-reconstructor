@@ -1,7 +1,8 @@
 /** WhatsApp-only export recognition and parsing entry points. */
 
 import { safeBasename } from "./archive";
-import { parseConversation, type ParseResult } from "./parser";
+import { parseConversationSteps, type ParseResult } from "./parser";
+import { finish } from "./importWork";
 import { couldBeHeader, tokenizeLine } from "./tokenizer";
 import type { ArchiveEntry, DateOrder, Platform } from "./types";
 
@@ -65,7 +66,11 @@ export function selectWhatsAppTextEntries(entries: ArchiveEntry[]): WhatsAppText
 }
 
 export function parseWhatsAppExport(input: WhatsAppParseInput): ParseResult {
-  return parseConversation(input.text, {
+  return finish(whatsAppSteps(input));
+}
+
+export function whatsAppSteps(input: WhatsAppParseInput) {
+  return parseConversationSteps(input.text, {
     sourcePath: input.entry.path,
     sourceFileName: input.entry.name,
     containerName: input.entry.containerPath ? safeBasename(input.entry.containerPath) : undefined,

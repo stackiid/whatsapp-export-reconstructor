@@ -31,6 +31,8 @@ export async function sha256OfBytes(bytes: Uint8Array): Promise<string> {
 
 /** Never throws: failure is returned as a human-readable reason. */
 export async function sha256OfBlob(blob: Blob, signal?: AbortSignal): Promise<HashOutcome> {
+  if (signal?.aborted) return { unavailableReason: "Hashing was cancelled." };
+  if (!globalThis.crypto?.subtle) return { unavailableReason: "Web Crypto is not available in this browser context." };
   if (blob.size > MAX_HASH_BYTES) {
     return { unavailableReason: `File is larger than the ${MAX_HASH_BYTES / 1024 ** 2} MB in-memory hashing limit. Import can continue, but duplicate detection is unavailable for this file.` };
   }
@@ -38,7 +40,8 @@ export async function sha256OfBlob(blob: Blob, signal?: AbortSignal): Promise<Ha
     if (signal?.aborted) return { unavailableReason: "Hashing was cancelled." };
     const bytes = new Uint8Array(await blob.arrayBuffer());
     if (signal?.aborted) return { unavailableReason: "Hashing was cancelled." };
-    return { sha256: await sha256OfBytes(bytes) };
+    const sha256 = await sha256OfBytes(bytes);
+    return signal?.aborted ? { unavailableReason: "Hashing was cancelled." } : { sha256 };
   } catch (err) {
     return { unavailableReason: err instanceof Error ? err.message : String(err) };
   }

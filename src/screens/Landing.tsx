@@ -1,3 +1,4 @@
+import { DeleteSavedCopy } from "@/components/SourceControls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useApp } from "@/store";
@@ -18,7 +19,6 @@ import {
   IconShield,
   IconSticker,
   IconSun,
-  IconTrash,
   IconUpload,
   IconUsers,
   IconVideo,
@@ -53,10 +53,11 @@ export default function Landing() {
   const storageMode = useApp((s) => s.storageMode);
   const persistedArchiveId = useApp((s) => s.persistedArchiveId);
   const restoreStored = useApp((s) => s.restoreStored);
-  const deleteStoredArchive = useApp((s) => s.deleteStoredArchive);
+  const ready = useApp((s) => s.storagePreferenceReady);
+  const savedName = useApp((s) => s.savedFileName);
+  const savedOpen = useApp((s) => Boolean(s.persistedArchiveId && s.fileByArchive[s.persistedArchiveId]));
   const importing = useApp((s) => s.importing);
   const limits = useApp((s) => s.limits);
-  const setToast = useApp((s) => s.setToast);
 
   const [dragging, setDragging] = useState(false);
   const [tab, setTab] = useState<"android" | "ios">("android");
@@ -70,17 +71,9 @@ export default function Landing() {
     (files: FileList | null) => {
       const list = files ? Array.from(files) : [];
       if (list.length === 0) return;
-      for (const file of list) {
-        if (!/\.zip$/i.test(file.name) && file.size > 0) {
-          const isZipName = file.type === "application/zip" || file.type === "application/x-zip-compressed";
-          if (!isZipName) {
-            setToast({ text: `${file.name} is not a .zip archive. Importing anyway so the checks can explain what it is.`, tone: "warn" });
-          }
-        }
-      }
       void importFiles(list, { append: hasArchives });
     },
-    [importFiles, hasArchives, setToast],
+    [importFiles, hasArchives],
   );
 
   useEffect(() => {
@@ -122,12 +115,13 @@ export default function Landing() {
       <input
         ref={inputRef}
         type="file"
-        aria-label="Choose WhatsApp export ZIP files"
+        aria-label="Open WhatsApp ZIP or TXT files"
         multiple
-        accept=".zip,application/zip,application/x-zip-compressed"
+        accept=".zip,.txt,text/plain,application/zip,application/x-zip-compressed"
         className="sr-only"
-        onChange={(event) => onFiles(event.target.files)}
+        onChange={(event) => { onFiles(event.target.files); event.target.value = ""; }}
         data-testid="file-input"
+        data-storage-ready={ready}
       />
 
       {dragging ? (
@@ -199,10 +193,10 @@ export default function Landing() {
                   </button>
                   <div className="mt-4 flex flex-col items-center gap-1 text-center">
                     <p className="text-[14px] text-[var(--text-2)]">
-                      or drop a <span className="font-semibold text-[var(--text)]">.zip</span> anywhere on this page
+                      Open or drop <span className="font-semibold text-[var(--text)]">ZIP or TXT</span> files
                     </p>
                     <p className="text-[12px] text-[var(--text-3)]">
-                      Exports with or without media, nested archives included · limit {formatBytes(limits.maxArchiveBytes)}
+                      ZIP up to {formatBytes(limits.maxArchiveBytes)} · TXT up to {formatBytes(limits.maxTextBytes)}. Open a TXT first to choose companion files.
                     </p>
                   </div>
 
@@ -211,23 +205,16 @@ export default function Landing() {
                       <IconChats size={16} /> Continue with {conversations.length} reconstructed conversation{conversations.length > 1 ? "s" : ""}
                     </button>
                   ) : null}
-                  {storageMode === "indexeddb" && persistedArchiveId && conversations.length === 0 ? (
+                  {storageMode === "indexeddb" && persistedArchiveId && !savedOpen ? (
                     <button
                       type="button"
                       className="btn btn-ghost btn-block mt-3"
-                      onClick={async () => {
-                        const ok = await restoreStored();
-                        if (!ok) setToast({ text: "No stored archive was found in this browser.", tone: "warn" });
-                      }}
+                      onClick={() => void restoreStored()}
                     >
-                      <IconArchive size={16} /> Restore last import stored in this browser
+                      <IconArchive size={16} /> Open saved copy · {savedName}
                     </button>
                   ) : null}
-                  {storageMode === "indexeddb" && persistedArchiveId && conversations.length === 0 ? (
-                    <button type="button" className="btn btn-ghost btn-block mt-1" onClick={() => void deleteStoredArchive()}>
-                      <IconTrash size={16} /> Delete stored archive from this browser
-                    </button>
-                  ) : null}
+                  <DeleteSavedCopy />
                 </div>
               </Reveal>
             </div>
@@ -449,14 +436,14 @@ const ANDROID_STEPS = [
   "Open the chat in WhatsApp.",
   "Tap the menu (three dots) → More → Export chat.",
   "Choose Include media for attachments, or Without media for text only.",
-  "Save or share the resulting .zip, then import it here.",
+  "Open the exported ZIP or conversation TXT here.",
 ];
 
 const IOS_STEPS = [
   "Open the chat in WhatsApp.",
   "Tap the contact or group name at the top.",
   "Scroll to Export Chat.",
-  "Choose Attach Media or Without Media, save the .zip, then import it here.",
+  "Choose Attach Media or Without Media, then open the ZIP or TXT here.",
 ];
 
 const LIMITS = [

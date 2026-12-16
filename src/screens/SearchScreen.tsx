@@ -442,7 +442,7 @@ export default function SearchScreen() {
               checked={rememberSearches}
               onChange={setRememberSearches}
               label="Remember my searches"
-              description="Off by default. Kept in memory for this session, and in this browser only if local persistence is on. Not encrypted."
+              description="Off by default. History covers all open chats. Saving a source also keeps this history in unencrypted browser storage."
             />
             <Switch
               checked={filters.searchFilenames}

@@ -1,3 +1,4 @@
+import { finish, type Steps } from "./importWork";
 /**
  * Media association engine.
  *
@@ -40,6 +41,10 @@ function typeForCategory(category: AttachmentCategory, mime?: string): MessageTy
 }
 
 export function associateMedia(doc: ChatDocument, inventory: ArchiveInventory): AssociationResult {
+  return finish(associateMediaSteps(doc, inventory));
+}
+
+export function* associateMediaSteps(doc: ChatDocument, inventory: ArchiveInventory): Steps<AssociationResult> {
   const byName = new Map<string, ArchiveEntry[]>();
   const usable = inventory.mediaEntries.filter(
     (e) => !e.flags.includes("path-traversal") && !e.flags.includes("not-extracted"),
@@ -59,7 +64,8 @@ export function associateMedia(doc: ChatDocument, inventory: ArchiveInventory): 
   let ambiguous = 0;
   let unsupported = 0;
 
-  for (const message of doc.messages) {
+  for (const [i, message] of doc.messages.entries()) {
+    if (i % 64 === 0) yield;
     if (message.attachments.length === 0) continue;
     for (const attachment of message.attachments) {
       if (!attachment.filename) {

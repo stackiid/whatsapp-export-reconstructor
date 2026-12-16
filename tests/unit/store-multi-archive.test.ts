@@ -83,6 +83,8 @@ describe("multi-archive session store", () => {
       expect(firstFile.size).toBe(secondFile.size);
 
       await state().importFiles([firstFile]);
+      expect(await loadArchive()).toBeNull();
+      expect(await state().saveOnDevice(state().activeArchiveId!)).toBe(true);
       const firstArchive = state().archives.find((archive) => archive.status === "imported")!;
       expect((await loadArchive())?.archiveId).toBe(firstArchive.id);
       await state().importFiles([secondFile], { append: true });
@@ -105,12 +107,10 @@ describe("multi-archive session store", () => {
       expect(state().timings).toEqual(state().timingsByArchive[secondArchive.id]);
       expect(state().aggregateTotals.archiveCount).toBe(2);
       expect(state().aggregateTotals.conversationCount).toBe(2);
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect((await loadArchive())?.archiveId).toBe(secondArchive.id);
+      expect((await loadArchive())?.archiveId).toBe(firstArchive.id);
 
       const firstConversation = state().conversations.find((doc) => doc.sourceArchiveId === firstArchive.id)!;
       state().setActiveConversation(firstConversation.id);
-      await new Promise((resolve) => setTimeout(resolve, 20));
       expect((await loadArchive())?.archiveId).toBe(firstArchive.id);
       await state().removeArchive(firstArchive.id);
       expect(state().archives.some((archive) => archive.id === firstArchive.id)).toBe(false);
@@ -140,6 +140,7 @@ describe("multi-archive session store", () => {
       const firstBytes = await zipOf("First _chat.txt", ANDROID_GROUP_SAMPLE, false);
       const secondBytes = await zipOf("Second _chat.txt", IOS_DIRECT_SAMPLE, false);
       await state().importFiles([asFile(firstBytes, "first.zip")]);
+      expect(await state().saveOnDevice(state().activeArchiveId!)).toBe(true);
       const first = state().archives.find((archive) => archive.status === "imported")!;
       await state().importFiles([asFile(secondBytes, "second.zip")], { append: true });
       const second = state().archives.find((archive) => archive.status === "imported" && archive.id !== first.id)!;
@@ -184,11 +185,13 @@ describe("multi-archive session store", () => {
       const firstBytes = await zipOf("Trip _chat.txt", ANDROID_GROUP_SAMPLE, false);
       const secondBytes = await zipOf("Other _chat.txt", IOS_DIRECT_SAMPLE, false);
       await state().importFiles([asFile(firstBytes, "persisted.zip")]);
+      expect(await state().saveOnDevice(state().activeArchiveId!)).toBe(true);
       const persisted = state().archives.find((archive) => archive.status === "imported")!;
       await state().importFiles([asFile(secondBytes, "memory.zip")], { append: true });
       idb.failWrites("QuotaExceededError");
       await state().removeArchive(persisted.id);
-      expect(state().archives.some((archive) => archive.id === persisted.id)).toBe(false);
+      expect(state().archives.some((archive) => archive.id === persisted.id)).toBe(true);
+      expect(state().fileByArchive[persisted.id]).toBeDefined();
       expect(state().persistedArchiveId).toBe(persisted.id);
       expect(state().storageNote).toMatch(/Could not remove the stored archive/);
       expect((await loadArchive())?.archiveId).toBe(persisted.id);

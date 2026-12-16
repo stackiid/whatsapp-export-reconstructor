@@ -50,7 +50,7 @@ describe("export screen: redaction and documentation", () => {
   it("marks records for text removal in the session only, and never stores them", async () => {
     const idb = installFakeIndexedDb();
     try {
-      await state().setStorageMode("indexeddb");
+      expect(await state().saveOnDevice(state().activeArchiveId!)).toBe(true);
       const doc = state().conversations[0];
       state().toggleRedactMessage(doc.messages[1].id);
       state().toggleRedactMessage(doc.messages[2].id);

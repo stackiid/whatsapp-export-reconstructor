@@ -42,7 +42,9 @@ interface JSZipInternalData {
   crc32?: number;
 }
 interface JSZipStreamLike<T> {
-  on(event: "data" | "end" | "error", cb: (value: T) => void): JSZipStreamLike<T>;
+  on(event: "data", cb: (value: T) => void): JSZipStreamLike<T>;
+  on(event: "end", cb: () => void): JSZipStreamLike<T>;
+  on(event: "error", cb: (error: Error) => void): JSZipStreamLike<T>;
   pause(): void;
   resume(): void;
 }
@@ -89,67 +91,56 @@ export function extensionOf(name: string): string {
   return base.slice(idx + 1).toLowerCase();
 }
 
-/** Read only the leading bytes of an entry so inventory sniffing stays cheap. */
-export async function sniffHeader(zip: JSZip, path: string, want = MIN_SNIFF_BYTES): Promise<Uint8Array | null> {
-  const entry = zip.file(path);
-  if (!entry) return null;
-  const sizes = internalSizes(entry);
-  const uncompressed = sizes.uncompressed ?? 0;
-
-  if (uncompressed > 0 && uncompressed <= want * 64) {
-    try {
-      const full = await entry.async("uint8array");
-      return full.subarray(0, want);
-    } catch {
-      return null;
-    }
-  }
-
-  // Stream and stop as soon as the header bytes arrive; avoids decompressing
-  // hundreds of megabytes just to identify a file type.
-  return await new Promise<Uint8Array | null>((resolve) => {
-    let settled = false;
+/** Each inspected file reserves its declared bytes once in the tree-wide total.
+ * Never accept a stream that exceeds its reservation or the caller's smaller cap.
+ * Header reads stop at the first usable prefix and never accumulate a whole file. */
+export function readEntry(
+  entry: JSZip.JSZipObject, limit: number, options: {
+    shouldCancel?: () => boolean;
+    signal?: AbortSignal;
+    prefix?: number;
+  } = {},
+): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const stream = (entry as unknown as JSZipObjectWithInternal).internalStream?.("uint8array");
+    if (!stream) return reject(new ArchiveError("corrupt-archive", "Could not read the selected file."));
     const chunks: Uint8Array[] = [];
     let total = 0;
-    // DOM and Node typings disagree about the timer handle type; the value is
-    // only ever passed back to clearTimeout, so it is kept opaque.
-    let timer: number | undefined;
-    const finish = (value: Uint8Array | null) => {
+    let settled = false;
+    const stop = (error?: Error) => {
       if (settled) return;
       settled = true;
-      if (timer !== undefined) clearTimeout(timer);
-      try {
-        stream.pause();
-      } catch {
-        /* stream already closed */
-      }
-      resolve(value);
+      options.signal?.removeEventListener("abort", abort);
+      stream.pause();
+      if (error) reject(error);
+      else resolve(concat(chunks, total));
     };
-    const internal = entry as unknown as JSZipObjectWithInternal;
-    let stream: JSZipStreamLike<Uint8Array>;
-    try {
-      if (!internal.internalStream) {
-        resolve(null);
+    const abort = () => stop(new ArchiveError("cancelled", "Import cancelled."));
+    if (options.signal?.aborted || options.shouldCancel?.()) return abort();
+    options.signal?.addEventListener("abort", abort, { once: true });
+    stream.on("data", (chunk) => {
+      if (settled) return;
+      if (options.shouldCancel?.()) return abort();
+      if (total + chunk.length > limit) {
+        stop(new ArchiveError("decompression-limit", "Expanded file exceeded its reserved byte limit."));
         return;
       }
-      stream = internal.internalStream("uint8array");
-    } catch {
-      resolve(null);
-      return;
-    }
-    timer = setTimeout(() => {
-      if (chunks.length === 0) finish(null);
-      else finish(concat(chunks, total).subarray(0, want));
-    }, 4000) as unknown as number;
-    stream.on("data", (chunk: Uint8Array) => {
-      chunks.push(chunk);
-      total += chunk.length;
-      if (total >= want) finish(concat(chunks, total).subarray(0, want));
+      const part = options.prefix ? chunk.subarray(0, options.prefix - total) : chunk;
+      chunks.push(part);
+      total += part.length;
+      if (options.prefix && total >= options.prefix) stop();
     });
-    stream.on("error", () => finish(chunks.length ? concat(chunks, total).subarray(0, want) : null));
-    stream.on("end", () => finish(chunks.length ? concat(chunks, total).subarray(0, want) : null));
+    stream.on("error", (error) => stop(new ArchiveError("corrupt-archive", error.message)));
+    stream.on("end", () => stop());
     stream.resume();
   });
+}
+
+export async function sniffHeader(zip: JSZip, path: string, want = MIN_SNIFF_BYTES, options: InspectOptions = {}): Promise<Uint8Array | null> {
+  const entry = zip.file(path);
+  if (!entry) return null;
+  const size = internalSizes(entry).uncompressed ?? DEFAULT_LIMITS.maxEntryUncompressedBytes;
+  return readEntry(entry, size, { ...options, prefix: want });
 }
 
 function concat(chunks: Uint8Array[], total: number): Uint8Array {
@@ -177,7 +168,10 @@ export interface InspectOptions {
   /** Scopes entry ids so several archives can coexist in one session. */
   archiveId?: string;
   limits?: ResourceLimits;
-  onEntryProgress?: (done: number, total: number) => void;
+  /** Only the visited count is known until all nested directories have been seen. */
+  onEntryProgress?: (done: number) => void;
+  bytes?: Uint8Array;
+  signal?: AbortSignal;
   shouldCancel?: () => boolean;
 }
 
@@ -200,16 +194,18 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
       `Archive is ${formatBytes(file.size)} but this device profile allows up to ${formatBytes(limits.maxArchiveBytes)}. Raise the limit in Settings or import a smaller export.`,
     );
   }
-  if (!(await readZipSignature(file))) {
+  if (options.signal?.aborted || options.shouldCancel?.()) throw new ArchiveError("cancelled", "Import cancelled.");
+  const head = options.bytes;
+  if (head ? !(head[0] === 0x50 && head[1] === 0x4b && [3, 5, 7].includes(head[2])) : !(await readZipSignature(file))) {
     throw new ArchiveError(
       "not-a-zip",
-      "The selected file is not a ZIP archive. WhatsApp exports a chat as a .zip file; if you have an uncompressed folder, zip it first.",
+      "Choose a WhatsApp export ZIP or its conversation TXT file.",
     );
   }
 
   let root: JSZip;
   try {
-    root = await JSZip.loadAsync(file, { checkCRC32: false });
+    root = await JSZip.loadAsync(options.bytes ?? file, { checkCRC32: false });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (/password|encrypted/i.test(message)) {
@@ -234,7 +230,7 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
   const countsByPath = new Map<string, number>();
 
   while (queue.length > 0) {
-    if (options.shouldCancel?.()) throw new ArchiveError("cancelled", "Import cancelled by user.");
+    if (options.signal?.aborted || options.shouldCancel?.()) throw new ArchiveError("cancelled", "Import cancelled by user.");
     const { zip, containerPath, depth } = queue.shift()!;
     maxDepth = Math.max(maxDepth, depth);
 
@@ -251,12 +247,12 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
     }
 
     for (const entry of pending) {
-      if (options.shouldCancel?.()) throw new ArchiveError("cancelled", "Import cancelled by user.");
+      if (options.signal?.aborted || options.shouldCancel?.()) throw new ArchiveError("cancelled", "Import cancelled by user.");
       if (entries.length >= limits.maxEntries) break;
 
       const logicalPath = containerPath ? `${containerPath}//${entry.name}` : entry.name;
       const flags: EntryFlag[] = [];
-      const unsafe = isUnsafePath(entry.name);
+      const unsafe = isUnsafePath(entry.name) || isUnsafePath(entry.unsafeOriginalName ?? entry.name);
       if (unsafe) {
         flags.push("path-traversal");
         globalFlags.add("path-traversal");
@@ -266,8 +262,13 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
       const sizes = internalSizes(entry);
       const uncompressed = sizes.uncompressed;
       const compressed = sizes.compressed ?? entry.name.length;
-      const ratio = uncompressed && compressed > 0 ? uncompressed / compressed : undefined;
+      const ratio = uncompressed ? (compressed > 0 ? uncompressed / compressed : Infinity) : undefined;
 
+      if (uncompressed === undefined || !Number.isSafeInteger(uncompressed) || uncompressed < 0) {
+        flags.push("not-extracted");
+        globalFlags.add("not-extracted");
+        violations.push(`Skipped a file with no reliable expanded size: ${safeBasename(entry.name)}`);
+      }
       if (uncompressed !== undefined && uncompressed > limits.maxEntryUncompressedBytes) {
         flags.push("oversized-entry");
         globalFlags.add("oversized-entry");
@@ -282,7 +283,7 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
           `Compression ratio ${Math.round(ratio)}:1 looks like a decompression bomb and was not extracted: ${safeBasename(entry.name)}`,
         );
       }
-      if (uncompressed !== undefined) {
+      if (uncompressed !== undefined && uncompressed >= 0) {
         totalUncompressed += uncompressed;
         if (totalUncompressed > limits.maxTotalUncompressedBytes && !flags.includes("not-extracted")) {
           flags.push("not-extracted");
@@ -300,11 +301,25 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
       else if (ext === "txt") kind = "text";
       else if (category) kind = "media";
 
+      if ((kind === "text" && (uncompressed ?? 0) > limits.maxTextBytes) ||
+          (kind === "archive" && (uncompressed ?? 0) > limits.maxArchiveBytes)) {
+        flags.push("oversized-entry");
+        globalFlags.add("oversized-entry");
+        violations.push(`Skipped ${name} because it exceeds the ${kind} limit.`);
+      }
       let signatureVerified = false;
       const blocked = flags.includes("path-traversal") || flags.includes("not-extracted") || flags.includes("oversized-entry") || flags.includes("suspicious-ratio");
 
       if (!blocked) {
-        const header = await sniffHeader(zip, entry.name);
+        let header: Uint8Array | null = null;
+        try {
+          header = await sniffHeader(zip, entry.name, MIN_SNIFF_BYTES, options);
+        } catch (err) {
+          if (err instanceof ArchiveError && err.code === "cancelled") throw err;
+          flags.push("unreadable");
+          globalFlags.add("unreadable");
+          violations.push(`Could not read ${name} within the extraction limits.`);
+        }
         if (header && header.length > 0) {
           const sig = detectSignature(header);
           if (sig.mime) {
@@ -339,6 +354,11 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
         }
       }
 
+      if (blocked || flags.includes("unreadable") || (kind === "text" && (uncompressed ?? 0) > limits.maxTextBytes) ||
+          (kind === "archive" && (uncompressed ?? 0) > limits.maxArchiveBytes)) {
+        if (!flags.includes("not-extracted")) flags.push("not-extracted");
+        globalFlags.add("not-extracted");
+      }
       const record: ArchiveEntry = {
         id: stableId(options.archiveId ? `${options.archiveId}::${logicalPath}` : logicalPath),
         archiveId: options.archiveId,
@@ -368,9 +388,9 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
       }
       entries.push(record);
       processed += 1;
-      options.onEntryProgress?.(processed, pending.length);
+      options.onEntryProgress?.(processed);
 
-      if (kind === "archive" && !blocked) {
+      if (kind === "archive" && !flags.includes("not-extracted")) {
         if (depth + 1 > limits.maxNestingDepth) {
           violations.push(`Nested archive skipped (depth limit ${limits.maxNestingDepth}): ${truncateMiddle(logicalPath, 80)}`);
           continue;
@@ -379,8 +399,12 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
           violations.push(`Nested archive skipped (size limit): ${truncateMiddle(logicalPath, 80)}`);
           continue;
         }
+        if (entries.length >= limits.maxEntries) {
+          violations.push("Entry limit reached before opening a nested archive.");
+          continue;
+        }
         try {
-          const bytes = await zip.file(entry.name)?.async("uint8array");
+          const bytes = await readEntry(entry, uncompressed ?? 0, options);
           if (bytes) {
             const inner = await JSZip.loadAsync(bytes);
             zips.set(logicalPath, inner);
@@ -392,6 +416,7 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
             queue.push({ zip: inner, containerPath: logicalPath, depth: depth + 1 });
           }
         } catch (err) {
+          if (err instanceof ArchiveError && err.code === "cancelled") throw err;
           const message = err instanceof Error ? err.message : String(err);
           violations.push(`Nested archive could not be opened (${truncateMiddle(message, 120)}): ${safeBasename(entry.name)}`);
         }
@@ -414,8 +439,8 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
     nestedArchives: nested,
     maxDepthReached: maxDepth,
     totalUncompressedBytes: totalUncompressed,
-    textEntries: entries.filter((e) => e.kind === "text" && !e.flags.includes("path-traversal")),
-    mediaEntries: entries.filter((e) => (e.kind === "media" || e.kind === "unknown") && !e.flags.includes("path-traversal") && e.extension !== "zip"),
+    textEntries: entries.filter((e) => e.kind === "text" && !e.flags.includes("not-extracted")),
+    mediaEntries: entries.filter((e) => (e.kind === "media" || e.kind === "unknown") && !e.flags.includes("not-extracted") && e.extension !== "zip"),
     rejectedEntries: entries.filter((e) => e.flags.includes("path-traversal") || e.flags.includes("not-extracted")),
     flags: [...globalFlags],
     limitsApplied: limits,
@@ -424,6 +449,7 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
     duplicateContent: findDuplicateContent(entries),
   };
 
+  if (options.signal?.aborted || options.shouldCancel?.()) throw new ArchiveError("cancelled", "Import cancelled.");
   return { inventory, zips };
 }
 

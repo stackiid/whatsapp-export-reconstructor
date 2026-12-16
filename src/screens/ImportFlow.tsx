@@ -1,3 +1,4 @@
+import { SourceControls } from "@/components/SourceControls";
 import { useMemo, useState } from "react";
 import { cn } from "@/utils/cn";
 import { formatDateOrder, formatPlatform, useApp, type ArchiveRecord } from "@/store";
@@ -61,8 +62,10 @@ export function ImportingView() {
   const failure = useApp((s) => s.failure);
   const setScreen = useApp((s) => s.setScreen);
   const clearSession = useApp((s) => s.clearSession);
-  const file = useApp((s) => s.file);
-  const importFile = useApp((s) => s.importFile);
+  const attempts = useApp((s) => s.archives);
+  const remove = useApp((s) => s.removeArchive);
+  const retry = useApp((s) => s.retryImport);
+  const failed = attempts.find((a) => a.failure === failure && a.retry);
   const batch = useApp((s) => s.batch);
 
   const active = stages.find((s) => s.status === "active");
@@ -71,7 +74,7 @@ export function ImportingView() {
   return (
     <div>
       <FlowHeader
-        title={batch && batch.total > 1 ? `Importing archive ${batch.index + 1} of ${batch.total}` : "Importing archive"}
+        title={batch && batch.total > 1 ? `Opening file ${batch.index + 1} of ${batch.total}` : "Opening file"}
         subtitle={fileName || undefined}
       />
       <p className="sr-only" role="status" aria-live="polite">
@@ -80,14 +83,17 @@ export function ImportingView() {
 
       <main className="mx-auto max-w-[720px] px-4 py-6">
         {failure ? (
+          <div className="space-y-3">
           <FailureCard
             title={failure.title}
             message={failure.message}
             hint={failure.hint}
-            onRetry={file ? () => void importFile(file) : undefined}
-            onHome={() => void clearSession()}
+            onRetry={failed ? () => void retry(failed.id) : undefined}
+            onHome={() => void clearSession({ alsoClearStorage: false })}
             onSettings={() => setScreen("settings")}
           />
+          {attempts.length > 1 ? <ArchivePanel archives={attempts} onRemove={remove} /> : null}
+          </div>
         ) : (
           <div className="card p-5 sm:p-6">
             <div className="flex items-center gap-3">
@@ -97,7 +103,7 @@ export function ImportingView() {
                 <div className="truncate text-[12px] text-[var(--text-3)]">{active?.detail ?? "Preparing results"}</div>
               </div>
               <button type="button" className="btn btn-ghost btn-sm" onClick={cancelImport} disabled={!importing}>
-                Cancel
+                {batch && batch.total > 1 ? "Cancel this file" : "Cancel"}
               </button>
             </div>
 
@@ -145,8 +151,7 @@ export function ImportingView() {
                 <IconShield size={16} />
               </span>
               <p className="text-[12px] leading-snug text-[var(--text-3)]">
-                Decompression is bounded: entry counts, per-file size, total size, compression ratio and nesting depth are checked before anything is
-                extracted. Cancelling releases what has been read so far.
+                Cancel stops the current file and keeps completed chats. Any remaining files will open in order.
               </p>
             </div>
           </div>
@@ -191,7 +196,7 @@ export function FailureCard({
           </Callout>
         ) : null}
         <p className="mt-4 text-[12px] leading-snug text-[var(--text-3)]">
-          Your data: nothing was written to storage and no object URL was kept. Any partially read bytes are released with this screen.
+          Your saved copy is unchanged. The selected file stays available for retry until you return to import.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {onRetry ? (
@@ -619,7 +624,6 @@ export function LibraryView() {
   const conversations = useApp((s) => s.conversations);
   const setActiveConversation = useApp((s) => s.setActiveConversation);
   const setScreen = useApp((s) => s.setScreen);
-  const clearSession = useApp((s) => s.clearSession);
   const inventory = useApp((s) => s.inventory);
   const archives = useApp((s) => s.archives);
   const removeArchive = useApp((s) => s.removeArchive);
@@ -769,10 +773,10 @@ export function LibraryView() {
             <IconChart size={16} /> Analytics
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => setScreen("landing")}>
-            <IconUpload size={16} /> Import another archive
+            <IconUpload size={16} /> Open another ZIP or TXT
           </button>
-          <button type="button" className="btn btn-danger" onClick={() => void clearSession()}>
-            <IconClose size={16} /> Clear session
+          <button type="button" className="btn btn-outline" onClick={() => setScreen("settings")}>
+            Manage local data
           </button>
         </div>
         {inventory ? (
@@ -810,6 +814,7 @@ function saveReport(record: ArchiveRecord, format: "json" | "txt") {
 }
 
 export function ArchivePanel({ archives, onRemove }: { archives: ArchiveRecord[]; onRemove: (id: string) => void }) {
+  const retry = useApp((s) => s.retryImport);
   if (archives.length === 0) return null;
   return (
     <section className="card p-4" aria-labelledby="archives-heading">
@@ -849,10 +854,14 @@ export function ArchivePanel({ archives, onRemove }: { archives: ArchiveRecord[]
               </>
             ) : null}
             {a.status === "imported" ? (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onRemove(a.id)} aria-label={`Remove ${a.fileName} from this session`}>
-                Remove
-              </button>
-            ) : null}
+              <SourceControls source={a} onRemove={onRemove} />
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                {a.retry ? <button type="button" className="btn btn-outline btn-sm" onClick={() => void retry(a.id)} aria-label={`Retry ${a.fileName}`}>Retry</button> : null}
+                <button type="button" className="btn btn-ghost btn-sm" aria-label={`Dismiss ${a.fileName}`} onClick={() => onRemove(a.id)}>Dismiss</button>
+              </div>
+            )}
+            {a.failure ? <p className="hint basis-full">{a.failure.message} {a.failure.hint}</p> : null}
           </li>
         ))}
       </ul>
