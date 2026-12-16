@@ -24,7 +24,7 @@ const MAX_BUBBLE_WIDTH_RATIO = 0.78;
  */
 export function stripXmlInvalid(value: string): string {
   return value
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
+    .replace(/[^\t\n\r\u0020-\ufffd]/g, "")
     .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd");
 }
 

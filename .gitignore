@@ -2,6 +2,8 @@
 node_modules/
 dist/
 dist-ssr/
+dist-subpath/
+playwright/.cache/
 *.local
 
 # Private chat data must never be committed.

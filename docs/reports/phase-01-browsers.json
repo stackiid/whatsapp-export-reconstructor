@@ -1,0 +1,126 @@
+{
+  "date": "2026-12-14",
+  "environment": "Linux x64, Playwright 1.65.0, production preview, localhost /, one worker, fresh browser contexts, no throttling, synthetic input",
+  "versions": {
+    "chromium": "158.0.8127.0",
+    "firefox": "159.0",
+    "webkit": "27.2"
+  },
+  "profiles": {
+    "mobile-chrome": "Pixel 7 emulation",
+    "mobile-safari": "iPhone 13 emulation"
+  },
+  "definitions": {
+    "loadMs": "navigation start through loadEventEnd",
+    "readyMs": "navigation start through observed heading and font readiness",
+    "fonts": "number of matching local font faces loaded for the test text",
+    "importMs": "before setting input files through visible first record and 1,000-record summary"
+  },
+  "samples": [
+    {
+      "profile": "mobile-chrome",
+      "loadMs": 113,
+      "readyMs": 274,
+      "fonts": 1,
+      "importMs": 212
+    },
+    {
+      "profile": "mobile-chrome",
+      "loadMs": 155,
+      "readyMs": 355,
+      "fonts": 1,
+      "importMs": 246
+    },
+    {
+      "profile": "mobile-chrome",
+      "loadMs": 122,
+      "readyMs": 296,
+      "fonts": 1,
+      "importMs": 301
+    },
+    {
+      "profile": "mobile-safari",
+      "loadMs": 142,
+      "readyMs": 447,
+      "fonts": 1,
+      "importMs": 455
+    },
+    {
+      "profile": "mobile-safari",
+      "loadMs": 104,
+      "readyMs": 376,
+      "fonts": 1,
+      "importMs": 504
+    },
+    {
+      "profile": "mobile-safari",
+      "loadMs": 130,
+      "readyMs": 417,
+      "fonts": 1,
+      "importMs": 571
+    },
+    {
+      "profile": "desktop-chrome",
+      "loadMs": 92,
+      "readyMs": 259,
+      "fonts": 1,
+      "importMs": 274
+    },
+    {
+      "profile": "desktop-chrome",
+      "loadMs": 145,
+      "readyMs": 300,
+      "fonts": 1,
+      "importMs": 261
+    },
+    {
+      "profile": "desktop-chrome",
+      "loadMs": 110,
+      "readyMs": 339,
+      "fonts": 1,
+      "importMs": 209
+    },
+    {
+      "profile": "desktop-firefox",
+      "loadMs": 238,
+      "readyMs": 484,
+      "fonts": 1,
+      "importMs": 595
+    },
+    {
+      "profile": "desktop-firefox",
+      "loadMs": 274,
+      "readyMs": 488,
+      "fonts": 1,
+      "importMs": 622
+    },
+    {
+      "profile": "desktop-firefox",
+      "loadMs": 322,
+      "readyMs": 570,
+      "fonts": 1,
+      "importMs": 419
+    },
+    {
+      "profile": "desktop-webkit",
+      "loadMs": 117,
+      "readyMs": 410,
+      "fonts": 1,
+      "importMs": 403
+    },
+    {
+      "profile": "desktop-webkit",
+      "loadMs": 103,
+      "readyMs": 424,
+      "fonts": 1,
+      "importMs": 395
+    },
+    {
+      "profile": "desktop-webkit",
+      "loadMs": 96,
+      "readyMs": 432,
+      "fonts": 1,
+      "importMs": 336
+    }
+  ]
+}

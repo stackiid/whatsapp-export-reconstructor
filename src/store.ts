@@ -187,7 +187,7 @@ interface AppState extends SessionData {
   initializeStoragePreference: () => Promise<void>;
   importFile: (file: File) => Promise<void>;
   importFiles: (files: File[], options?: { append?: boolean; archiveId?: string; archiveIds?: string[]; preferredArchiveId?: string; preferredConversationId?: string; preserveOverrides?: boolean }) => Promise<void>;
-  removeArchive: (archiveId: string) => void;
+  removeArchive: (archiveId: string) => Promise<void>;
   reparse: () => Promise<void>;
   cancelImport: () => void;
   restoreStored: () => Promise<boolean>;
@@ -229,6 +229,7 @@ export const useApp = create<AppState>()((set, get) => ({
   appearance: "faithful",
   storageMode: "memory",
   storageAvailable: false,
+  storagePreferenceReady: false,
   storageNote: null,
   persistedArchiveId: null,
   limits: DEFAULT_LIMITS,
@@ -668,7 +669,7 @@ export const useApp = create<AppState>()((set, get) => ({
     });
   },
 
-  removeArchive: (archiveId) => {
+  removeArchive: async (archiveId) => {
     const state = get();
     const record = state.archives.find((archive) => archive.id === archiveId);
     if (!record) return;
@@ -696,12 +697,6 @@ export const useApp = create<AppState>()((set, get) => ({
     const selectedInventory = nextArchiveId ? inventoriesByArchive[nextArchiveId] ?? null : null;
     const selectedTimings = nextArchiveId ? timingsByArchive[nextArchiveId] ?? null : null;
     const importedArchives = archives.filter((archive) => archive.status === "imported");
-    if (state.storageMode === "indexeddb") {
-      void removeStoredArchive(archiveId).then((result) => {
-        if (!result.ok) set({ storageNote: `Could not remove the stored archive: ${result.error ?? "unknown error"}` });
-        else if (result.removed) set({ persistedArchiveId: null, storageNote: "The removed archive was also deleted from IndexedDB. Remaining archives are in memory." });
-      });
-    }
     set({
       marks,
       conversations,
@@ -725,8 +720,23 @@ export const useApp = create<AppState>()((set, get) => ({
       screen: state.screen === "conversation" && state.activeConversationId && gone.has(state.activeConversationId) ? "library" : state.screen,
       toast: { text: `Removed ${record.fileName} from this session.`, tone: "ok" },
     });
-    if (importedArchives.length === 0) void get().clearSession({ alsoClearStorage: state.storageMode === "indexeddb" });
-    else persistMarks(get);
+    if (importedArchives.length === 0) {
+      await get().clearSession({ alsoClearStorage: state.storageMode === "indexeddb" });
+      return;
+    }
+    if (state.storageMode !== "indexeddb") return;
+    // Keep any failed archive deletion visible even if writing marks fails too.
+    const [result, marksSaved] = await Promise.all([removeStoredArchive(archiveId), saveState("marks", marks)]);
+    if (get().storageMode !== "indexeddb") return;
+    const marksError = marksSaved ? "" : "Reader marks could not be saved to browser storage.";
+    if (!result.ok) {
+      const message = `Could not remove the stored archive: ${result.error ?? "unknown error"}`;
+      set({ storageNote: [message, marksError].filter(Boolean).join(" "), toast: { text: message, tone: "danger" } });
+    } else if (result.removed && get().persistedArchiveId === archiveId) {
+      set({ persistedArchiveId: null, storageNote: marksError || "The removed archive was also deleted from IndexedDB. Remaining archives are in memory." });
+    } else if (marksError) {
+      setStorageFailure(get, marksError);
+    }
   },
 
   reparse: async () => {

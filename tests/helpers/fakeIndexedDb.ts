@@ -1,7 +1,7 @@
 /**
  * Minimal in-memory IndexedDB double for testing src/core/storage.ts in Node.
  * It supports exactly what that module uses: open with upgrade, object stores,
- * transactions over one or several stores, put/get/clear, and simulated write failure.
+ * transactions over one or several stores, put/get/delete/clear, and simulated write failure.
  * It is NOT a conformance implementation; real-browser behavior stays unverified.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -37,16 +37,21 @@ export function installFakeIndexedDb(): FakeIdb {
             if (mode !== "readwrite") throw new Error("ReadOnlyError");
             writes.push(() => store.set(key, value));
           },
+          delete: (key: string) => {
+            if (mode !== "readwrite") throw new Error("ReadOnlyError");
+            writes.push(() => store.delete(key));
+          },
           clear: () => {
             if (mode !== "readwrite") throw new Error("ReadOnlyError");
             writes.push(() => store.clear());
           },
           get: (key: string) => {
             const req: any = { result: undefined, error: null };
-            setTimeout(() => {
+            // A success handler may enqueue a write before this transaction commits.
+            queueMicrotask(() => {
               req.result = store.get(key);
               req.onsuccess?.();
-            }, 0);
+            });
             return req;
           },
         };

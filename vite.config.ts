@@ -14,7 +14,7 @@ const base = process.env.VITE_BASE_PATH ?? (process.env.GITHUB_ACTIONS && reposi
 
 export default defineConfig({
   base,
-  plugins: [react(), tailwindcss(), viteSingleFile()],
+  plugins: [react(), tailwindcss(), viteSingleFile({ overrideConfig: { base } })],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

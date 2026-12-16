@@ -267,8 +267,8 @@ describe("library rows, sorting and filtering", () => {
     const before = rows.map((r) => r.conversationId);
     expect(sortRows(rows, "message-count")[0].conversationId).toBe(a.id);
     expect(sortRows(rows, "import-date")[0].conversationId).toBe(b.id);
-    expect(sortRows(rows, "platform").map((r) => r.platform)).toEqual([...rows.map((r) => r.platform)].sort());
-    expect(sortRows(rows, "name").map((r) => r.title)).toEqual([...rows.map((r) => r.title)].sort(new Intl.Collator(undefined, { sensitivity: "base", numeric: true }).compare));
+    expect(sortRows(rows, "platform").map((r) => r.platform)).toEqual(rows.map((r) => r.platform).sort());
+    expect(sortRows(rows, "name").map((r) => r.title)).toEqual(rows.map((r) => r.title).sort(new Intl.Collator(undefined, { sensitivity: "base", numeric: true }).compare));
     expect(rows.map((r) => r.conversationId)).toEqual(before);
     expect(sortRows(rows, "name").map((r) => r.conversationId)).toEqual(sortRows([...rows].reverse(), "name").map((r) => r.conversationId));
   });

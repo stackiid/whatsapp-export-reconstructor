@@ -26,7 +26,7 @@ export function findPhones(text: string): Range[] {
     const digits = value.replace(/\D/g, "").length;
     if (digits < 7 || digits > 15) continue;
     if (DATE_INSIDE.test(value)) continue;
-    if (COMPACT_DATE.test(value.replace(/\D/g, "")) && !/[\s()+\-]/.test(value)) continue;
+    if (COMPACT_DATE.test(value.replace(/\D/g, "")) && !/[\s()+-]/.test(value)) continue;
     const start = match.index ?? 0;
     // Trim trailing separators the pattern may have kept around a closing parenthesis.
     out.push([start, start + value.length]);

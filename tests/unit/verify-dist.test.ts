@@ -7,7 +7,7 @@ const os: any = (globalThis as any).process.getBuiltinModule("node:os");
 
 function dist(files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dist-"));
-  for (const [name, content] of Object.entries(files)) {
+  for (const [name, content] of Object.entries({ "assets/a.js": "", "icon.svg": "<svg/>", ...files })) {
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     fs.writeFileSync(path.join(dir, name), content);
   }
@@ -22,8 +22,19 @@ describe("verify-dist", () => {
     const d = dist({ "index.html": GOOD_INDEX, "404.html": "<html></html>", "manifest.webmanifest": GOOD_MANIFEST, "assets/a.js": 'console.log("hi");' });
     const r = scanDist(d);
     expect(r.errors).toEqual([]);
-    expect(r.files).toBe(4);
-    expect(r.info.join(" ")).toMatch(/4 file\(s\)/);
+    expect(r.files).toBe(5);
+    expect(r.info.join(" ")).toMatch(/5 file\(s\)/);
+  });
+
+  it("fails on missing local scripts, social images and manifest icons under a project base", () => {
+    const d = dist({
+      "index.html": GOOD_INDEX.replace("a.js", "absent.js?v=2").replace("</head>", '<meta property="og:image" content="./preview.png"></head>'),
+      "manifest.webmanifest": GOOD_MANIFEST.replace("icon.svg", "logo.svg"),
+    });
+    const result = scanDist(d, { expectBase: "/repo/" });
+    expect(result.errors).toHaveLength(3);
+    expect(result.errors.join()).toMatch(/absent.js.*preview.png|preview.png.*absent.js/);
+    expect(result.errors.join()).toContain("logo.svg");
   });
 
   it("fails when index.html is missing", () => {

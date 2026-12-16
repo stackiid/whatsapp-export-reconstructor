@@ -1,0 +1,38 @@
+name: Validate project
+
+on:
+  push:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Test production at root
+        run: npm run test:e2e -- --workers=2
+      - name: Test production at the Pages project path
+        env:
+          VITE_TEST_BASE_PATH: /${{ github.event.repository.name }}/
+        run: npm run test:e2e:subpath
+      - name: Reject unfinished deployment placeholders before release
+        if: github.event_name == 'workflow_dispatch'
+        run: npm run verify:dist -- dist-subpath --base=/${{ github.event.repository.name }}/ --release
+      # Only the explicit publishing workflow consumes the tested project directory.
+      - name: Package tested files for the approved deployment
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-subpath

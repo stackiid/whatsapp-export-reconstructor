@@ -2,7 +2,7 @@
 /**
  * Post-build verification of dist/ for a static, no-network, subpath-safe deployment.
  *
- *   npm run build            # for a project page: npx vite build --base=/<repository>/
+ *   npm run build            # project page: VITE_BASE_PATH=/my-repo/ npm run build
  *   npm run verify:dist      # exits non-zero when an error is found
  *
  * What it can and cannot tell you:
@@ -114,11 +114,39 @@ export function scanDist(dist, options = {}) {
   if (!/<html[^>]*\slang=/.test(index)) errors.push("index.html: <html> has no lang attribute.");
   if (!/name="viewport"/.test(index)) errors.push("index.html: no viewport meta tag.");
 
+  // Check declared files, ignoring the inlined JavaScript and data-encoded assets.
+  const servedAt = new URL(base ?? "/", "https://local.invalid");
+  const paths = new Set(sizes.map(({ file }) => file));
+  function checkAsset(owner, ref) {
+    if (/^(?:data:|#|https?:|\/\/)/i.test(ref)) return;
+    let resource;
+    try {
+      const url = new URL(ref, servedAt);
+      if (url.origin !== servedAt.origin || !url.pathname.startsWith(servedAt.pathname)) {
+        errors.push(`${owner}: asset outside the configured base: ${ref}`);
+        return;
+      }
+      resource = decodeURIComponent(url.pathname.slice(servedAt.pathname.length));
+    } catch {
+      errors.push(`${owner}: invalid asset reference ${ref}`);
+      return;
+    }
+    if (!paths.has(resource)) errors.push(`${owner}: missing local asset ${ref}`);
+  }
+  const markup = index.replace(/<!--[\s\S]*?-->/g, "").replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, "$1");
+  for (const [tag] of markup.matchAll(/<(?:img|link|script|source|meta)\b[^>]*>/gi)) {
+    if (/^<meta/i.test(tag) && !/(?:og:image|twitter:image)["']/i.test(tag)) continue;
+    const ref = tag.match(/\s(?:src|href|content)=["']([^"']+)["']/i)?.[1];
+    if (ref) checkAsset("index.html", ref);
+  }
   const manifestPath = path.join(dist, "manifest.webmanifest");
   if (fs.existsSync(manifestPath)) {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     for (const key of ["start_url", "scope"]) if (typeof manifest[key] === "string" && manifest[key].startsWith("/")) errors.push(`manifest.webmanifest: ${key} "${manifest[key]}" is root-absolute and breaks under a subpath.`);
-    for (const icon of manifest.icons ?? []) if (String(icon.src).startsWith("/")) errors.push(`manifest.webmanifest: icon "${icon.src}" is root-absolute and breaks under a subpath.`);
+    for (const icon of manifest.icons ?? []) {
+      if (String(icon.src).startsWith("/")) errors.push(`manifest.webmanifest: icon "${icon.src}" is root-absolute and breaks under a subpath.`);
+      else checkAsset("manifest.webmanifest", icon.src);
+    }
   } else warnings.push("manifest.webmanifest is not in dist.");
 
   if (!fs.existsSync(path.join(dist, "404.html"))) warnings.push("404.html is not in dist. GitHub Pages will show its own 404 page.");
@@ -135,6 +163,9 @@ if (invokedDirectly) {
   const dist = args.find((a) => !a.startsWith("--")) ?? "dist";
   const baseArg = args.find((a) => a.startsWith("--base="))?.slice(7);
   const result = scanDist(dist, { expectBase: baseArg });
+  if (args.includes("--release")) {
+    result.errors.push(...result.warnings.filter((line) => line.includes("unreplaced deployment placeholder")));
+  }
   for (const line of result.info) console.log(`info    ${line}`);
   for (const [i, f] of result.largest.entries()) console.log(`info    largest ${i + 1}: ${f.file} ${f.bytes} bytes`);
   for (const line of result.warnings) console.log(`warning ${line}`);

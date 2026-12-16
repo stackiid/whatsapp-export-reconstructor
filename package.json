@@ -12,13 +12,17 @@
     "lint": "oxlint src tests --config oxlint.json",
     "test:e2e": "playwright test tests/e2e",
     "verify:dist": "node scripts/verify-dist.mjs",
-    "test:e2e:subpath": "playwright test tests/e2e -c playwright.subpath.config.ts"
+    "test:e2e:subpath": "playwright test tests/e2e -c playwright.subpath.config.ts",
+    "notices": "node scripts/notices.mjs --write",
+    "verify:notices": "node scripts/notices.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run verify:notices && npm run build && npm run verify:dist -- dist",
+    "test:bench": "vitest run tests/perf --testTimeout=120000"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "5.2.10",
     "@fortawesome/fontawesome-svg-core": "6.7.2",
     "@fortawesome/free-solid-svg-icons": "6.7.2",
-    "@fortawesome/react-fontawesome": "0.2.2",
+    "@fortawesome/react-fontawesome": "3.1.1",
     "clsx": "2.1.1",
     "jszip": "^3.10.2",
     "react": "19.2.6",
@@ -40,5 +44,9 @@
     "vite": "7.3.2",
     "vite-plugin-singlefile": "2.3.0",
     "vitest": "^4.1.12"
-  }
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "packageManager": "npm@10.9.11"
 }

@@ -92,10 +92,18 @@ describe("source audit: no unsafe DOM, network or navigation APIs", () => {
     expect(html).not.toMatch(/user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b/);
   });
 
-  it("the deployment workflow in the docs requests only read and Pages permissions and no secrets", () => {
-    const doc = readText("docs/deployment.md");
-    expect(doc).toMatch(/permissions:\s*\n\s*contents: read\s*\n\s*pages: write\s*\n\s*id-token: write/);
-    expect(doc).not.toMatch(/\$\{\{\s*secrets\./);
+  it("separates read-only validation from manual publication on main", () => {
+    const validate = readText(".github/workflows/validate.yml");
+    const deploy = readText(".github/workflows/deploy.yml");
+    expect(validate).toMatch(/permissions:\s*\n\s*contents: read/);
+    expect(validate).not.toMatch(/: write|deploy-pages/);
+    expect(deploy).toContain("workflow_dispatch:");
+    expect(deploy).toContain("inputs.publish && github.ref == 'refs/heads/main'");
+    expect(deploy).not.toMatch(/^\s*(?:push|pull_request):/m);
+    expect(deploy).toContain("uses: ./.github/workflows/validate.yml");
+    expect(deploy).toMatch(/permissions:\s*\n\s*pages: write\s*\n\s*id-token: write/);
+    expect(deploy.match(/: write/g)).toHaveLength(2);
+    expect(validate + deploy).not.toMatch(/\$\{\{\s*secrets\./);
   });
 });
 
@@ -160,7 +168,7 @@ describe("SVG export is well-formed text, never markup", () => {
       for (const page of result.pages) {
         expect(page.svg).not.toMatch(/<script/i);
         expect(page.svg).not.toMatch(/<[a-zA-Z][^>]*\bon\w+\s*=/);
-        expect(page.svg).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/);
+        expect(page.svg).not.toMatch(/[^\t\n\r\u0020-\ufffd]/);
         expect(page.svg).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
         // Every "<" in the document must begin a tag of the SVG vocabulary the exporter writes.
         const tags = [...page.svg.matchAll(/<\/?([a-zA-Z][\w:-]*)/g)].map((m) => m[1]);
@@ -216,7 +224,7 @@ describe("file names are safe wherever they are used", () => {
     const doc = result.conversations[0];
     const bundle = await buildZipBundle({ doc, messages: doc.messages, options: DEFAULT_EXPORT_OPTIONS, entriesById: new Map(result.inventory.entries.map((e) => [e.id, e])) });
     const out = await JSZip.loadAsync(await bundle.blob.arrayBuffer());
-    for (const n of Object.keys(out.files)) expect(n).not.toMatch(/[\u202a-\u202e\u2066-\u2069\u0000-\u001f]/);
+    for (const n of Object.keys(out.files)) expect(n).not.toMatch(/[\u202a-\u202e\u2066-\u2069\p{Cc}]/u);
     registry.revokeAll();
   });
 });
@@ -536,8 +544,7 @@ describe("local storage handling", () => {
       await new Promise((r) => setTimeout(r, 20));
       expect(Object.keys((await loadState("marks")) as object)).toContain(doc.id);
 
-      state().removeArchive(state().archives[0].id);
-      await new Promise((r) => setTimeout(r, 30));
+      await state().removeArchive(state().archives[0].id);
       expect(await loadArchive()).toBe(null);
       expect(await loadState("marks")).toBeUndefined();
       expect(await state().restoreStored()).toBe(false);

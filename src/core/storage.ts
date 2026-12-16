@@ -100,9 +100,7 @@ export async function removeStoredArchive(archiveId: string): Promise<{ ok: bool
       request.onsuccess = () => {
         const value = request.result as { archiveId?: string } | undefined;
         if (value && (value.archiveId ?? "legacy-single-archive") === archiveId) {
-          // A null sentinel is used instead of delete so this also works with
-          // the small IndexedDB test double. loadArchive treats it as empty.
-          store.put(null, KEY);
+          store.delete(KEY);
           removed = true;
         }
       };

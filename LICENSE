@@ -2,10 +2,6 @@ MIT License
 
 Copyright (c) 2026 WhatsApp Export Reconstructor contributors
 
-PLACEHOLDER: no maintainer name, legal entity or contact address has been
-supplied for this project. Replace the copyright line above with the real
-holder before public release, and have the result reviewed by the maintainer.
-
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
@@ -23,13 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party components
-
-- React (MIT), JSZip (MIT or GPL-3.0; used under MIT), Zustand (MIT),
-  Tailwind CSS (MIT), Vite (MIT), TypeScript (Apache-2.0), Vitest (MIT).
-- Fonts: IBM Plex Sans and Bricolage Grotesque, both SIL Open Font License 1.1,
-  self-hosted in src/assets/fonts and inlined into the production build.
-- Icons: hand-drawn inline SVG authored in this repository.

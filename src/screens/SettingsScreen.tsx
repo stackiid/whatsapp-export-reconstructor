@@ -360,7 +360,7 @@ export function PrivacyView() {
         items={[
           "The application source contains no configured chat-upload endpoint, remote processing integration, analytics or telemetry client. Static source inspection does not prove runtime network behavior.",
           "The app is designed to process chat content locally. A real-browser network audit must be completed for the production build before claiming that no unexpected request occurs.",
-          "The interface uses local system font stacks. It does not require a remote font service.",
+          "Figtree and Font Awesome Free icons are bundled with the app. No remote font service is required.",
         ]}
       />
 
@@ -505,12 +505,11 @@ export function AboutView() {
         ]}
       />
       <p className="mt-2 text-[12px] text-[var(--text-3)]">
-        Icons are hand-drawn inline SVG in this repository rather than an icon-font dependency, to keep the single-file build small. No icon set is
-        redistributed.
+        Font Awesome Free SVG icons by Fonticons, Inc. (CC BY 4.0). The rendering code is MIT licensed.
       </p>
 
       <H>Fonts</H>
-      <p className="text-[12px] text-[var(--text-3)]">The interface uses the operating system's local sans-serif font stack. No font files are bundled and no remote font service is required.</p>
+      <p className="text-[12px] text-[var(--text-3)]">Figtree Variable by the Figtree Project Authors is bundled under the SIL Open Font License 1.1. Other scripts and exported documents use system fallback fonts.</p>
 
       <H>Project license</H>
       <P>MIT. A copy is included in the repository as LICENSE.</P>

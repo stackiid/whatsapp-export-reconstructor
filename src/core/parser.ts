@@ -21,6 +21,7 @@ import {
   SCHEMA_VERSION,
   type AttachmentCategory,
   type ChatAttachment,
+  type ChatDocument,
   type ChatMessage,
   type ChatParticipant,
   type ConversationKind,
@@ -643,40 +644,11 @@ export function buildChatDocument(
     attachmentsAmbiguous: number;
     attachmentsUnsupported: number;
   },
-): {
-  schemaVersion: number;
-  id: string;
-  title: string;
-  kind: ConversationKind;
-  participants: ChatParticipant[];
-  messages: ChatMessage[];
-  sourcePlatform: Platform;
-  detection: DetectionResult;
-  dateConvention: string;
-  firstTimestampIso?: string;
-  lastTimestampIso?: string;
-  importSummary: {
-    sourceFileName: string;
-    sourceFilePath: string;
-    lineCount: number;
-    messageCount: number;
-    systemEventCount: number;
-    multilineCount: number;
-    parsedAt: string;
-    parseDurationMs: number;
-    attachmentsMatched: number;
-    attachmentsMissing: number;
-    attachmentsAmbiguous: number;
-    attachmentsUnsupported: number;
-    skippedLines: number;
-    diagnostics: string[];
-    encoding: string;
-    unreferencedMediaCount: number;
-  };
-} {
+): ChatDocument {
   const { idSalt, ...summaryFields } = importSummaryFields;
   return {
     schemaVersion: SCHEMA_VERSION,
+    sourceArchiveId: idSalt,
     id: `c-${stableId(idSalt ? `${idSalt}::${summaryFields.sourceFilePath}` : summaryFields.sourceFilePath)}`,
     title: parse.title,
     kind: parse.kind,

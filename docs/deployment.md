@@ -8,11 +8,7 @@ npm ci
 npm run build      # -> dist/
 ```
 
-The build uses `vite-plugin-singlefile`, so `dist/index.html` contains the
-application JavaScript and CSS. The application uses local system font stacks,
-so no font files or remote font requests are required. `public/` assets
-(`robots.txt`, `sitemap.xml`, `manifest.webmanifest`, `404.html`, `icon.svg`,
-`social-preview.png`) are copied next to it.
+The single-file build inlines application JavaScript, CSS, Figtree and SVG icons into `dist/index.html`. Keep the other files in `dist/` alongside the HTML, including the manifest, icon, fallback page, social previews and [third-party notices](../public/THIRD-PARTY-NOTICES.md).
 
 ## GitHub Pages (first priority)
 
@@ -20,10 +16,9 @@ Project pages are served from a repository subpath. `vite.config.ts` reads
 `VITE_BASE_PATH` first, then derives the project path from
 `GITHUB_REPOSITORY` in GitHub Actions. Local development defaults to `/`.
 
-The repository includes `.github/workflows/deploy.yml`. It runs dependency
-installation, typecheck, lint, unit tests, a project-subpath build, distribution
-verification and Chromium end-to-end checks before publishing the Pages
-artifact. The deploy job uses the official `actions/deploy-pages` flow.
+The read-only `.github/workflows/validate.yml` runs on pushes and pull requests. It performs the locked installation, `npm run check`, browser installation and both production browser suites. It cannot deploy the site.
+
+Only a manual run of `.github/workflows/deploy.yml` on `main` with the publish input selected can request deployment. It calls the validation workflow on the chosen revision. The additional `--release` check rejects unresolved deployment placeholders. Only that manual run packages the tested `dist-subpath/` directory. Pages and identity-token write permissions belong to the deploy job alone. Keep public launch pending until the release checklist and live configuration are ready.
 
 Hash routes (`#/chat`, `#/search`, …) work beneath the project subpath without
 server-side rewrite rules. Manifest and public asset URLs are relative.
@@ -80,11 +75,11 @@ before release.
 
 - [ ] Page title and meta description present and accurate (`index.html`)
 - [ ] `og:*` and `twitter:*` tags present; `social-preview.png` reachable
-- [ ] Canonical URL uncommented and set to the real origin
+- [ ] Canonical URL added for the confirmed site address and repository path
 - [ ] `robots.txt` `Sitemap:` line points at the real HTTPS origin
 - [ ] `sitemap.xml` `<loc>` values match the real deployment URL (subpath included)
 - [ ] Favicon renders; `manifest.webmanifest` installs
-- [ ] Custom `404.html` reachable at `/404.html`
+- [ ] Custom `404.html` and its return link checked from the deployed project path and a nested missing URL
 - [ ] Broken-link scan over the deployed page
 - [ ] Asset paths verified under the GitHub Pages subpath
 - [ ] Lighthouse run recorded with real numbers (no estimated scores)
@@ -96,8 +91,8 @@ before release.
 - [ ] Secret scan of the built output:
       `grep -RniE "api[_-]?key|secret|token|password|authorization" dist/ src/ | grep -v "no secrets"` → must return nothing meaningful
 - [ ] Confirm no analytics, cookies or third-party requests: DevTools → Network
-      shows only the document itself
-- [ ] Privacy policy and terms reviewed by the maintainer; LICENSE placeholder replaced
+      shows only the initial document and expected local assets
+- [ ] Maintainer reviewed the privacy policy, terms and project copyright line
 
 ## Placeholders to replace before release
 
@@ -105,8 +100,8 @@ before release.
 | --- | --- |
 | `public/robots.txt` | `REPLACE-WITH-PRODUCTION-DOMAIN` |
 | `public/sitemap.xml` | `REPLACE-WITH-PRODUCTION-DOMAIN` (4 occurrences) |
-| `index.html` | commented `rel="canonical"` |
-| `LICENSE` | copyright holder |
+| `index.html` | add canonical metadata once the site URL is confirmed |
+| `LICENSE` | confirm contributor attribution before release |
 | In-app privacy policy / terms / about | maintainer identity and contact route |
 
 No domain, organisation, address or contact e-mail has been invented anywhere in
@@ -116,17 +111,11 @@ this project.
 ## Verifying a build
 
 ```
-npx vite build --base=/<repository>/
-npm run verify:dist -- dist --base=/<repository>/
+VITE_BASE_PATH=/my-repository/ npm run build
+npm run verify:dist -- dist --base=/my-repository/
 ```
 
-`scripts/verify-dist.mjs` reads `dist/`. It fails on: a source map, a remote URL that is not
-on the inert allow-list, a secret-looking string, another-origin load in `index.html`, a
-root-absolute reference that cannot work under the stated base, a root-absolute manifest
-`start_url`, `scope` or icon, and a missing `lang` or viewport. It warns about unreplaced
-placeholders, a missing `404.html`, build-machine paths and network-capable globals in bundled
-code. It cannot prove that no request happens at runtime; the Playwright network-contract spec
-does that (`npm run test:e2e`, and `npm run test:e2e:subpath` for a base path).
+`scripts/verify-dist.mjs` checks static output, including references to local scripts, images, social previews, links and manifest icons. Missing files, invalid paths, unexpected remote references, source maps, credential patterns or missing language and viewport metadata fail the check. Review every warning. Before publishing, confirm the final origin in the static metadata and its verification rules, then add `--release` to the command. Runtime checks are covered by the two Playwright suites.
 
 ## Content-Security-Policy (not enabled)
 

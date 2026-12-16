@@ -119,7 +119,7 @@ function buildMatcher(rules: RedactionRules, labelFor: (displayName: string) => 
       if (!text) return text;
       const found: { start: number; end: number; label: string; kind: "name" | "phone" | "email" }[] = [];
       // Cheap pre-check: pure-ASCII text that contains none of the needles cannot match, so the position map is skipped.
-      const ascii = /^[\x00-\x7f]*$/.test(text);
+      const ascii = /^\p{ASCII}*$/u.test(text);
       const lower = ascii ? text.toLowerCase() : "";
       const live = ascii ? folded.filter((n) => lower.includes(n.folded)) : folded;
       if (live.length > 0) {

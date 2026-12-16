@@ -6,7 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
-### Changed
+### Phase 1 · 14 December 2026
+
+- Restored the locked build and checks, including strict test type checking, distribution asset validation and generated dependency notices.
+- Fixed archive ownership, failed import cleanup, storage deletion and unknown routes. Removed the desktop shortcut that obscured export controls. Clearing remains available in Settings.
+- Added production browser checks and timings at the root and a project path. Split automatic validation from manual publication.
+- See the [baseline report](docs/reports/phase-01-baseline.md) for results and open questions.
+
+### Earlier changes
 - Presentation-only redesign with a WhatsApp-inspired design system (see `docs/ui-design-system.md`): new palette tokens, Figtree typeface (bundled), Font Awesome icons, pill controls, restyled navigation, dialogs, toasts, landing screen and reader. `src/core` and `src/store.ts` are unchanged.
 - Consistency pass: one type scale (12/14/16/20 instead of 34 sizes), one icon scale, one weight for emphasis, one container width, one fill colour (WhatsApp Green) for every filled control, banded landing layout (canvas / deep teal / mint), light-weight headings.
 - `scripts/verify-dist.mjs`: allow-listed the inert `fontawesome.com` licence-banner URL that ships inside Font Awesome Free.

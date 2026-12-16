@@ -110,8 +110,8 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
   const typeCounts = new Map<MessageType, number>();
   const dayCounts = new Map<string, number>();
   const monthCounts = new Map<string, number>();
-  const weekdayCounts = new Array<number>(7).fill(0);
-  const hourCounts = new Array<number>(24).fill(0);
+  const weekdayCounts = Array.from({ length: 7 }, () => 0);
+  const hourCounts = Array.from({ length: 24 }, () => 0);
   const media = new Map<AttachmentCategory, MediaRow>(CATEGORIES.map((c) => [c, { category: c, matched: 0, missing: 0, ambiguous: 0, unsupported: 0, total: 0 }]));
   const people = new Map<string, { name: string; messages: number; first?: string; last?: string; days: Set<string>; months: Map<string, number> }>();
 

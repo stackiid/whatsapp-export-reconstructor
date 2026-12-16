@@ -1,8 +1,8 @@
 /**
- * Opt-in performance measurements. Skipped unless RUN_BENCH=1, so normal test runs stay fast and
+ * Opt-in performance measurements. Skipped unless called with npm run test:bench or RUN_BENCH=1, so normal test runs stay fast and
  * timing noise never fails a build. Results are printed and, when BENCH_OUT is set, written as JSON.
  *
- *   RUN_BENCH=1 BENCH_OUT=docs/reports/performance-results.json npm test -- tests/perf
+ *   BENCH_OUT=bench-results.json npm run test:bench
  *
  * These are Node (V8) timings on whatever machine runs them. They are not browser measurements.
  */
@@ -25,8 +25,8 @@ import type { ChatDocument } from "@/core/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const proc: any = (globalThis as any).process;
-const enabled = Boolean(proc.env.RUN_BENCH);
-const run = enabled ? it : (it as any).skip;
+const enabled = proc.env.RUN_BENCH === "1" || proc.env.npm_lifecycle_event === "test:bench";
+const run = enabled ? it : it.skip;
 
 const names = ["Alice Nakamura", "Bob Stone", "Carol O'Doherty", "Dana Reyes", "Eli Park", "Fatima Khan"];
 const words = "the meeting tomorrow photo dinner call later thanks please send address project invoice weekend flight ok great see you".split(" ");
@@ -111,7 +111,13 @@ describe("performance benchmarks (opt-in)", () => {
     many.file("Trip _chat.txt", chatText(5_000));
     for (let i = 0; i < 2_000; i += 1) many.file(`IMG-20240512-WA${String(i).padStart(4, "0")}.jpg`, fakeJpeg(256));
     const manyBytes = await many.generateAsync({ type: "uint8array" });
-    await measure("import: 2,000 media entries", `${mb(manyBytes.length)} MB zip`, () => runImport({ file: asFile(manyBytes, "many.zip"), onStage: () => {} }));
+    const media = await measure("import: 2,000 media entries", `${mb(manyBytes.length)} MB zip`, () => runImport({ file: asFile(manyBytes, "many.zip"), onStage: () => {} }));
+    expect(media.conversations).toHaveLength(1);
+    expect(media.conversations[0].messages).toHaveLength(5_000);
+    expect(media.inventory.mediaEntries).toHaveLength(2_000);
+    expect(media.conversations[0].importSummary).toMatchObject({
+      attachmentsMatched: 8, attachmentsMissing: 12, attachmentsAmbiguous: 0, unreferencedMediaCount: 1_992,
+    });
     registry.revokeAll();
 
     const inner = new JSZip();
@@ -121,7 +127,9 @@ describe("performance benchmarks (opt-in)", () => {
     outer.file("nested.zip", innerBytes);
     outer.file("readme.txt", "x");
     const outerBytes = await outer.generateAsync({ type: "uint8array" });
-    await measure("import: nested ZIP", "2 levels", () => runImport({ file: asFile(outerBytes, "nested.zip"), onStage: () => {} }));
+    const nested = await measure("import: nested ZIP", "2 levels", () => runImport({ file: asFile(outerBytes, "nested.zip"), onStage: () => {} }));
+    expect(nested.conversations).toHaveLength(1);
+    expect(nested.conversations[0].messages).toHaveLength(2_000);
     registry.revokeAll();
 
     const big = new JSZip();

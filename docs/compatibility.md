@@ -41,7 +41,9 @@ Vocabulary used across the documentation:
 
 | Browser | Status |
 | --- | --- |
-| Chromium, Firefox, WebKit (desktop), Chrome and Safari on mobile | **Unverified.** A Playwright matrix is configured (`playwright.config.ts`) but has not been run. Nothing below is a measured compatibility finding. |
+| Desktop Chromium, Firefox and WebKit | Phase 1 production flows tested locally. See [test scope and versions](reports/phase-01-baseline.md). |
+| Pixel 7 and iPhone 13 profiles | Emulated in Chromium and WebKit. Physical phones and native Safari remain unverified. |
+| Project subpath | Local Chromium production preview. Live Pages verification is pending. |
 | Web Crypto (`crypto.subtle`) | Required for SHA-256; the app reports a reason and continues when it is absent (non-secure context). |
 | IndexedDB | Optional; used only if the user opts in. |
 

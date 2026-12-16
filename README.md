@@ -2,9 +2,11 @@
 
 A mobile-first, privacy-first, **frontend-only** reader that reconstructs a WhatsApp chat export (`.zip`) into a navigable conversation: text and multiline messages, system and group events, and media matched to the message that references it.
 
-Everything happens in the browser tab. There is no backend, no upload endpoint, no account, no AI/LLM, no external API and no analytics.
+Everything happens in the browser tab. There is no backend, no upload endpoint, no account, no AI/LLM, no external API and no tracking. Conversation statistics run locally.
 
-> Not affiliated with or endorsed by WhatsApp LLC or Meta Platforms, Inc.
+> Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
+
+**Phase 1 is ready for review.** Read the [baseline and regression results](docs/reports/phase-01-baseline.md) for the build, browser checks, measurements and release gaps. This is a development snapshot.
 
 ---
 
@@ -50,16 +52,19 @@ npm run build        # production build (single self-contained dist/index.html)
 npm run preview      # serve the production build
 ```
 
-Quality commands:
+The tested toolchain is Node 22.24.0 and npm 10.9.11. With nvm, run `nvm install` and `nvm use` in this folder first. Use a local HTTP preview to test the static app. The production site needs no application server.
+
+## Verification
 
 ```bash
-npm run typecheck    # tsc --noEmit (strict)
-npm run lint         # oxlint over src and tests
-npm test             # vitest run — core engine unit + integration tests
-npm run test:e2e     # playwright test — see docs/testing.md for browser install
+npm run check
+npx playwright install --with-deps chromium firefox webkit
+npm run test:e2e -- --workers=2
+npm run test:e2e:subpath
+npm run test:bench
 ```
 
-Requires Node 20+ and a current browser. No server of any kind is needed at runtime.
+See [testing](docs/testing.md) for paths, environment options and what each check covers. Publication requires a separate manual workflow.
 
 ## Using it
 
@@ -102,7 +107,8 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
-- [Latest audit-driven remediation handoff](docs/reports/remediation-2026-11-28.md)
+- [Phase 1 report and regression table](docs/reports/phase-01-baseline.md)
+- [November remediation handoff (historical)](docs/reports/remediation-2026-11-28.md)
 
 - [Architecture](docs/architecture.md)
 - [Parser specification & compatibility matrix](docs/parser-specification.md)
@@ -115,12 +121,16 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 - [Export schema reference](docs/export-schema.md)
 - [Security review](docs/reports/security-review.md), [accessibility review](docs/reports/accessibility.md), [performance measurements](docs/reports/performance.md)
 - [Release checklist](docs/release-checklist.md) (nothing is signed off)
-- [Phase report, verification status and known issues](docs/reports/phase-report.md)
-- Privacy policy and Terms are in the app (Settings → Privacy / Terms) and mirrored in `docs/`.
+- [Earlier phase report and known issues (historical)](docs/reports/phase-report.md)
+- Privacy policy and Terms are in the app under Settings.
 
 ## Privacy
 
-Default mode keeps imported content in tab memory. The application contains no backend integration by design. A real-browser network audit is required before making a zero-network runtime claim. Fonts use local system stacks, so no remote font assets are required. IndexedDB persistence is opt-in and stores one explicitly selected archive, plus pins, bookmarks, reading positions and, if switched on, search history. Browser storage is not an encrypted vault. See the in-app privacy policy for the full statement.
+Chat content stays in tab memory by default. The production browser test turns the network off after loading the page, then imports, searches, examines analytics, previews redaction and downloads CSV. See the report for the exact scope. Opting into IndexedDB stores one selected archive plus reader marks, positions and optional search history. Anyone with access to this browser profile may read that data. Settings lets you clear it.
+
+## Bundled assets
+
+The app inlines Figtree Variable from `@fontsource-variable/figtree` under SIL OFL 1.1. Font Awesome Free solid SVG icons by Fonticons, Inc. use CC BY 4.0. The rendering code uses MIT. HTML and SVG exports and the fallback 404 page use system fonts. See [third-party notices](public/THIRD-PARTY-NOTICES.md) for the dependency inventory. After a dependency change, run `npm run notices`, review the result and run `npm run verify:notices`.
 
 ## License
 

@@ -27,7 +27,7 @@ function normalizeArchivePath(value: string): string {
 }
 
 function stripPathControls(value: string): string {
-  return value.replace(/[\u0000-\u001f\u007f]/g, "");
+  return value.replace(/[^ -~\u0080-\uffff]/g, "");
 }
 
 function typeForCategory(category: AttachmentCategory, mime?: string): MessageType {

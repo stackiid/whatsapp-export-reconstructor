@@ -1,12 +1,12 @@
 # Release checklist
 
-Nothing here has been signed off. Each line is an open item until a person checks it.
+Recheck every item on the release revision. The [Phase 1 development baseline](reports/phase-01-baseline.md) records earlier results.
 
 ## Must pass before any public release
 
-- [ ] `npm ci && npm run typecheck && npm run lint && npm test` pass on a normal install
-- [ ] `npm run build` succeeds (`npx vite build --base=/<repository>/` for a project page)
-- [ ] `npm run verify:dist -- dist --base=/<repository>/` reports 0 errors; every warning read
+- [ ] `npm ci && npm run check` pass on a normal install
+- [ ] `npm run build` succeeds (`VITE_BASE_PATH=/my-repository/ npm run build` for a project page)
+- [ ] `npm run verify:dist -- dist --base=/my-repository/ --release` reports 0 errors; every warning read
 - [ ] `npx playwright install --with-deps`, then `npm run test:e2e` and `npm run test:e2e:subpath` pass
 - [ ] The network-contract spec passes: no request leaves the page while importing, searching,
       analysing and exporting

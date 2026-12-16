@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test";
 import JSZip from "jszip";
+import { openApp } from "./navigation";
 import { ANDROID_GROUP_SAMPLE, fakeJpeg } from "../fixtures/samples";
 
 /**
- * STATUS: written, not executed. It needs Playwright browsers and a production build.
- *
  * Contract under test: after the page and its assets have loaded, importing, reading, searching,
  * analysing, redacting and exporting an archive causes NO network request to any origin, and no
  * request to this origin beyond the initial page load. data: and blob: URLs are local and allowed.
@@ -22,10 +21,11 @@ test("no network request leaves the page while an archive is imported, searched 
   });
   page.on("pageerror", (e) => consoleProblems.push(String(e)));
 
-  await page.goto("/");
+  await openApp(page);
   await page.getByRole("heading", { name: /readable again/i }).waitFor();
   await page.waitForLoadState("networkidle");
   phase = "use";
+  await page.context().setOffline(true);
 
   const zip = new JSZip();
   zip.file("Trip _chat.txt", ANDROID_GROUP_SAMPLE);
@@ -35,6 +35,7 @@ test("no network request leaves the page while an archive is imported, searched 
 
   await page.getByRole("button", { name: /Search this conversation/i }).click();
   await page.getByRole("searchbox", { name: "Search query" }).fill("meet");
+  await expect(page.getByText(/1 result/)).toBeVisible();
   await page.getByRole("button", { name: /Back to conversation/i }).click();
   await page.getByRole("button", { name: /Open analytics/i }).click();
   await expect(page.getByRole("heading", { name: "Analytics" })).toBeVisible();
@@ -48,11 +49,15 @@ test("no network request leaves the page while an archive is imported, searched 
   await page.getByRole("button", { name: /^CSV/ }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: /^Generate CSV/ }).click();
-  await download;
+  const csvPath = await (await download).path();
+  const { readFile } = await import("node:fs/promises");
+  const csv = await readFile(csvPath, "utf8");
+  expect(csv).toContain("Meet at 12:30 tomorrow");
+  expect(csv).not.toContain("7700 900123");
 
-  const outside = requests.filter((r) => !r.url.startsWith("data:") && !r.url.startsWith("blob:") && !r.url.startsWith(origin));
+  const outside = requests.filter((r) => !r.url.startsWith("data:") && !r.url.startsWith("blob:") && new URL(r.url).origin !== origin);
   expect(outside).toEqual([]);
-  const sameOriginAfterLoad = requests.filter((r) => r.phase === "use" && r.url.startsWith(origin));
+  const sameOriginAfterLoad = requests.filter((r) => r.phase === "use" && /^https?:/.test(r.url) && new URL(r.url).origin === origin);
   expect(sameOriginAfterLoad).toEqual([]);
   expect(consoleProblems).toEqual([]);
 });

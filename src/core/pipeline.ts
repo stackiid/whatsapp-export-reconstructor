@@ -181,8 +181,6 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
   );
   if (inventory.violations.length > 0) diagnostics.push(...inventory.violations.map((v) => truncateMiddle(v, 240)));
 
-  for (const [containerPath, zip] of zips) registry.registerContainer(containerPath, zip, archiveId);
-
   emit(ctx.onStage, "identifying-media", "active", null, `${inventory.mediaEntries.length.toLocaleString()} candidate media files`);
   await nextFrame();
   cancel();
@@ -219,6 +217,7 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
   emit(ctx.onStage, "locating-text", "done", 1, `${candidates.length} conversation text file(s) selected`);
 
   const conversations: ChatDocument[] = [];
+  let recognizedText = false;
   const detectionBySource: Record<string, DetectionResult> = {};
   const allUnreferenced = new Map<string, ArchiveEntry>();
   const parseStart = Date.now();
@@ -252,6 +251,7 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
       diagnostics.push(`${entry.name}: skipped because neither its filename nor sampled content identified a WhatsApp export`);
       continue;
     }
+    recognizedText = true;
     if (headerHits === 0) {
       diagnostics.push(`${entry.name}: recognized WhatsApp filename, but no timestamp header appeared in the first 50 candidate lines; retained for diagnostic parsing`);
     }
@@ -292,7 +292,6 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
       attachmentsAmbiguous: 0,
       attachmentsUnsupported: 0,
     });
-    doc.sourceArchiveId = archiveId;
     doc.importSummary.parseDurationMs = Date.now() - parseStart;
 
     emit(ctx.onStage, "matching", "active", candidates.length > 1 ? i / candidates.length : null, `Matching attachments for ${truncateMiddle(doc.title, 36)}`);
@@ -318,6 +317,9 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
 
   if (conversations.length === 0) {
     emit(ctx.onStage, "parsing", "failed", null, "No conversation could be reconstructed");
+    if (!recognizedText) {
+      throw new ArchiveError("no-conversation-text", "No readable WhatsApp transcript was identified in the selected ZIP.");
+    }
     throw new ArchiveError(
       "empty-conversation",
       "Text files were found but none contained recognizable WhatsApp message records. Check the platform and date settings and try again.",
@@ -327,6 +329,7 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
   emit(ctx.onStage, "preparing", "active", null, `${conversations.length} conversation(s)`);
   await nextFrame();
   cancel();
+  for (const [containerPath, zip] of zips) registry.registerContainer(containerPath, zip, archiveId);
   timings.totalMs = Date.now() - startedAt;
   emit(ctx.onStage, "preparing", "done", 1, "Ready");
 

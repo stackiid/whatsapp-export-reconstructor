@@ -197,9 +197,11 @@ describe("runImport with archive identity", () => {
 
   it("does not treat an unrelated plain-text file as a WhatsApp export", async () => {
     const zip = new JSZip();
+    const before = registry.stats;
     zip.file("meeting-notes.txt", "Project notes\nNo exported chat records here.");
     const bytes = await zip.generateAsync({ type: "uint8array" });
     await expect(runImport({ file: asFile(bytes, "notes.zip"), onStage: () => {} })).rejects.toMatchObject({ code: "no-conversation-text" });
+    expect(registry.stats).toEqual(before);
     registry.revokeAll();
   });
 

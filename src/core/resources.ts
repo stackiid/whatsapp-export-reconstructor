@@ -37,7 +37,7 @@ export class ResourceRegistry {
   releaseArchive(archiveId: string, entryIds: Iterable<string>): void {
     for (const id of entryIds) this.revokeEntry(id);
     const prefix = `${archiveId}|`;
-    for (const key of [...this.zips.keys()]) if (key.startsWith(prefix)) this.zips.delete(key);
+    for (const key of this.zips.keys()) if (key.startsWith(prefix)) this.zips.delete(key);
   }
 
   get stats(): { objectUrls: number; bytesHeld: number; extracted: number; containers: number } {

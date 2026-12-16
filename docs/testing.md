@@ -2,22 +2,18 @@
 
 ## Commands
 
-```bash
-npm test             # vitest run — core engine unit + integration
-npm run typecheck    # tsc --noEmit, strict
-npm run lint         # oxlint over src and tests
-npm run test:e2e     # playwright (requires browser install, see below)
-```
-
-If these scripts are missing (for example after a fresh clone from a fork that
-reverted `package.json`), the equivalents are:
+Use the Node version in `.nvmrc` and npm 10.9.11. Run these from the extracted project directory.
 
 ```bash
-npx vitest run
-npx tsc --noEmit
-npx oxlint src tests --config oxlint.json
-npx playwright test tests/e2e
+npm ci
+npm run check
+npx playwright install --with-deps chromium firefox webkit
+npm run test:e2e -- --workers=2
+VITE_TEST_BASE_PATH=/WhatsApp-Export-Reconstructor/ npm run test:e2e:subpath
+npm run test:bench
 ```
+
+`npm run check` runs strict type checking (app, tests and configs), lint, the ordinary Vitest suite, dependency notice verification, the production build and distribution inspection. The four opt-in performance cases run separately with `npm run test:bench`. On a POSIX shell, `BENCH_OUT=bench-results.json npm run test:bench` records a fresh run. Keep the checked-in [baseline](reports/phase-01-baseline.md) for comparison. The benchmarks generate up to 250,000 records and require substantial memory.
 
 ## Test suites
 
@@ -85,30 +81,18 @@ When a real archive becomes available, derive fixtures from it by:
 5. never committing media bytes from a real conversation —
    `tests/fixtures/private/` is git-ignored for that purpose.
 
-## Browser-only code
+## Browser checks
 
-`core/export/svg.ts`, `core/export/raster.ts` and `core/resources.ts` need a
-DOM (canvas measurement, `URL.createObjectURL`, `FileReader`, `Image`). They are
-therefore exercised through the Playwright spec and manually, not in the Node
-suite. Everything they consume is already covered by the Node tests.
+Playwright builds and inspects production files before serving them locally. Root uses `dist/` and port 4173. The project-path suite uses `dist-subpath/` and port 4174. Close other servers on those ports first. Set `VITE_TEST_BASE_PATH` to a single repository name wrapped in slashes. The default is `/export-reconstructor/`. In PowerShell, set `$env:VITE_TEST_BASE_PATH = "/WhatsApp-Export-Reconstructor/"` and then run `npm run test:e2e:subpath`.
 
-## E2E
+Use the managed Playwright browsers where available. If the Chromium download is unavailable, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` accepts an existing compatible executable. Record the actual version in the report. Device profiles simulate mobile layout and input on the test host.
 
-`tests/e2e/import-flow.spec.ts` is written but **has not been executed** in this
-environment (Playwright browsers are not installed). To run it:
+- `tests/e2e/navigation.ts` checks the response and final origin and pathname. It resolves paths relative to the configured base.
+- `import-flow.spec.ts` creates an outer group chat, a nested direct chat, genuine tiny JPEG and WebP files and structural audio/video samples. It checks import, date correction, search, gallery, downloaded contents, persistence, errors, cancellation, refresh, 404 recovery and assets. The WebKit restore case uses a temporary persistent profile because the ephemeral profile rejects IndexedDB File storage.
+- `network-contract.spec.ts` takes the browser offline after the assets finish loading. The test checks the requests and exported CSV through the full local workflow. The local manifest may be requested during page load.
+- `baseline.spec.ts` measures load, visible heading with Figtree ready and time from file selection to a visible first message plus the 1,000-record total. Run `npm run test:e2e -- --grep "measures initial" --workers=1 --repeat-each=3` for the timing sample. Use medians of the BASELINE rows. The test imposes no timing score.
 
-```bash
-npm i -D @playwright/test
-npx playwright install --with-deps chromium firefox webkit
-npm run test:e2e
-```
-
-The spec builds its own ZIP fixture at runtime from the same structural samples
-and walks: open → import → inspection stages → detection review → override the
-date convention → re-parse → open a direct chat → open a group chat → search →
-jump to result → open a matched image → export workspace → generate JSON/TXT →
-clear session → verify the cleared state. Error paths covered: non-ZIP file,
-archive with no text file, cancellation.
+Playwright retains traces of failures locally. Use synthetic data only. Keep traces, generated ZIPs and private archives out of the repository and review packages.
 
 ## Accessibility
 

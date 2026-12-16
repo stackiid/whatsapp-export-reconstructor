@@ -112,8 +112,7 @@ describe("multi-archive session store", () => {
       state().setActiveConversation(firstConversation.id);
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect((await loadArchive())?.archiveId).toBe(firstArchive.id);
-      state().removeArchive(firstArchive.id);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await state().removeArchive(firstArchive.id);
       expect(state().archives.some((archive) => archive.id === firstArchive.id)).toBe(false);
       expect(state().fileByArchive[secondArchive.id]).toBe(secondFile);
       expect(state().files).toEqual([secondFile]);
@@ -145,8 +144,7 @@ describe("multi-archive session store", () => {
       await state().importFiles([asFile(secondBytes, "second.zip")], { append: true });
       const second = state().archives.find((archive) => archive.status === "imported" && archive.id !== first.id)!;
       expect((await loadArchive())?.archiveId).toBe(first.id);
-      state().removeArchive(second.id);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await state().removeArchive(second.id);
       expect(state().archives.some((archive) => archive.id === first.id)).toBe(true);
       expect((await loadArchive())?.archiveId).toBe(first.id);
       expect(state().persistedArchiveId).toBe(first.id);
@@ -189,8 +187,7 @@ describe("multi-archive session store", () => {
       const persisted = state().archives.find((archive) => archive.status === "imported")!;
       await state().importFiles([asFile(secondBytes, "memory.zip")], { append: true });
       idb.failWrites("QuotaExceededError");
-      state().removeArchive(persisted.id);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await state().removeArchive(persisted.id);
       expect(state().archives.some((archive) => archive.id === persisted.id)).toBe(false);
       expect(state().persistedArchiveId).toBe(persisted.id);
       expect(state().storageNote).toMatch(/Could not remove the stored archive/);

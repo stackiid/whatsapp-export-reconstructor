@@ -21,7 +21,6 @@ import {
   IconMoon,
   IconSearch,
   IconSun,
-  IconTrash,
   IconUpload,
 } from "@/components/icons";
 
@@ -68,7 +67,6 @@ export default function App() {
   const conversations = useApp((s) => s.conversations);
   const toast = useApp((s) => s.toast);
   const setToast = useApp((s) => s.setToast);
-  const clearSession = useApp((s) => s.clearSession);
   const initializeStoragePreference = useApp((s) => s.initializeStoragePreference);
   const [hashReady, setHashReady] = useState(false);
 
@@ -91,8 +89,7 @@ export default function App() {
   useEffect(() => {
     const apply = () => {
       const raw = window.location.hash.replace(/^#/, "");
-      const next = HASH_TO_SCREEN[raw];
-      if (next) setScreen(next);
+      setScreen(Object.prototype.hasOwnProperty.call(HASH_TO_SCREEN, raw) ? HASH_TO_SCREEN[raw] : "notfound");
     };
     apply();
     setHashReady(true);
@@ -101,7 +98,7 @@ export default function App() {
   }, [setScreen]);
 
   useEffect(() => {
-    if (!hashReady) return;
+    if (!hashReady || screen === "notfound") return;
     const target = SCREEN_TO_HASH[screen] ?? "/";
     if (window.location.hash.replace(/^#/, "") !== target) {
       window.location.hash = target;
@@ -143,18 +140,6 @@ export default function App() {
             </button>
           </div>
         </div>
-      ) : null}
-
-      {hasSession ? (
-        <button
-          type="button"
-          onClick={() => void clearSession()}
-          className="fixed right-4 top-3 z-[65] hidden items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--text-3)] shadow-[var(--shadow-1)] transition-colors duration-[var(--dur-base)] hover:border-[var(--danger)] hover:text-[var(--danger)] xl:flex"
-          aria-label="Clear session and release all local resources"
-          title="Clear session and release all local resources"
-        >
-          <IconTrash size={16} /> Clear session
-        </button>
       ) : null}
     </div>
   );
