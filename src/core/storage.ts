@@ -48,6 +48,7 @@ export async function storageAvailable(): Promise<boolean> {
 interface SaveOptions {
   expectedId: string | null;
   marks: unknown;
+  review?: unknown;
   rememberSearches: boolean;
   history: string[];
 }
@@ -77,6 +78,7 @@ export async function saveArchive(file: File, archiveId = "legacy-single-archive
           const data = tx.objectStore(STATE_STORE);
           data.put(true, "storage-mode");
           data.put(options.marks, "marks");
+          data.put(options.review ?? {}, "review-v2");
           data.put(options.rememberSearches, "remember-searches");
           data.put(options.rememberSearches ? options.history : [], "search-history");
         }
@@ -100,13 +102,15 @@ export async function saveRelatedState(archiveId: string, updates: Record<string
     db = await openDb();
     return await new Promise<boolean>((resolve) => {
       const tx = db!.transaction([STORE, STATE_STORE], "readwrite");
+      let owned = false;
       const previous = tx.objectStore(STORE).get(KEY);
       previous.onsuccess = () => {
         if (storedId(previous.result) !== archiveId) return;
+        owned = true;
         const store = tx.objectStore(STATE_STORE);
         for (const [key, value] of Object.entries(updates)) store.put(value, key);
       };
-      tx.oncomplete = () => resolve(true);
+      tx.oncomplete = () => resolve(owned);
       tx.onabort = () => resolve(false);
     });
   } catch {

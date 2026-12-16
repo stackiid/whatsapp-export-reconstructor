@@ -119,7 +119,8 @@ export function buildHealthReport(result: ImportResult, now: Date = new Date()):
     ambiguous += doc.importSummary.attachmentsAmbiguous;
     unsupported += doc.importSummary.attachmentsUnsupported;
     if (doc.detection.dateOrderAmbiguous) warnings.push(`${doc.title}: date convention is ambiguous`);
-    if (doc.detection.platformConfidence === "low") warnings.push(`${doc.title}: platform detected with low confidence`);
+    if (doc.importSummary.unresolvedDates) warnings.push(`${doc.title}: ${doc.importSummary.unresolvedDates} unresolved timestamps`);
+    if (doc.historyScope === "partial") warnings.push(`${doc.title}: owner identified a partial history`);
   }
   if (missing > 0) warnings.push(`${missing} referenced attachment(s) are missing from the archive`);
   if (ambiguous > 0) warnings.push(`${ambiguous} attachment reference(s) are ambiguous`);

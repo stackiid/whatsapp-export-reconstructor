@@ -57,6 +57,7 @@ export const STAGE_ORDER: StageId[] = [
 export interface PerSourceOverride {
   platform?: Platform | "auto";
   dateOrder?: DateOrder | "auto";
+  partial?: boolean;
 }
 
 export interface ImportContext {
@@ -279,9 +280,10 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
     const parse = await runSteps(whatsAppSteps({
       text: decoded.text,
       entry,
-      siblingNames: inventory.textEntries.map((t) => t.name),
+      siblingNames: [],
       mediaPresent: inventory.mediaEntries.length > 0,
       encoding: decoded.encoding,
+      partial: override.partial,
       platform: override.platform ?? "auto",
       dateOrder: override.dateOrder ?? "auto",
       evidence: [
@@ -304,7 +306,6 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
       sourceFilePath: entry.path,
       idSalt: archiveId,
       parseDurationMs: 0,
-      skippedLines: parse.unparsed.length,
       unreferencedMediaCount: 0,
       attachmentsMatched: 0,
       attachmentsMissing: 0,
@@ -363,7 +364,7 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
   return {
     archiveId,
     integrity,
-    parser: { id: "whatsapp", version: "1.0.0" },
+    parser: { id: "whatsapp", version: "2.0.0" },
     inventory,
     conversations,
     detectionBySource,

@@ -91,9 +91,10 @@ export function mediaAllowed(attachment: Pick<ChatAttachment, "category">, optio
   return options.includeMedia && categoryAllowed(attachment, options);
 }
 
-export function exportTitle(doc: Pick<ChatDocument, "title">, options: Pick<ExportOptions, "title">): string {
+export function exportTitle(doc: Pick<ChatDocument, "title"> & Partial<Pick<ChatDocument, "historyScope">>, options: Pick<ExportOptions, "title">): string {
   const custom = options.title?.replace(/\s+/g, " ").trim();
-  return custom ? custom.slice(0, 120) : doc.title;
+  const title = custom ? custom.slice(0, 120) : doc.title;
+  return doc.historyScope === "partial" ? `${title} · Partial history` : title;
 }
 
 export function exportHeader(options: Pick<ExportOptions, "header">): string {

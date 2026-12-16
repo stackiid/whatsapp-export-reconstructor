@@ -24,6 +24,7 @@ are whatever the actual `npm test` run reports.
 | File | Coverage |
 | --- | --- |
 | `tests/unit/core.test.ts` | Parsing, timestamps, archive safety, media association, search, serializers, PDF structure |
+| `tests/unit/transcript.test.ts` | Synthetic export combinations, line coverage, date exclusions, scoped review and old mark recovery |
 | `tests/unit/import-lifecycle.test.ts` | Direct TXT, companion isolation, cleanup, bounded reads, eight-stage cancellation, retry, saved copy identity, quota and removal failures |
 | `tests/unit/phase1.test.ts` | SHA-256, archive identity, limits, cancellation, schema migration, health report |
 | `tests/unit/store-multi-archive.test.ts` | Batch import, duplicates, failures, per-archive state, stable file identity, persistence removal |

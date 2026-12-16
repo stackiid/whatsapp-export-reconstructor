@@ -21,15 +21,16 @@ export interface WhatsAppParseInput {
   platform: Platform | "auto";
   dateOrder: DateOrder | "auto";
   evidence: string[];
+  partial?: boolean;
 }
 
 export function scoreWhatsAppTextEntry(entry: ArchiveEntry): WhatsAppTextCandidate {
   const reasons: string[] = [];
   let score = 0;
   const name = entry.name.toLowerCase();
-  if (name.endsWith("_chat.txt")) { score += 40; reasons.push("name ends with _chat.txt (Android WhatsApp export convention)"); }
-  if (/whatsapp chat with/.test(name)) { score += 40; reasons.push('name matches "WhatsApp Chat with …" (iOS WhatsApp export convention)'); }
-  if (name === "message.txt") { score += 30; reasons.push("name is Message.txt (iOS WhatsApp export convention)"); }
+  if (name.endsWith("_chat.txt")) { score += 40; reasons.push("name ends with _chat.txt"); }
+  if (/whatsapp chat with/.test(name)) { score += 40; reasons.push('name matches "WhatsApp Chat with …"'); }
+  if (name === "message.txt") { score += 30; reasons.push("name is Message.txt"); }
   if (entry.extension === "txt") { score += 20; reasons.push(".txt extension"); }
   else if (entry.kind === "text") { score += 8; reasons.push("content looks like plain text"); }
   else score -= 50;
@@ -44,11 +45,11 @@ export function scoreWhatsAppTextEntry(entry: ArchiveEntry): WhatsAppTextCandida
 export function recognizeWhatsAppHeaders(text: string): { hits: number; samples: number } {
   let hits = 0;
   let samples = 0;
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of text.split(/\r\n?|\n/)) {
     if (!line || !couldBeHeader(line)) continue;
     samples += 1;
     if (tokenizeLine(line).matched) hits += 1;
-    if (samples >= 50) break;
+    if (samples >= 50 && hits > 0) break;
   }
   return { hits, samples };
 }
@@ -77,6 +78,7 @@ export function whatsAppSteps(input: WhatsAppParseInput) {
     siblingNames: input.siblingNames,
     mediaPresent: input.mediaPresent,
     encoding: input.encoding,
+    partial: input.partial,
     platform: input.platform,
     dateOrder: input.dateOrder,
     detectionOverrideEvidence: input.evidence,

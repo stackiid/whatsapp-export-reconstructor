@@ -23,14 +23,17 @@ Vocabulary used across the documentation:
 | Date separators `.` and `-` | Partially tested | pattern defined, limited fixtures |
 | Direct and group conversations | Tested (synthetic fixture) | `core.test.ts` |
 | System and group events (English wording) | Partially tested | rule table covers common English sentences |
-| System events in other languages | Unverified | no non-English fixtures |
-| Right-to-left and non-Latin names and text | Partially tested | Unicode folding tests; no full RTL export fixture |
+| System events in other languages | Unverified | unknown notice wording remains plain text |
+| Right-to-left and non-Latin names and text | Partially tested | mixed Urdu, Arabic and English synthetic fixture |
 | Media matching by `IMG/VID/PTT/STK/AUD/DOC` names | Tested (synthetic fixture) | `core.test.ts`, `phase1.test.ts` |
 | Direct TXT, renamed TXT, mixed ZIP and TXT | Tested on synthetic fixtures | `import-lifecycle.test.ts` and `import-flow.spec.ts` |
 | Companion media | Tested on generated images | Re-select files after reopening a saved TXT |
 | Nested ZIPs | Tested (depth limit) | `core.test.ts` |
 | Multiple conversations in one archive | Tested | `core.test.ts` |
 | Encodings: UTF-8, UTF-8 BOM, UTF-16, windows-1252 | Partially tested | decoder tests |
+| iPhone direct and group, selected media | Synthetic only | Included reference plus an omitted marker |
+| Web text-only date-range ZIP | Synthetic only | Owner-confirmed partial coverage and restore |
+| Ambiguous dates and source-line ownership | Synthetic only | `transcript.test.ts` and `import-flow.spec.ts` |
 | **A real archive exported from a real device** | **Unverified** | no real archive has been parsed in this repository |
 
 ## Other platforms

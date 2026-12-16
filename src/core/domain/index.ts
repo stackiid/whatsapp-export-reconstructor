@@ -1,7 +1,7 @@
 /**
  * Platform-independent domain model.
  *
- * `ChatDocument` (schema v1) is the normalized conversation shape consumed by
+ * `ChatDocument` (schema v2) is the normalized conversation shape consumed by
  * search, analytics, export and the UI. These aliases give generic code a
  * platform-neutral vocabulary without changing the stored/exported schema, so
  * existing exports and stored archives stay valid.
@@ -26,18 +26,28 @@ export class UnsupportedSchemaError extends Error {
   }
 }
 
-/**
- * Explicit migration entry point. v1 is the current and only version, so the
- * only accepted input is v1 and it is returned unchanged. Future versions add
- * a `case` that upgrades one step at a time. Unknown or newer versions throw
- * instead of being silently interpreted.
- */
+/** Saved sources are reparsed from the original file. For a legacy normalized
+ * document without that file, do not trust guessed dates or invent missing lines. */
 export function migrateChatDocument(input: { schemaVersion?: unknown }): ChatDocument {
-  const version = input.schemaVersion;
-  switch (version) {
-    case 1:
-      return input as ChatDocument;
-    default:
-      throw new UnsupportedSchemaError(version);
-  }
+  if (input.schemaVersion === SCHEMA_VERSION) return input as ChatDocument;
+  if (input.schemaVersion !== 1) throw new UnsupportedSchemaError(input.schemaVersion);
+  const old = input as ChatDocument;
+  if (!old.detection || !old.importSummary || !Array.isArray(old.messages)) throw new Error("Incomplete legacy conversation");
+  const uncertain = old.detection.dateOrderAmbiguous;
+  const messages = old.messages.map((m): ChatDocument["messages"][number] => ({
+    ...m,
+    dateState: uncertain ? "uncertain" : m.timestampIso ? "automatic" : "invalid",
+    ...(uncertain ? { timestampIso: undefined, timestampMs: undefined } : {}),
+  }));
+  return {
+    ...old, schemaVersion: SCHEMA_VERSION, messages, historyScope: "unknown", sourcePlatform: "unknown",
+    detection: { ...old.detection, platform: "unknown", platformConfidence: "low", originConfirmed: false,
+      platformEvidence: ["Legacy device guess removed. Reopen the original source for review."],
+      dateOrder: uncertain ? "unknown" : old.detection.dateOrder, dateState: uncertain ? "uncertain" : "automatic" },
+    dateConvention: uncertain ? "unknown" : old.dateConvention,
+    firstTimestampIso: uncertain ? undefined : old.firstTimestampIso,
+    lastTimestampIso: uncertain ? undefined : old.lastTimestampIso,
+    importSummary: { ...old.importSummary, unresolvedDates: messages.filter(m => !m.timestampIso).length, separatorLines: 0,
+      diagnostics: [...old.importSummary.diagnostics, "Legacy document. Original unparsed lines require reopening the source."] },
+  };
 }

@@ -1,3 +1,4 @@
+import { OriginalLines } from "@/components/TranscriptReview";
 import { CompanionPicker } from "@/components/SourceControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
@@ -28,6 +29,7 @@ export default function Conversation() {
   const entriesById = useApp((s) => s.entriesById);
   const meId = useApp((s) => s.meId);
   const setMe = useApp((s) => s.setMe);
+  const heldMarks = useApp(s => s.heldMarks);
   const setScreen = useApp((s) => s.setScreen);
   const focusMessageId = useApp((s) => s.focusMessageId);
   const setFocusMessage = useApp((s) => s.setFocusMessage);
@@ -329,6 +331,10 @@ export default function Conversation() {
             <div className="system-chip max-w-[540px]">
               Exports contain no read receipts, reactions or delivery states, so none are shown. {messages.length.toLocaleString()} records reconstructed
               from {doc.importSummary.sourceFileName}.
+              {doc.historyScope === "partial" ? <strong> Partial history.</strong> : null}
+              {heldMarks[doc.id] ? <strong> Earlier marks need review.</strong> : null}
+              {doc.importSummary.unresolvedDates || doc.importSummary.skippedLines || heldMarks[doc.id] ?
+                <button type="button" className="btn btn-outline btn-sm mt-2" onClick={() => setScreen("review")}>Review transcript</button> : null}
               {doc.sourceArchiveId ? <CompanionPicker id={doc.sourceArchiveId} /> : null}
             </div>
           </div>
@@ -431,6 +437,7 @@ export default function Conversation() {
         {actionsFor ? (
           <div className="space-y-2">
             <p className="rounded-[var(--radius-sm)] bg-[var(--surface-2)] px-3 py-2 text-[12px] text-[var(--text-2)]">{messageExcerpt(actionsFor, 200) || "(no text)"}</p>
+            <OriginalLines doc={doc} message={actionsFor} />
             <div className="grid gap-2 sm:grid-cols-2">
               {(["pin", "favorite", "bookmark"] as const).map((kind) => {
                 const on = hasMark(marks, doc.id, kind, actionsFor.id);
@@ -592,7 +599,7 @@ export default function Conversation() {
             <Tile label="Media missing" value={doc.importSummary.attachmentsMissing.toLocaleString()} tone={doc.importSummary.attachmentsMissing ? "warn" : "muted"} />
             <Tile label="Ambiguous" value={doc.importSummary.attachmentsAmbiguous.toLocaleString()} tone={doc.importSummary.attachmentsAmbiguous ? "warn" : "muted"} />
             <Tile label="Unsupported" value={doc.importSummary.attachmentsUnsupported.toLocaleString()} tone={doc.importSummary.attachmentsUnsupported ? "warn" : "muted"} />
-            <Tile label="Unparsed blocks" value={doc.importSummary.skippedLines.toLocaleString()} tone={doc.importSummary.skippedLines ? "danger" : "muted"} />
+            <Tile label="Unparsed lines" value={doc.importSummary.skippedLines.toLocaleString()} tone={doc.importSummary.skippedLines ? "danger" : "muted"} />
             <Tile label="Message notes" value={diagnosticCount.toLocaleString()} tone="muted" />
           </div>
 
@@ -601,7 +608,7 @@ export default function Conversation() {
             <KeyValue
               items={[
                 ["Platform", `${doc.sourcePlatform} (confidence ${doc.detection.platformConfidence})`],
-                ["Date convention", `${doc.dateConvention}${doc.detection.dateOrderAmbiguous ? " — ambiguous, user-confirmed" : ""}`],
+                ["Date convention", `${doc.dateConvention} · ${doc.detection.dateState}`],
                 ["Clock", doc.detection.clock],
                 ["Encoding", doc.importSummary.encoding],
                 ["Boundary pattern", doc.detection.boundaryPatternId],

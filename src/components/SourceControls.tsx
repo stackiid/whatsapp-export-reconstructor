@@ -64,7 +64,7 @@ export function SourceControls({ source, onRemove }: { source: ArchiveRecord; on
           {saving ? (
             <>
               {action === "replace" && saved ? <p>This replaces {savedName} · {shortId(saved)} and its saved reader marks. Any open chats stay in this tab.</p> : null}
-              <p>{/\.txt$/i.test(source.fileName) ? "Only the TXT reopens. Choose loose attachments again after reloading." : "The original ZIP reopens with all its included attachments."} Reader marks and positions for this source are saved too. Optional search history covers all open chats.</p>
+              <p>{/\.txt$/i.test(source.fileName) ? "Only the TXT reopens. Choose loose attachments again after reloading." : "The original ZIP reopens with all its included attachments."} Applied review settings, reader marks and positions for this source are saved too. Optional search history covers all open chats.</p>
               <p>The app does not encrypt browser storage. Anyone using this profile can read it. The browser may clear it.</p>
             </>
           ) : (

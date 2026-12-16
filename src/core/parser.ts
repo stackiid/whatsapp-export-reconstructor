@@ -13,8 +13,10 @@ import { finish, type Steps } from "./importWork";
  *  - no metadata is invented (no read receipts, reactions, delivery states)
  */
 
-import { normalizeForKey, stripDirectionalMarks } from "./decoding";
-import { detectFormat, detectKind, type DetectionInput } from "./detection";
+import { stripDirectionalMarks } from "./decoding";
+import { resolveTimestamp } from "./calendar";
+export { resolveTimestamp, type ResolvedTimestamp } from "./calendar";
+import { detectDateOrder, detectFormat, detectKind, type DetectionInput } from "./detection";
 import { couldBeHeader, splitSender, tokenizeLine } from "./tokenizer";
 import { isLikelySticker } from "./signatures";
 import { stableId } from "./archive";
@@ -44,10 +46,7 @@ const FILE_ATTACHED_RE = new RegExp(
   "giu",
 );
 const BARE_FILE_RE = new RegExp(String.raw`^([A-Za-z0-9_\-.()\[\]+ ]{1,160}\.(?:${MEDIA_EXT}))$`, "i");
-const OMITTED_RE = new RegExp(
-  String.raw`(?:^|\s)(<\s*)?(media|image|video|audio|voice note|voice message|sticker|gif|document|contact card|contact|live location|location|sticker omitted)(\s*omitted)?(\s*>)?\.?(?=$|\s)`,
-  "i",
-);
+const OMITTED_RE = /^(<\s*)?(media|image|video|audio|voice note|voice message|sticker|gif|document|contact card|contact|live location|location)\s+omitted(?:\s*>)?\.?(?=$|\s)/i;
 
 interface SystemRule {
   id: string;
@@ -74,9 +73,9 @@ export const SYSTEM_RULES: SystemRule[] = [
   { id: "made-admin", scope: "group", re: /\bmade\s+[^:]{1,80}\s+admin\b/i, actor: /^(.+?)\s+made\b/i, label: "Admin changed" },
   { id: "now-admin", scope: "group", re: /^you're now an admin\b/i, label: "Admin changed" },
   { id: "group-closed", scope: "group", re: /\bthis group was closed\b/i, label: "Group closed" },
-  { id: "missed-voice-call", scope: "message", re: /^missed voice call\b/i, label: "Missed voice call" },
-  { id: "missed-video-call", scope: "message", re: /^missed video call\b/i, label: "Missed video call" },
-  { id: "deleted-message", scope: "message", re: /^(you deleted this message|this message was deleted|.+'?s? deleted this message)$/i, label: "Message deleted" },
+  { id: "missed-voice-call", scope: "message", re: /^missed voice call\.?$/i, label: "Missed voice call" },
+  { id: "missed-video-call", scope: "message", re: /^missed video call\.?$/i, label: "Missed video call" },
+  { id: "deleted-message", scope: "message", re: /^(you deleted this message|this message was deleted|this message was deleted by an admin|this message was deleted by admin)\.?$/i, label: "Message deleted" },
   { id: "security-code", scope: "message", re: /\byour security code with\b|\bsecurity code changed\b/i, label: "Security code changed" },
   { id: "muted", scope: "message", re: /^you muted notifications\b/i, label: "Notifications muted" },
   { id: "message-not-delivered", scope: "message", re: /^this message was not (delivered|sent)\b/i, label: "Undelivered message" },
@@ -84,86 +83,6 @@ export const SYSTEM_RULES: SystemRule[] = [
 
 const SUSPICIOUS_SENDER_WORDS =
   /\b(created group|changed the|changed this|added|removed|joined|left the|missed voice|missed video|end-to-end encrypted|security code|deleted this message|were added|this group)\b/i;
-
-export interface ResolvedTimestamp {
-  iso?: string;
-  ms?: number;
-  precision: "minute" | "second" | "unknown";
-  diagnostics: string[];
-}
-
-export function resolveTimestamp(
-  dateRaw: string,
-  timeRaw: string,
-  meridiem: string | undefined,
-  dateOrder: DateOrder,
-): ResolvedTimestamp {
-  const diagnostics: string[] = [];
-  const parts = dateRaw.split(/[/.-]/).map((p) => p.trim());
-  if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) {
-    return { precision: "unknown", diagnostics: [`Date token "${dateRaw}" is not three numeric components`] };
-  }
-
-  const numeric = parts.map((p) => Number(p));
-  const layout = layoutFor(dateOrder, parts);
-  let [year, month, day] = layout;
-
-  if (parts[2].length === 2) {
-    diagnostics.push("Two-digit year expanded with the 1970 pivot (00-69 -> 2000s, 70-99 -> 1900s)");
-    year = numeric[2] >= 70 ? 1900 + numeric[2] : 2000 + numeric[2];
-  }
-  if (parts[0].length === 4) year = numeric[0];
-
-  const valid = isValidDate(year, month, day);
-  if (!valid) {
-    const swappedMonth = numeric[layoutFor("MM/DD/YYYY", parts)[1] - 1];
-    void swappedMonth;
-    const altOrder: DateOrder = dateOrder === "DD/MM/YYYY" ? "MM/DD/YYYY" : "DD/MM/YYYY";
-    const alt = layoutFor(altOrder, parts);
-    if (isValidDate(alt[0], alt[1], alt[2])) {
-      diagnostics.push(`Date is impossible under ${dateOrder}; interpreted as ${altOrder}. Review the date convention.`);
-      [year, month, day] = alt;
-    } else {
-      return {
-        precision: "unknown",
-        diagnostics: [`Date "${dateRaw}" is not a valid calendar date under ${dateOrder} or its swap; timestamp left unparsed`],
-      };
-    }
-  }
-
-  const timeParts = timeRaw.split(":").map((t) => Number(t));
-  let [hour, minute] = timeParts;
-  const second = timeParts.length > 2 ? timeParts[2] : 0;
-  const precision: ResolvedTimestamp["precision"] = timeParts.length > 2 ? "second" : "minute";
-
-  if (meridiem) {
-    const isPm = /^p/i.test(stripDirectionalMarks(meridiem).replace(/\./g, ""));
-    if (hour === 12) hour = isPm ? 12 : 0;
-    else if (isPm) hour += 12;
-  }
-  if (!Number.isFinite(hour) || hour > 23 || !Number.isFinite(minute) || minute > 59) {
-    return { precision: "unknown", diagnostics: [`Time token "${timeRaw}" is out of range`] };
-  }
-
-  const iso = `${pad(year, 4)}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}`;
-  return { iso, ms: Date.UTC(year, month - 1, day, hour, minute, second), precision, diagnostics };
-}
-
-function layoutFor(order: DateOrder, parts: string[]): [number, number, number] {
-  const n = parts.map((p) => Number(p));
-  if (order === "YYYY/MM/DD") return [n[0], n[1], n[2]];
-  if (order === "MM/DD/YYYY") return [n[2], n[0], n[1]];
-  return [n[2], n[1], n[0]];
-}
-
-function isValidDate(year: number, month: number, day: number): boolean {
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return false;
-  if (month < 1 || month > 12 || day < 1 || year < 1900 || year > 2200) return false;
-  const dim = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return day <= dim;
-}
-
-const pad = (n: number, len = 2): string => String(Math.max(0, Math.trunc(n))).padStart(len, "0");
 
 export interface ExtractedAttachment {
   filename?: string;
@@ -268,7 +187,7 @@ export function extractAttachments(rawBody: string): AttachmentExtraction {
     }
   }
 
-  body = stripDirectionalMarks(body).replace(/[ \t]{2,}/g, " ").replace(/^\s+|\s+$/g, "");
+  if (attachments.length) body = stripDirectionalMarks(body).trim();
   return { attachments, body, markers };
 }
 
@@ -283,6 +202,7 @@ export interface ParseOptions {
   platform?: Platform | "auto";
   dateOrder?: DateOrder | "auto";
   detectionOverrideEvidence?: string[];
+  partial?: boolean;
 }
 
 export interface UnparsedRecord {
@@ -292,7 +212,19 @@ export interface UnparsedRecord {
   reason: string;
 }
 
+export interface SourceReview {
+  lines: string[];
+  unparsed: UnparsedRecord[];
+  separators: UnparsedRecord[];
+  options: ParseOptions;
+}
+
+// Original source stays outside serializable documents, exports and redacted copies.
+const sources = new WeakMap<ChatDocument, SourceReview>();
+export function sourceReview(doc: ChatDocument) { return sources.get(doc); }
+
 export interface ParseResult {
+  review: SourceReview;
   messages: ChatMessage[];
   participants: ChatParticipant[];
   detection: DetectionResult;
@@ -329,7 +261,8 @@ export function parseConversation(text: string, options: ParseOptions): ParseRes
 }
 
 export function* parseConversationSteps(text: string, options: ParseOptions): Steps<ParseResult> {
-  const lines = text.split(/\r?\n/);
+  const lines = text.split(/\r\n?|\n/);
+  const separators: UnparsedRecord[] = [];
   const diagnostics: string[] = [];
   const unparsed: UnparsedRecord[] = [];
 
@@ -340,29 +273,6 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
     siblingNames: options.siblingNames ?? [],
     mediaPresent: options.mediaPresent ?? false,
   };
-  const baseDetection = detectFormat(detectionInput);
-
-  const platform = options.platform && options.platform !== "auto" ? options.platform : baseDetection.platform;
-  const dateOrder = options.dateOrder && options.dateOrder !== "auto" ? options.dateOrder : baseDetection.dateOrder;
-
-  const detection: DetectionResult = {
-    ...baseDetection,
-    platform,
-    dateOrder,
-    platformEvidence:
-      options.platform && options.platform !== "auto" && options.platform !== baseDetection.platform
-        ? [`Manually set to ${options.platform} (automatic detection said ${baseDetection.platform})`, ...baseDetection.platformEvidence]
-        : baseDetection.platformEvidence,
-    dateOrderEvidence:
-      options.dateOrder && options.dateOrder !== "auto" && options.dateOrder !== baseDetection.dateOrder
-        ? [`Manually set to ${options.dateOrder} (automatic detection said ${baseDetection.dateOrder})`, ...baseDetection.dateOrderEvidence]
-        : baseDetection.dateOrderEvidence,
-    dateOrderAmbiguous: baseDetection.dateOrderAmbiguous && !(options.dateOrder && options.dateOrder !== "auto"),
-  };
-  if (options.detectionOverrideEvidence) {
-    detection.platformEvidence.push(...options.detectionOverrideEvidence);
-  }
-
   // --- Stage 1/2/3: boundaries and continuations -------------------------
   const records: RawRecord[] = [];
   let current: RawRecord | null = null;
@@ -371,15 +281,14 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
 
   const flushHeaderless = (endLine: number) => {
     if (pendingHeaderless.length === 0) return;
-    const joined = pendingHeaderless.join("\n").trim();
-    if (joined.length > 0) {
-      unparsed.push({
-        sourceLineStart: pendingStart,
-        sourceLineEnd: endLine,
-        text: joined.length > 400 ? `${joined.slice(0, 400)}…` : joined,
-        reason: "No timestamp header matched this block",
-      });
-    }
+    const joined = pendingHeaderless.join("\n");
+    const blank = !joined.trim();
+    (blank ? separators : unparsed).push({
+      sourceLineStart: pendingStart + 1,
+      sourceLineEnd: endLine,
+      text: joined,
+      reason: blank ? "Blank lines before the first record" : "No timestamp header matched this block",
+    });
     pendingHeaderless = [];
     pendingStart = -1;
   };
@@ -387,9 +296,9 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
   for (let i = 0; i < lines.length; i += 1) {
     if (i % 512 === 0) yield;
     const line = lines[i];
-    if (line.length === 0) {
-      if (current) current.continuation.push("");
-      else if (pendingHeaderless.length > 0) pendingHeaderless.push("");
+    if (!line && i === lines.length - 1 && i > 0) {
+      flushHeaderless(i);
+      separators.push({ sourceLineStart: i+1, sourceLineEnd: i+1, text: "", reason: "Final line break" });
       continue;
     }
     const token = couldBeHeader(line) ? tokenizeLine(line) : { matched: false as const, text: line, hadDirectionalMarks: false };
@@ -400,21 +309,36 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
         timeRaw: token.timeRaw,
         meridiem: token.meridiem,
         remainder: token.remainder,
-        rawTimestamp: stripDirectionalMarks(line.slice(0, token.remainderOffset)).trim().replace(/^\[|\]$/g, "").trim(),
+        rawTimestamp: stripDirectionalMarks(line.slice(0, token.remainderOffset)).trim().replace(/^\[|\]$|\s*[-–—]$/g, "").trim(),
         patternId: token.pattern.id,
         lineStart: i,
         continuation: [],
         hadDirectionalMarks: token.hadDirectionalMarks,
       };
       records.push(current);
-    } else if (current) {
-      current.continuation.push(stripDirectionalMarks(line));
+    } else if (current && !/^\s*\[?\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}[\s,،]+\d{1,2}:.*(?:\]|\s[-–—]\s)/.test(line)) {
+      current.continuation.push(line);
     } else {
       if (pendingHeaderless.length === 0) pendingStart = i;
-      pendingHeaderless.push(stripDirectionalMarks(line));
+      current = null;
+      pendingHeaderless.push(line);
     }
   }
-  flushHeaderless(lines.length - 1);
+  flushHeaderless(lines.length);
+  const base = detectFormat(detectionInput, lines);
+  // Format sampling is bounded. Date conflicts anywhere in the transcript still count.
+  const evidence = detectDateOrder(new Set(records.map(r => r.dateRaw)));
+  const originConfirmed = !!options.platform && options.platform !== "auto" && options.platform !== "unknown";
+  const platform = options.platform && options.platform !== "auto" ? options.platform : base.platform;
+  const confirmed = !!options.dateOrder && options.dateOrder !== "auto" && options.dateOrder !== "unknown";
+  const dateOrder = options.dateOrder && options.dateOrder !== "auto" ? options.dateOrder : evidence.dateOrder;
+  const detection: DetectionResult = {
+    ...base, ...evidence, platform, originConfirmed, dateOrder,
+    dateState: confirmed ? "confirmed" : evidence.dateOrderAmbiguous ? "uncertain" : "automatic",
+    dateOrderAmbiguous: !confirmed && evidence.dateOrderAmbiguous,
+    platformEvidence: [...(originConfirmed ? [`Manually set to ${platform}`] : base.platformEvidence), ...(options.detectionOverrideEvidence ?? [])],
+    dateOrderEvidence: [...(confirmed ? [`Manually set to ${dateOrder}`] : []), ...evidence.dateOrderEvidence],
+  };
 
   // --- Stages 4-9: normalization ----------------------------------------
   const messages: ChatMessage[] = [];
@@ -423,7 +347,6 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
   let multilineCount = 0;
   let attachmentReferenceCount = 0;
   let groupPhraseHits = 0;
-  let ambiguousDateCount = 0;
   let unparsedDateCount = 0;
   let previousMs: number | undefined;
   let outOfOrderCount = 0;
@@ -435,14 +358,9 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
       messageDiagnostics.push("Invisible directional marks (U+200E/U+200F) removed from this record");
     }
 
-    const ts = resolveTimestamp(record.dateRaw, record.timeRaw, record.meridiem, dateOrder);
+    const ts = resolveTimestamp(record.dateRaw, record.timeRaw, record.meridiem, dateOrder, confirmed);
     messageDiagnostics.push(...ts.diagnostics);
-    if (ts.diagnostics.some((d) => d.includes("impossible under"))) ambiguousDateCount += 1;
     if (!ts.iso) unparsedDateCount += 1;
-
-    if (ts.iso && detection.dateOrderAmbiguous) {
-      messageDiagnostics.push("Date convention is ambiguous for this export; confirm it in Detection Review");
-    }
 
     const remainder = record.remainder;
     const remainderLower = remainder.toLowerCase();
@@ -465,12 +383,12 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
       const actorMatch = groupRule.actor?.exec(remainder);
       if (actorMatch && actorMatch[1].trim().length <= 60) systemActor = actorMatch[1].trim();
       bodyText = remainder;
-      groupPhraseHits += 1;
+      if (groupRule.id !== "e2e-notice") groupPhraseHits += 1;
     } else if (!split.confident) {
-      isSystemEvent = true;
-      bodyText = remainder;
-      systemLabel = "System event";
-      if (split.reason) messageDiagnostics.push(`Treated as a system event: ${split.reason}`);
+      const notice = SYSTEM_RULES.find(r => r.scope === "message" && r.re.test(remainder.trim()));
+      isSystemEvent = Boolean(notice);
+      systemLabel = notice?.label;
+      if (!notice) messageDiagnostics.push("Sender or notice type unknown. Original text retained.");
     } else {
       senderName = split.sender;
       bodyText = split.body;
@@ -481,6 +399,8 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
       }
     }
 
+    const marker = systemLabel === "Message deleted" ? "deleted"
+      : /<(?:this message was edited|edited)>[ \t]*$/i.test(record.continuation.at(-1) ?? bodyText) ? "edited" : undefined;
     const extraction = extractAttachments(bodyText);
     attachmentReferenceCount += extraction.attachments.length;
 
@@ -513,12 +433,9 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
       }
     } else if (isSystemEvent) type = "system";
 
-    if (record.continuation.some((c) => c.trim().length > 0)) {
-      multilineCount += 1;
-      bodyText = [extraction.body, ...record.continuation].join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
-    } else {
-      bodyText = extraction.body;
-    }
+    if (record.continuation.length) multilineCount++;
+    const parts = extraction.attachments.length && !extraction.body ? record.continuation : [extraction.body, ...record.continuation];
+    bodyText = parts.join("\n");
 
     if (extraction.markers.length > 0 && extraction.attachments.every((a) => a.source === "omitted-marker")) {
       messageDiagnostics.push("Attachment is referenced but not named in the export");
@@ -526,7 +443,7 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
 
     let senderId: string | undefined;
     if (senderName) {
-      const key = normalizeForKey(senderName);
+      const key = senderName.normalize("NFC");
       const existing = participantMap.get(key);
       if (existing) {
         existing.messageCount += 1;
@@ -554,6 +471,8 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
       id: `m-${index}-${stableId(`${record.lineStart}|${record.rawTimestamp}|${senderName ?? ""}|${bodyForId}`)}`,
       sequence: index,
       rawTimestamp: record.rawTimestamp,
+      dateState: ts.state,
+      marker,
       timestampIso: ts.iso,
       timestampMs: ts.ms,
       timestampPrecision: ts.precision,
@@ -582,16 +501,17 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
   if (unparsed.length > 0) {
     diagnostics.push(`${unparsed.length.toLocaleString()} block(s) had no recognizable timestamp header and were kept as unparsed records`);
   }
-  if (ambiguousDateCount > 0) diagnostics.push(`${ambiguousDateCount.toLocaleString()} date(s) were impossible under the selected convention and were swapped with a warning`);
   if (unparsedDateCount > 0) diagnostics.push(`${unparsedDateCount.toLocaleString()} timestamp(s) could not be parsed; the raw text is preserved on those messages`);
   if (outOfOrderCount > 0) diagnostics.push(`${outOfOrderCount.toLocaleString()} record(s) are out of chronological order in the source file; original order was kept`);
   if (detection.dateOrderAmbiguous) diagnostics.push("Date convention is ambiguous: confirm DD/MM or MM/DD in Detection Review");
-  if (detection.platformConfidence !== "high") diagnostics.push(`Platform detection confidence is ${detection.platformConfidence}`);
+  if (!originConfirmed) diagnostics.push("Export origin is unknown.");
 
+  if (!confirmed && messages.length && messages.every(m => m.dateState === "invalid")) detection.dateState = "invalid";
   const timed = messages.filter((m) => m.timestampIso);
   const title = deriveTitle(options, participants);
 
   return {
+    review: { lines, unparsed, separators, options },
     messages,
     participants,
     detection,
@@ -644,7 +564,7 @@ export function buildChatDocument(
     /** Scopes the conversation id to one archive so identical paths in two archives do not collide. */
     idSalt?: string;
     parseDurationMs: number;
-    skippedLines: number;
+    skippedLines?: number;
     unreferencedMediaCount: number;
     attachmentsMatched: number;
     attachmentsMissing: number;
@@ -653,8 +573,9 @@ export function buildChatDocument(
   },
 ): ChatDocument {
   const { idSalt, ...summaryFields } = importSummaryFields;
-  return {
+  const doc: ChatDocument = {
     schemaVersion: SCHEMA_VERSION,
+    historyScope: parse.review.options.partial ? "partial" : "unknown",
     sourceArchiveId: idSalt,
     id: `c-${stableId(idSalt ? `${idSalt}::${summaryFields.sourceFilePath}` : summaryFields.sourceFilePath)}`,
     title: parse.title,
@@ -668,6 +589,9 @@ export function buildChatDocument(
     lastTimestampIso: parse.lastTimestampIso,
     importSummary: {
       ...summaryFields,
+      skippedLines: parse.unparsed.reduce((n,r) => n + r.sourceLineEnd - r.sourceLineStart + 1, 0),
+      separatorLines: parse.review.separators.reduce((n,r) => n + r.sourceLineEnd - r.sourceLineStart + 1, 0),
+      unresolvedDates: parse.messages.filter(m => !m.timestampIso).length,
       lineCount: parse.stats.lineCount,
       messageCount: parse.stats.messageCount,
       systemEventCount: parse.stats.systemEventCount,
@@ -677,4 +601,6 @@ export function buildChatDocument(
       encoding: parse.detection.encoding,
     },
   };
+  sources.set(doc, parse.review);
+  return doc;
 }

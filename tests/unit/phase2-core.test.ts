@@ -473,7 +473,7 @@ describe("export options", () => {
     expect(txt.split("\n")[0]).toBe("# Custom <b>Title</b>");
     expect(txt).toContain("# Prepared for review");
     const json = JSON.parse(toJson(doc, doc.messages, meta));
-    expect(json.schemaVersion).toBe(1);
+    expect(json.schemaVersion).toBe(2);
     expect(json.export.title).toBe("Custom <b>Title</b>");
     expect(json.export.header).toBe("Prepared for review");
     expect(json.export.recordCount).toBe(doc.messages.length);
@@ -483,7 +483,7 @@ describe("export options", () => {
   });
 
   it("describes the selection and builds an export summary", () => {
-    expect(describeSelection(doc, opts())).toBe("entire conversation");
+    expect(describeSelection(doc, opts())).toBe("all imported records");
     expect(describeSelection(doc, opts({ selection: { mode: "selected", messageIds: ["m-1", "m-2"] } }))).toMatch(/2 individually selected/);
     expect(describeSelection(doc, opts({ selection: { mode: "date-range", dateFrom: Date.UTC(2024, 4, 12) } }))).toMatch(/2024-05-12 to open/);
     const summary = buildExportSummary(doc, doc.messages, opts({ title: "T", header: "H", mediaCategories: ["image"] }), new Date("2026-01-01T00:00:00Z")).join("\n");

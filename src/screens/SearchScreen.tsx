@@ -383,9 +383,9 @@ export default function SearchScreen() {
                 />
               </div>
             </div>
-            {doc.detection.dateOrderAmbiguous ? (
+            {doc.importSummary.unresolvedDates > 0 ? (
               <p className="mt-2 text-[12px] text-[var(--warn)]">
-                The date convention for this export is ambiguous, so date filtering may include or exclude records unexpectedly.
+                {doc.importSummary.unresolvedDates} unresolved timestamp(s) are excluded when filtering by date. Clear date filters to search all records.
               </p>
             ) : null}
           </div>

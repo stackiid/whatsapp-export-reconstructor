@@ -1,7 +1,10 @@
+import { TranscriptReview } from "@/components/TranscriptReview";
+import { hasChanges, reviewKey } from "@/core/review";
+import type { PerSourceOverride } from "@/core/pipeline";
 import { SourceControls } from "@/components/SourceControls";
 import { useMemo, useState } from "react";
 import { cn } from "@/utils/cn";
-import { formatDateOrder, formatPlatform, useApp, type ArchiveRecord } from "@/store";
+import { formatPlatform, useApp, type ArchiveRecord } from "@/store";
 import { buildLibraryRows, filterRows, sortRows, type LibraryArchiveInfo, type LibraryHealth, type LibraryRow, type LibrarySort } from "@/core/workspace";
 import { formatBytes } from "@/core/archive";
 import { STAGE_ORDER } from "@/core/pipeline";
@@ -258,8 +261,7 @@ export function ReviewView() {
         ) : null}
         {ambiguous.length > 0 ? (
           <Callout tone="warn" title="Date convention needs your confirmation">
-            {ambiguous.length} conversation(s) contain no date with a component above 12, so day and month cannot be told apart from the data. Raw
-            timestamps are preserved; choose the convention below and re-parse.
+            {ambiguous.length} conversation(s) have uncertain day and month order. Compare the dates below or read now in source order.
           </Callout>
         ) : null}
 
@@ -407,7 +409,7 @@ export function ReviewView() {
           >
             {conversations.length > 1 ? `Open library (${conversations.length})` : "Open conversation"} <IconArrowRight size={16} />
           </button>
-          <button type="button" className="btn btn-outline" disabled={importing} onClick={() => void reparse()}>
+          <button type="button" className="btn btn-outline" disabled={importing || !conversations.some(c => hasChanges(c,overrides[reviewKey(c)]))} onClick={() => void reparse()}>
             <IconRefresh size={16} /> Re-parse with corrected settings
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => setScreen("settings")}>
@@ -426,11 +428,15 @@ function DetectionCard({
   onOpen,
 }: {
   doc: ChatDocument;
-  overrides: Record<string, { platform?: Platform | "auto"; dateOrder?: DateOrder | "auto" }>;
-  setOverride: (archiveId: string, path: string, override: { platform?: Platform | "auto"; dateOrder?: DateOrder | "auto" }) => void;
+  overrides: Record<string, PerSourceOverride>;
+  setOverride: (archiveId: string, path: string, override: PerSourceOverride) => void;
   onOpen: () => void;
 }) {
-  const overrideKey = `${doc.sourceArchiveId ?? ""}::${doc.importSummary.sourceFilePath}`;
+  const overrideKey = reviewKey(doc);
+  const reparse = useApp(s => s.reparse);
+  const busy = useApp(s => s.importing);
+  const archive = useApp(s => s.archives.find(a => a.id === doc.sourceArchiveId));
+  const dirty = hasChanges(doc,overrides[overrideKey]);
   const override = overrides[overrideKey] ?? {};
   const d = doc.detection;
   const platformValue = override.platform ?? "auto";
@@ -448,7 +454,7 @@ function DetectionCard({
             {d.dateOrderAmbiguous ? <span className="tag tag-warn">date ambiguous</span> : null}
           </div>
           <p className="mt-1 truncate text-[12px] text-[var(--text-3)]" title={doc.importSummary.sourceFilePath}>
-            {doc.importSummary.sourceFilePath}
+            {archive?.fileName} · {doc.importSummary.sourceFilePath} · {archive?.sha256?.slice(0,8) ?? doc.id.slice(-8)}
           </p>
         </div>
         <button type="button" className="btn btn-outline btn-sm" onClick={onOpen}>
@@ -456,8 +462,8 @@ function DetectionCard({
         </button>
       </header>
 
-      <div className="grid gap-4 px-5 py-4 lg:grid-cols-2">
-        <div>
+      <div className="grid min-w-0 grid-cols-1 gap-4 px-3 py-4 sm:px-5 lg:grid-cols-2">
+        <div className="min-w-0">
           <div className="grid grid-cols-2 gap-2.5">
             <Stat label="Records" value={doc.importSummary.messageCount.toLocaleString()} />
             <Stat label="Participants" value={doc.participants.length.toLocaleString()} />
@@ -472,23 +478,27 @@ function DetectionCard({
               items={[
                 ["Encoding", doc.importSummary.encoding],
                 ["Lines read", doc.importSummary.lineCount.toLocaleString()],
-                ["Unparsed blocks", doc.importSummary.skippedLines.toLocaleString()],
-                ["First record", doc.firstTimestampIso ? doc.firstTimestampIso.replace("T", " ") : "no parseable timestamp"],
-                ["Last record", doc.lastTimestampIso ? doc.lastTimestampIso.replace("T", " ") : "no parseable timestamp"],
+                ["Unparsed lines", doc.importSummary.skippedLines.toLocaleString()],
+                ["Date decision", d.dateState],
+                ["Excluded dates", doc.importSummary.unresolvedDates.toLocaleString()],
+                ["First resolved", doc.firstTimestampIso ? doc.firstTimestampIso.replace("T", " ") : "no parseable timestamp"],
+                ["Last resolved", doc.lastTimestampIso ? doc.lastTimestampIso.replace("T", " ") : "no parseable timestamp"],
               ]}
             />
           </div>
+          <TranscriptReview doc={doc} />
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Segmented
-            label="Platform"
+            label="Export origin"
             size="sm"
             value={platformValue}
             options={[
-              { value: "auto", label: `Auto (${formatPlatform(d.platform)})` },
+              { value: "auto", label: "Unknown" },
               { value: "android", label: "Android" },
               { value: "ios", label: "iOS" },
+              { value: "web", label: "Web" },
             ]}
             onChange={(value) => setOverride(doc.sourceArchiveId ?? "", doc.importSummary.sourceFilePath, { platform: value as Platform | "auto" })}
           />
@@ -497,13 +507,24 @@ function DetectionCard({
             size="sm"
             value={dateValue}
             options={[
-              { value: "auto", label: `Auto (${formatDateOrder(d.dateOrder)})` },
+              { value: "auto", label: "Auto" },
               { value: "DD/MM/YYYY", label: "DD/MM" },
               { value: "MM/DD/YYYY", label: "MM/DD" },
               { value: "YYYY/MM/DD", label: "YYYY/MM" },
             ]}
             onChange={(value) => setOverride(doc.sourceArchiveId ?? "", doc.importSummary.sourceFilePath, { dateOrder: value as DateOrder | "auto" })}
           />
+
+          <p className="hint">Applied date order · {d.dateOrder === "unknown" ? "Undetermined" : d.dateOrder} ({d.dateState})</p>
+          <label className="flex cursor-pointer items-center gap-2 text-[14px]">
+            <input type="checkbox" className="h-5 w-5" checked={override.partial ?? doc.historyScope === "partial"}
+              onChange={e => setOverride(doc.sourceArchiveId ?? "",doc.importSummary.sourceFilePath,{ partial: e.target.checked })} />
+            This export contains only part of the history
+          </label>
+          <p className="hint">Use this for a date range or a known gap. Leaving it unchecked means coverage is unknown.</p>
+          {dirty ? <button type="button" disabled={busy} className="btn btn-primary btn-sm" onClick={() => void reparse(doc.id)}>
+            Apply to this transcript
+          </button> : null}
 
           <div>
             <span className="label">Detection evidence</span>
@@ -520,10 +541,10 @@ function DetectionCard({
           </div>
           <div className="flex flex-wrap gap-2">
             <span className={cn("tag", d.platformConfidence === "high" ? "tag-ok" : d.platformConfidence === "medium" ? "tag-warn" : "tag-danger")}>
-              platform confidence: {d.platformConfidence}
+              platform confidence · {d.originConfirmed ? "owner confirmed" : "unknown"}
             </span>
             <span className={cn("tag", d.dateOrderConfidence === "high" ? "tag-ok" : d.dateOrderConfidence === "medium" ? "tag-warn" : "tag-danger")}>
-              date confidence: {d.dateOrderConfidence}
+              date decision · {d.dateState}
             </span>
             <span className="tag tag-muted">clock: {d.clock}</span>
             <span className="tag tag-muted">media: {d.mediaPresent ? "present" : "absent"}</span>
@@ -593,6 +614,7 @@ function ConversationCard({ row, doc, index, onOpen }: { row: LibraryRow; doc: C
             <span className="tag tag-muted">{doc.kind}</span>
             <span className="tag tag-muted">{formatPlatform(doc.sourcePlatform)}</span>
             <span className={cn("tag", HEALTH_TAG[row.health])}>Archive health: {HEALTH_LABELS[row.health]}</span>
+            {doc.historyScope === "partial" ? <span className="tag tag-warn">Partial history</span> : null}
             {doc.detection.dateOrderAmbiguous ? <span className="tag tag-warn">date ambiguous</span> : null}
           </span>
           <span className="mt-1 block truncate text-[12px] text-[var(--text-3)]">

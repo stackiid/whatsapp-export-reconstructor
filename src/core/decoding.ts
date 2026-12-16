@@ -16,26 +16,25 @@ export function stripDirectionalMarks(input: string): string {
 }
 
 export function hasDirectionalMarks(input: string): boolean {
+  INVISIBLE.lastIndex = 0;
   return INVISIBLE.test(input);
 }
 
 export function decodeTextBytes(bytes: Uint8Array): DecodedText {
   const evidence: string[] = [];
 
-  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
-    evidence.push("UTF-8 byte order mark present");
-    const text = new TextDecoder("utf-8").decode(bytes.subarray(3));
-    return { text, encoding: "utf-8-bom", evidence, lossy: false };
-  }
-  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
-    evidence.push("UTF-16LE byte order mark present");
-    const text = new TextDecoder("utf-16le").decode(bytes.subarray(2));
-    return { text, encoding: "utf-16le", evidence, lossy: false };
-  }
-  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-    evidence.push("UTF-16BE byte order mark present");
-    const text = new TextDecoder("utf-16be").decode(bytes.subarray(2));
-    return { text, encoding: "utf-16be", evidence, lossy: false };
+  const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? "utf-8"
+    : bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le"
+    : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : undefined;
+  if (bom) {
+    const encoding = bom === "utf-8" ? "utf-8-bom" : bom;
+    evidence.push(`${bom.toUpperCase()} byte order mark present`);
+    try {
+      return { text: new TextDecoder(bom, { fatal: true }).decode(bytes), encoding, evidence, lossy: false };
+    } catch {
+      evidence.push("Damaged byte sequences became replacement characters. Check the original file.");
+      return { text: new TextDecoder(bom).decode(bytes), encoding, evidence, lossy: true };
+    }
   }
 
   // Strict UTF-8 first: this is the only encoding claimed without fallback risk.

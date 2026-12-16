@@ -217,10 +217,10 @@ describe("runImport with archive identity", () => {
 /* ------------------------------------------------------------- schema */
 
 describe("schema versioning", () => {
-  it("accepts v1 unchanged and rejects unknown versions explicitly", () => {
-    const doc = { schemaVersion: 1, id: "c-x" };
+  it("accepts v2 unchanged and rejects unknown versions explicitly", () => {
+    const doc = { schemaVersion: 2, id: "c-x" };
     expect(migrateChatDocument(doc) as unknown).toBe(doc);
-    expect(() => migrateChatDocument({ schemaVersion: 2 })).toThrow();
+    expect(() => migrateChatDocument({ schemaVersion: 3 })).toThrow();
     expect(() => migrateChatDocument({})).toThrow();
     expect(new UnsupportedSchemaError(9).message).toMatch(/Unsupported conversation schema version: 9/);
   });

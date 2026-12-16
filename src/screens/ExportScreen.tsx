@@ -249,7 +249,7 @@ export default function ExportScreen() {
         const text = toJson(outDoc, messages, outOptions);
         guardText([{ name: fileNameFor("json"), text }], protectedStrings);
         downloadBlob(new Blob([text], { type: "application/json;charset=utf-8" }), fileNameFor("json"));
-        setResult(`JSON written with schema v1: ${messages.length.toLocaleString()} records, ${formatBytes(new Blob([text]).size)}.${checked}`);
+        setResult(`JSON written with schema v2: ${messages.length.toLocaleString()} records, ${formatBytes(new Blob([text]).size)}.${checked}`);
       } else if (format === "csv") {
         setProgress({ label: "Serializing table", value: 0.5 });
         const text = toCsv(outDoc, messages, { mediaCategories: categories });
@@ -450,13 +450,15 @@ export default function ExportScreen() {
                 label="Range"
                 value={rangeMode}
                 options={[
-                  { value: "all", label: "Everything" },
+                  { value: "all", label: "All records" },
                   { value: "date-range", label: "Dates" },
                   { value: "participants", label: "People" },
                   { value: "selected", label: `Selected (${selectedIds.length})` },
                 ]}
                 onChange={(value) => setRangeMode(value)}
               />
+              {doc.historyScope === "partial" ? <p className="hint">Partial history · only imported records are available.</p> : null}
+              {rangeMode === "date-range" && doc.importSummary.unresolvedDates > 0 ? <p className="hint">{doc.importSummary.unresolvedDates} unresolved timestamp(s) excluded from this date range.</p> : null}
               {rangeMode === "date-range" ? (
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <div>
@@ -578,6 +580,10 @@ export default function ExportScreen() {
                     </div>
                   ) : null}
                 </div>
+                {doc.importSummary.unresolvedDates > 0 && (redactFrom || redactTo) ?
+                  <Callout tone="warn" title="Unresolved dates need a separate check">
+                    Date-based redaction leaves {doc.importSummary.unresolvedDates} undated or uncertain record(s) unchanged. Review their dates or select those records individually before sharing.
+                  </Callout> : null}
                 <Switch checked={redactPhones} onChange={setRedactPhones} label="Remove phone numbers" description="Digit patterns of 7 to 15 digits. Dates, times and file-name dates are left alone; long order numbers may be caught." />
                 <Switch checked={redactEmails} onChange={setRedactEmails} label="Remove email addresses" />
                 <Switch checked={redactSource} onChange={setRedactSource} label="Remove source file names and the title" description="Replaces the archive and chat file names in provenance fields." />

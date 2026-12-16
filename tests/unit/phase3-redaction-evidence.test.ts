@@ -358,7 +358,7 @@ describe("documentation bundle", () => {
     expect(json.records.map((r: { exportNumber: number }) => r.exportNumber)).toEqual(doc.messages.map((_, i) => i + 1));
     expect(json.records[0].timestampAsWritten).toBe("12/05/2024, 09:41:22");
     expect(json.documentationFormatVersion).toBe(1);
-    expect(json.schemaVersion).toBe(1);
+    expect(json.schemaVersion).toBe(2);
     registry.revokeAll();
   });
 
@@ -368,8 +368,8 @@ describe("documentation bundle", () => {
     const expected = (await sha256OfBlob(file)).sha256!;
     expect(record).toContain(`File integrity hash (SHA-256): ${expected}`);
     expect(record).toContain("Processing timestamp (UTC): 2026-02-03T04:05:06.000Z");
-    expect(record).toContain("Parser: WhatsApp parser whatsapp 1.0.0");
-    expect(record).toContain("Schema version: 1");
+    expect(record).toContain("Parser: WhatsApp parser whatsapp 2.0.0");
+    expect(record).toContain("Schema version: 2");
     expect(record).toContain("Transformation history");
     for (const step of ["Archive read", "Parsed", "Selected", "Redaction", "Exported"]) expect(record).toContain(step);
     expect(record).toContain(`Import diagnostics (${result.diagnostics.length})`);

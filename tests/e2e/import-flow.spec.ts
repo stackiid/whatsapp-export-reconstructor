@@ -231,6 +231,7 @@ test.describe("import to export workflow", () => {
     await page.getByRole("button", { name: "Confirm save" }).click();
     await expect(page.getByText(/Saved the ZIP and its attachments/i)).toBeVisible({ timeout: 10_000 });
     await openApp(page);
+    await expect(page.getByTestId("file-input")).toHaveAttribute("data-storage-ready","true");
     await page.reload();
     await expect(page.getByRole("button", { name: /Open saved copy/i })).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: /Open saved copy/i }).click();
@@ -368,6 +369,8 @@ async function openSavedPair(page: Page) {
 }
 
 async function reloadReader(page: Page) {
+  // Wait for the app's hash navigation to finish before starting a new navigation in WebKit.
+  await expect(page).toHaveURL(/#\/(?:chat|library)?$/);
   await page.reload();
   await expect(page.getByTestId("file-input")).toHaveAttribute("data-storage-ready", "true");
   await expect(page.getByRole("button", { name: "Import WhatsApp Chat" })).toBeVisible();
@@ -476,4 +479,64 @@ test("mix a dropped TXT and ZIP with failed input and a true duplicate", async (
   await page.getByRole("button", { name: "Retry Bad.txt" }).click();
   await expect(page.getByRole("button", { name: "Retry Bad.txt" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Trip group/ })).toBeVisible();
+});
+
+
+// Synthetic format tests only. No device or owner history is used.
+const uncertainText = {
+  name: "Notebook.txt", mimeType: "text/plain",
+  buffer: Buffer.from("Opening note\n\n[03/04/2025, 9:05 PM] Alex: Hello مرحبا\n\n  Next line\n[04/05/2025, 9:06 PM] Sam: Thanks!\n"),
+};
+
+test("inspect original lines and compare both dates at phone width", async ({ page }) => {
+  await openApp(page);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.getByTestId("file-input").setInputFiles(uncertainText);
+  await page.getByRole("button", { name: "Message actions", exact: true }).first().click();
+  await page.getByText("Original text · Lines 3–5").click();
+  await expect(page.locator("dialog pre, [role=dialog] pre").first()).toHaveText("[03/04/2025, 9:05 PM] Alex: Hello مرحبا\n\n  Next line");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Review transcript" }).click();
+  await expect(page.getByText("Opening note", { exact: true })).toBeVisible();
+  await expect(page.getByText(/3 April 2025/)).toBeVisible();
+  await expect(page.getByText(/4 March 2025/)).toBeVisible();
+  await page.getByRole("button", { name: "Next date" }).click();
+  await expect(page.getByText(/4 May 2025/)).toBeVisible();
+  const widths = await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    return [document.documentElement.scrollWidth, main.scrollWidth, main.clientWidth];
+  });
+  expect(widths[0]).toBeLessThanOrEqual(320);
+  expect(widths[1]).toBeLessThanOrEqual(widths[2]+1);
+  await page.getByRole("radio", { name: "DD/MM", exact: true }).click();
+  await page.getByRole("button", { name: "Apply to this transcript" }).click();
+  await expect(page.getByText(/2025-04-03 21:05:00/)).toBeVisible();
+  await expect(page.getByText(/Compare dates/)).toHaveCount(0);
+});
+
+storageTest("synthetic Web date-range ZIP keeps confirmed order and partial scope after reload", async ({ storagePage: page }) => {
+  await openApp(page);
+  const zip = new JSZip();
+  zip.file("Web sample.txt", uncertainText.buffer);
+  await page.getByTestId("file-input").setInputFiles({ name: "Date range.zip", mimeType: "application/zip", buffer: await zip.generateAsync({ type: "nodebuffer" }) });
+  await page.getByRole("button", { name: "Review transcript" }).click();
+  await page.getByRole("radio", { name: "Web", exact: true }).click();
+  await page.getByRole("radio", { name: "MM/DD", exact: true }).click();
+  await page.getByRole("checkbox", { name: /only part of the history/ }).check();
+  await page.getByRole("button", { name: "Apply to this transcript" }).click();
+  await expect(page.getByText(/2025-03-04 21:05:00/)).toBeVisible();
+  await page.getByRole("button", { name: "Open conversation", exact: true }).click();
+  await expect(page.getByText("Partial history.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await page.getByRole("button", { name: "Save on this device" }).click();
+  await page.getByRole("button", { name: "Confirm save" }).click();
+  await expect(page.getByText(/Saved on this device · Date range.zip/)).toBeVisible();
+  await page.getByRole("button", { name:"Back", exact:true }).first().click();
+  await expect(page.getByText("Partial history.", { exact:true })).toBeVisible();
+  await reloadReader(page);
+  await page.getByRole("button", { name: /Open saved copy/ }).click();
+  await expect(page.getByText("Partial history.", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-day="2025-03-04"]')).toBeVisible();
+  await page.getByRole("button", { name: "Review transcript" }).click();
+  await expect(page.getByRole("radio", { name: "Web", exact: true })).toHaveAttribute("aria-checked","true");
 });

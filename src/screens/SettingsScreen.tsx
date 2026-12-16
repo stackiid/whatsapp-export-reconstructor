@@ -476,7 +476,7 @@ export function AboutView() {
       <UL
         items={[
           "Core domain layer (archive, decoding, detection, tokenizer, parser, association, search, export) has no React dependency.",
-          "Feature screens sit on top of a normalized document model (schema v1) that both presentations and every export format read from.",
+          "Feature screens sit on top of a normalized document model (schema v2) that both presentations and every export format read from.",
           "Media is referenced by entry id and extracted lazily through a resource registry that revokes object URLs when the session is cleared.",
         ]}
       />

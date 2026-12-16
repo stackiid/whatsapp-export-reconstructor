@@ -5,7 +5,8 @@ import { readSource } from "@/core/source";
 import { runSteps } from "@/core/importWork";
 import { buildFailureReport, buildHealthReport, type ArchiveHealthReport } from "@/core/health";
 import { clearStored, loadArchive, loadState, removeStoredArchive, saveArchive, saveRelatedState, saveState, storageAvailable } from "@/core/storage";
-import { sanitizeMarks, setReadingPosition as setReadingPositionPure, toggleMark, touchOpened, type MarkKind, type MarksState } from "@/core/marks";
+import { applied, hasChanges, packMarks, recoverMarks, reparseSource, restoreMarks, reviewKey, sanitizeReview } from "@/core/review";
+import { setReadingPosition as setReadingPositionPure, toggleMark, touchOpened, type MarkKind, type MarksState } from "@/core/marks";
 import { addHistory, sanitizeHistory } from "@/core/searchHistory";
 import { EMPTY_LIBRARY_FILTER, type LibraryFilter, type LibrarySort } from "@/core/workspace";
 import { buildIndexSteps, EMPTY_FILTERS, type SearchFilters, type SearchIndex } from "@/core/search";
@@ -136,6 +137,8 @@ interface AppState extends SessionData {
   overrides: Record<string, PerSourceOverride>;
 
   marks: MarksState;
+  heldMarks: MarksState;
+  reviewMarks: (id: string, recover: boolean) => Promise<void>;
   /** Message ids whose text is removed in redacted exports. Session-only; never persisted. */
   redactMessageIds: string[];
   searchScope: "active" | "all";
@@ -204,7 +207,7 @@ interface AppState extends SessionData {
     retryId?: string;
   }) => Promise<void>;
   removeArchive: (archiveId: string) => Promise<void>;
-  reparse: () => Promise<void>;
+  reparse: (docId?: string) => Promise<void>;
   cancelImport: () => void;
   restoreStored: () => Promise<boolean>;
   deleteStoredArchive: () => Promise<void>;
@@ -215,8 +218,11 @@ let currentImport: AbortController | null = null;
 let storagePreferencePromise: Promise<void> | null = null;
 
 function sourceMarks(state: AppState, archiveId: string) {
-  const ids = new Set(state.archives.find((a) => a.id === archiveId)?.conversationIds);
-  return Object.fromEntries(Object.entries(state.marks).filter(([id]) => ids.has(id)));
+  return packMarks(state.conversations.filter(doc => doc.sourceArchiveId === archiveId), state.marks, state.heldMarks);
+}
+
+function sourceSettings(state: AppState, archiveId: string) {
+  return Object.fromEntries(state.conversations.filter(doc => doc.sourceArchiveId === archiveId).map(doc => [reviewKey(doc), applied(doc)]));
 }
 
 function persistMarks(get: () => AppState): void {
@@ -259,7 +265,7 @@ export const useApp = create<AppState>()((set, get) => ({
   limits: DEFAULT_LIMITS,
   meId: undefined,
   overrides: {},
-  marks: {},
+  marks: {}, heldMarks: {},
   redactMessageIds: [],
   searchScope: "active",
   readerHighlight: [],
@@ -320,7 +326,7 @@ export const useApp = create<AppState>()((set, get) => ({
     }
     set({ storageBusy: true });
     const outcome = await saveArchive(file, id, {
-      expectedId, marks: sourceMarks(state, id), rememberSearches: state.rememberSearches, history: state.searchHistory,
+      expectedId, marks: sourceMarks(state, id), review: sourceSettings(state, id), rememberSearches: state.rememberSearches, history: state.searchHistory,
     });
     if (!outcome.ok) {
       set({ storageBusy: false });
@@ -457,10 +463,9 @@ export const useApp = create<AppState>()((set, get) => ({
 
   loadPersisted: async () => {
     if (get().storageMode !== "indexeddb") return;
-    const [rawMarks, rawHistory, rawRemember] = await Promise.all([loadState("marks"), loadState("search-history"), loadState("remember-searches")]);
-    const stored = sanitizeMarks(rawMarks);
+    const [review, rawHistory, rawRemember] = await Promise.all([loadState("review-v2"), loadState("search-history"), loadState("remember-searches")]);
     set((s) => ({
-      marks: { ...stored, ...s.marks },
+      overrides: { ...sanitizeReview(review, s.persistedArchiveId), ...s.overrides },
       rememberSearches: rawRemember === true ? true : s.rememberSearches,
       searchHistory: rawRemember === true ? sanitizeHistory(rawHistory) : s.searchHistory,
     }));
@@ -533,13 +538,17 @@ export const useApp = create<AppState>()((set, get) => ({
           continue;
         }
         let commit: (() => void) | undefined;
+        // Adding companions must not silently confirm a pending date or origin choice.
+        const overrides = old ? sourceSettings(get(), archiveId) : get().overrides;
         const result = await runImport({
-          file, archiveId, prepared, companions, limits, overrides: get().overrides, onStage, signal,
+          file, archiveId, prepared, companions, limits, overrides, onStage, signal,
           stageResources: (publish) => { commit = publish; },
         });
         check();
         const indexes: Record<string, SearchIndex> = {};
         for (const doc of result.conversations) indexes[doc.id] = await runSteps(buildIndexSteps(doc.messages), check);
+        const restored = !old && get().persistedArchiveId === archiveId
+          ? restoreMarks(result.conversations, await loadState("marks")) : undefined;
         result.timings.readMs = readMs;
         result.timings.totalMs = Date.now() - started;
         const report = buildHealthReport(result);
@@ -570,6 +579,7 @@ export const useApp = create<AppState>()((set, get) => ({
           const activeConversationId = conversations.some((doc) => doc.id === s.activeConversationId)
             ? s.activeConversationId : result.conversations[0].id;
           return {
+            ...(restored ? { marks: { ...s.marks, ...restored.marks }, heldMarks: { ...s.heldMarks, ...restored.held } } : {}),
             inventory: inventoriesByArchive[activeArchiveId], timings: timingsByArchive[activeArchiveId],
             inventoriesByArchive, timingsByArchive, activeArchiveId, activeConversationId, archives, conversations,
             aggregateTotals: aggregateArchiveTotals(Object.values(inventoriesByArchive), conversations.length),
@@ -647,7 +657,8 @@ export const useApp = create<AppState>()((set, get) => ({
     const timingsByArchive = { ...state.timingsByArchive };
     delete timingsByArchive[archiveId];
     const marks = { ...state.marks };
-    for (const id of gone) delete marks[id];
+    const heldMarks = { ...state.heldMarks };
+    for (const id of gone) { delete marks[id]; delete heldMarks[id]; }
     const overrides = Object.fromEntries(Object.entries(state.overrides).filter(([key]) => !key.startsWith(`${archiveId}::`)));
     const nextArchiveId = state.activeArchiveId === archiveId
       ? archives.find((archive) => archive.status === "imported")?.id ?? null
@@ -663,7 +674,7 @@ export const useApp = create<AppState>()((set, get) => ({
         filters: EMPTY_FILTERS, readerHighlight: [], selectMode: false, selectedIds: [], focusMessageId: null,
         flashMessageId: null, viewerAttachmentId: null, meId: undefined,
       } : {}),
-      marks, companionsByArchive, importDiagnostics: archives.flatMap((a) => a.diagnostics ?? []),
+      marks, heldMarks, companionsByArchive, importDiagnostics: archives.flatMap((a) => a.diagnostics ?? []),
       conversations,
       entriesById,
       indexes,
@@ -695,14 +706,64 @@ export const useApp = create<AppState>()((set, get) => ({
     }
   },
 
-  reparse: async () => {
-    const state = get();
-    if (state.importing) return;
-    for (const source of state.archives.filter((a) => a.status === "imported")) {
-      const file = state.fileByArchive[source.id];
-      if (!file) continue;
-      await get().importFiles([file], { replaceId: source.id, companions: state.companionsByArchive[source.id] });
-      if (get().archives.some((a) => a.retry?.replaceId === source.id)) break;
+  reviewMarks: async (id, recover) => {
+    const state = get(), doc = state.conversations.find(d => d.id === id);
+    if (!doc || !state.heldMarks[id]) return;
+    const heldMarks = { ...state.heldMarks };
+    delete heldMarks[id];
+    const marks = { ...state.marks };
+    if (recover) marks[id] = recoverMarks(doc, state.heldMarks[id], marks[id]);
+    set({ heldMarks, marks });
+    const owner = doc.sourceArchiveId;
+    if (owner && owner === state.persistedArchiveId) {
+      const ok = await saveRelatedState(owner, { marks: sourceMarks(get(),owner) });
+      if (!ok) setStorageFailure(get,"Could not save the mark review. The original saved marks are unchanged.");
+    }
+  },
+
+  reparse: async (docId) => {
+    const start = get();
+    if (start.importing || start.storageBusy) return;
+    const changed = start.conversations.filter(doc => (!docId || docId === doc.id) && hasChanges(doc,start.overrides[reviewKey(doc)]));
+    if (!changed.length) return;
+    set({ importing: true });
+    const updates = new Map<string,ChatDocument>();
+    const indexes: Record<string,SearchIndex> = {};
+    const check = () => {
+      if (get().conversations !== start.conversations) throw new Error("The open chats changed. Review your selection again.");
+    };
+    try {
+      for (const doc of changed) {
+        const next = await reparseSource(doc,start.overrides[reviewKey(doc)],check);
+        indexes[doc.id] = await runSteps(buildIndexSteps(next.messages),check);
+        updates.set(doc.id,next);
+      }
+      check();
+      const conversations = start.conversations.map(doc => updates.get(doc.id) ?? doc);
+      const archives = start.archives.map(archive => {
+        if (!archive.conversationIds.some(id => updates.has(id))) return archive;
+        const archiveId = archive.id;
+        const report = buildHealthReport({
+          archiveId, inventory: start.inventoriesByArchive[archiveId], conversations: conversations.filter(doc => doc.sourceArchiveId === archiveId),
+          unmatchedMedia: start.unmatchedMedia.filter(e => e.archiveId === archiveId),
+          timings: start.timingsByArchive[archiveId], detectionBySource: {}, diagnostics: archive.diagnostics ?? [],
+          integrity: { sha256: archive.sha256, unavailableReason: archive.report?.archive?.sha256Unavailable },
+          parser: { id: "whatsapp", version: "2.0.0" },
+        });
+        return { ...archive, report };
+      });
+      set({ conversations, archives, indexes: { ...start.indexes, ...indexes },
+        screen: docId ? "review" : conversations.length > 1 ? "library" : "conversation",
+        toast: { text: "Review applied. Record boundaries and marks are unchanged.", tone: "ok" } });
+      const id = start.persistedArchiveId;
+      if (id && changed.some(d => d.sourceArchiveId === id)) {
+        const ok = await saveRelatedState(id, { "review-v2": sourceSettings(get(),id) });
+        if (!ok) setStorageFailure(get,"Applied for this session only. The saved settings could not be updated.");
+      }
+    } catch (error) {
+      set({ toast: { text: error instanceof Error ? error.message : "Review failed. Your previous chat is unchanged.", tone: "danger" } });
+    } finally {
+      set({ importing: false });
     }
   },
 
@@ -779,7 +840,7 @@ export const useApp = create<AppState>()((set, get) => ({
       activeConversationId: null,
       meId: undefined,
       overrides: {},
-      marks: {},
+      marks: {}, heldMarks: {},
       redactMessageIds: [],
       searchHistory: [],
       selectMode: false,
@@ -804,7 +865,7 @@ export function useActiveIndex(): SearchIndex | null {
 }
 
 export function formatPlatform(platform: Platform): string {
-  return platform === "unknown" ? "Not determined" : platform === "ios" ? "iOS" : "Android";
+  return platform === "unknown" ? "Not determined" : platform === "web" ? "WhatsApp Web" : platform === "ios" ? "iOS" : "Android";
 }
 
 export function formatDateOrder(order: DateOrder): string {

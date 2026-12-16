@@ -6,9 +6,10 @@
  * application. They are never presented as original WhatsApp message ids.
  */
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
-export type Platform = "android" | "ios" | "unknown";
+export type Platform = "android" | "ios" | "web" | "unknown";
+export type DateState = "automatic" | "uncertain" | "confirmed" | "invalid";
 export type ConversationKind = "direct" | "group" | "unknown";
 
 export type MessageType =
@@ -132,6 +133,8 @@ export interface DetectionResult {
   platformConfidence: Confidence;
   platformEvidence: string[];
   dateOrder: DateOrder;
+  dateState: DateState;
+  originConfirmed: boolean;
   dateOrderConfidence: Confidence;
   dateOrderEvidence: string[];
   dateOrderAmbiguous: boolean;
@@ -177,7 +180,10 @@ export interface ChatMessage {
   id: string;
   sequence: number;
   rawTimestamp: string;
+  dateState: DateState;
+  marker?: "edited" | "deleted";
   timestampIso?: string;
+  /** Wall-clock comparison key, not an inferred time zone. */
   timestampMs?: number;
   timestampPrecision: "minute" | "second" | "unknown";
   senderId?: string;
@@ -207,6 +213,8 @@ export interface ImportSummary {
   attachmentsAmbiguous: number;
   attachmentsUnsupported: number;
   skippedLines: number;
+  unresolvedDates: number;
+  separatorLines: number;
   diagnostics: string[];
   encoding: string;
   unreferencedMediaCount: number;
@@ -214,6 +222,7 @@ export interface ImportSummary {
 
 export interface ChatDocument {
   schemaVersion: number;
+  historyScope: "unknown" | "partial";
   /** Internal id. */
   id: string;
   /** Stable identity of the imported ZIP that produced this conversation. */

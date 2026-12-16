@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Phase 3 · 15 December 2026
+
+- Inspect original lines for messages and events, read unparsed text and compare uncertain dates in Import review.
+- Preserve blank lines, captions and multilingual continuations. Identify explicit edit and deletion markers without inventing missing content.
+- Leave export origin and history coverage unknown by default. Apply corrections to one entry and persist them with its saved source.
+- Write schema 2. Hold earlier marks with missing or changed line ranges until reviewed.
+- See [Phase 3 verification](docs/reports/phase-03-transcript.md).
+
 ### Phase 2 · 14 December 2026
 
 - Open ZIP and TXT exports together. Choose loose companion files for one transcript, cancel individual imports and retry failed inputs.

@@ -265,7 +265,8 @@ export function MessageRow({
     return (
       <div id={`msg-${message.id}`} className="my-1.5 flex justify-center px-2">
         <div className={cn("system-chip", flash && "flash-target")}>
-          {message.systemActor ? <span className="font-semibold">{message.systemActor}</span> : null} {message.body || "System event"}
+          <span className="whitespace-pre-wrap break-words" dir="auto">{message.body || "System event"}</span>
+          {onOpenActions ? <button type="button" className="ml-2 min-h-[28px] min-w-[28px]" aria-label="System event details" aria-haspopup="dialog" onClick={onOpenActions}>···</button> : null}
         </div>
       </div>
     );
@@ -302,7 +303,7 @@ export function MessageRow({
           />
         ))}
         {message.body ? (
-          <div className="bubble-body">{bodyRanges.length > 0 ? <Highlight text={message.body} ranges={bodyRanges} /> : message.body}</div>
+          <div className="bubble-body" dir="auto">{bodyRanges.length > 0 ? <Highlight text={message.body} ranges={bodyRanges} /> : message.body}</div>
         ) : null}
         <div className="bubble-meta">
           {message.isSystemEvent ? <span className="mr-auto italic opacity-80">{message.body ? "event" : ""}</span> : null}

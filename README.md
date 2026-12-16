@@ -6,7 +6,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Phase 2 is ready for review.** See the [import and storage report](docs/reports/phase-02-import.md) and [earlier baseline](docs/reports/phase-01-baseline.md). Public deployment is pending.
+**Phase 3 is ready for review.** See the [transcript fidelity report](docs/reports/phase-03-transcript.md). The parser and browser tests use synthetic exports. Real-device verification and public deployment are pending.
 
 ---
 
@@ -16,8 +16,8 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | --- | --- |
 | Import | Open or drop one or more ZIPs and TXTs, including renamed transcripts with recognizable WhatsApp headers. Nested ZIPs are supported. |
 | Inspection | Real inventory: entry count, sizes, nesting depth, signatures, duplicate names, safety flags |
-| Detection | Platform (Android/iOS), clock, date convention, encoding, media presence — each with confidence and evidence |
-| Overrides | Platform and date convention can be corrected per conversation file, then re-parsed |
+| Detection | Clock, calendar order, encoding, media and format evidence. Export origin stays unknown until you identify Android, iPhone or Web. |
+| Overrides | Apply export origin, date order and partial-history status to one source entry. Uncertain dates stay out of date filters and totals. |
 | Reconstruction | Multiline bodies, sender names, system events, group events with actors, attachment references |
 | Media | Images, GIF, video, audio/voice notes, stickers, documents — matched only when the export names the file |
 | Missing media | Reported as `missing`, `ambiguous` or `unsupported`; never guessed or substituted |
@@ -71,7 +71,7 @@ See [testing](docs/testing.md) for paths, environment options and what each chec
 1. In WhatsApp, export the chat (Android: menu → More → Export chat; iOS: contact/group name → Export Chat). Choose *with* or *without* media.
 2. Choose **Import WhatsApp Chat** or drop ZIP or TXT files onto the landing page. A renamed TXT needs recognizable timestamp headers. Use **Choose companion files** in the reader to select photos, voice notes and documents together for one transcript. New selections replace its companion set.
 3. **Cancel this file** stops just the current input in a batch. Use **Retry** on that row or **Try again** on a single failure. Successful chats stay open.
-4. Review detection, correct the date convention when needed and read or export the conversation. Use **Settings → Open another ZIP or TXT** to add another source.
+4. Read in source order. Open **Message actions → Original text** to inspect the lines behind a message. **Review transcript** or **Detection & inventory** opens date comparisons and unparsed blocks. Choose a date convention only if known. Mark partial exports and choose **Apply to this transcript**. Use **Settings → Open another ZIP or TXT** to add another source.
 5. **Save on this device** stores one source in this browser. A ZIP includes its media. A saved TXT reopens by itself, so select its files again after reload. **Replace saved copy** asks for confirmation. **Open saved copy** restores it.
 6. **Remove** closes a source and removes its saved copy if it owns the slot. **Delete saved copy** leaves the open conversation in memory. **Settings → Clear all data** closes all chats and deletes local app data. Original files and previous downloads remain untouched.
 
@@ -86,7 +86,9 @@ src/
     signatures.ts  magic-byte file identification
     decoding.ts    BOM/UTF-8/windows-1252/UTF-16 decoding with evidence
     tokenizer.ts   message-boundary patterns + sender split
-    detection.ts   Android/iOS WhatsApp export origin, clock, date order, confidence
+    detection.ts   observed header shapes, clock and date evidence
+    calendar.ts    possible dates and wall-clock validation
+    review.ts      scoped reparse, saved settings and mark reconciliation
     parser.ts      staged WhatsApp reconstruction, system events, attachments, diagnostics
     whatsapp.ts    WhatsApp-only filename recognition and parsing entry point
     associate.ts   evidence-based media association
@@ -110,6 +112,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
+- [Phase 3 transcript verification](docs/reports/phase-03-transcript.md) and [private comparison guide](docs/private-comparison.md)
 - [Phase 2 import and storage report](docs/reports/phase-02-import.md)
 - [Phase 1 report and regression table](docs/reports/phase-01-baseline.md)
 - [November remediation handoff (historical)](docs/reports/remediation-2026-11-28.md)

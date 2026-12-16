@@ -96,6 +96,7 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportM
       kind: doc.kind,
       sourcePlatform: doc.sourcePlatform,
       dateConvention: doc.dateConvention,
+      historyScope: doc.historyScope,
       firstTimestamp: doc.firstTimestampIso ?? null,
       lastTimestamp: doc.lastTimestampIso ?? null,
       participants: doc.participants.map((p) => ({
@@ -106,6 +107,8 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportM
       })),
       detection: {
         platform: doc.detection.platform,
+        originConfirmed: doc.detection.originConfirmed,
+        dateState: doc.detection.dateState,
         platformConfidence: doc.detection.platformConfidence,
         platformEvidence: doc.detection.platformEvidence,
         dateOrder: doc.detection.dateOrder,
@@ -121,6 +124,8 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportM
       id: m.id,
       sequence: m.sequence,
       rawTimestamp: m.rawTimestamp,
+      dateState: m.dateState,
+      marker: m.marker ?? null,
       timestampIso: m.timestampIso ?? null,
       timestampPrecision: m.timestampPrecision,
       senderId: m.senderId ?? null,
@@ -295,7 +300,7 @@ export function describeSelection(doc: ChatDocument, options: ExportOptions): st
   const day = (ms?: number) => (ms === undefined ? "open" : new Date(ms).toISOString().slice(0, 10));
   switch (sel.mode) {
     case "all":
-      return "entire conversation";
+      return doc.historyScope === "partial" ? "all records in this partial export" : "all imported records";
     case "date-range":
       return `date range ${day(sel.dateFrom)} to ${day(sel.dateTo)} (wall-clock dates as written in the export)`;
     case "participants": {

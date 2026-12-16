@@ -214,8 +214,9 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
     "Message volume says nothing about importance, closeness, intent, sentiment or the quality of a relationship.",
     "Times are the wall-clock values written in the export, which carries no timezone. Hour and weekday buckets follow that written clock.",
   ];
+  if (docs.some(doc => doc.historyScope === "partial")) caveats.push("This selection includes a known partial history.");
   if (undated > 0) caveats.push(`${undated.toLocaleString("en-US")} record(s) have no usable timestamp and are excluded from every time-based figure.`);
-  if (ambiguousDates > 0) caveats.push(`${ambiguousDates} conversation(s) have an ambiguous day/month order. Date-based figures follow the order you confirmed or the best-evidenced one; a different order would move days and months.`);
+  if (ambiguousDates > 0) caveats.push(`${ambiguousDates} conversation(s) have an ambiguous day/month order. Unresolved records are excluded from date-based figures.`);
   if (dated > 0 && lowPrecision === dated) caveats.push("Timestamps in this export have minute precision only, so ordering within a minute follows file order.");
   const missing = mediaRows.reduce((s, r) => s + r.missing, 0);
   if (missing > 0) caveats.push(`${missing.toLocaleString("en-US")} referenced attachment(s) are missing from the archive, so media counts understate what was originally shared.`);

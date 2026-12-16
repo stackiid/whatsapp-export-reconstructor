@@ -2,13 +2,13 @@
 
 Status: **verified against synthetic structural fixtures only.** No real user archive has been supplied for compatibility verification (see the compatibility report).
 
-Parser rules: 1.0.0. This document records observed export-format behavior and current verification limits.
+Parser version 2.0.0. This document records observed export-format behavior and current verification limits.
 
 ## Sample format documentation
 
 Observed export shapes, taken from the publicly documented structure of WhatsApp's
 "Export chat" ZIP, are listed in `docs/parser-specification.md` section 1
-(six boundary patterns, Android and iOS families) and reproduced as synthetic samples
+(six boundary patterns independent of origin) and reproduced as synthetic samples
 in `tests/fixtures/samples.ts`. A ZIP holds one conversation text file plus optional
 media files named `IMG-YYYYMMDD-WA####.ext`, `VID-…`, `PTT-…`, `STK-…`/`STI-…`,
 `AUD-…`, `DOC-…`, or arbitrary names for documents. No sample here comes from a real
@@ -27,7 +27,7 @@ automation, no scraping and no circumvention of any platform control.
 `scoreWhatsAppTextEntry` is a pure function of one archive entry (name, extension, kind, size,
 depth, flags). `selectWhatsAppTextEntries` orders WhatsApp candidates by score, then by path, so the result
 never depends on the order the archive listed its entries. Header sniffing
-(`recognizeWhatsAppHeaders`) inspects at most 50 candidate lines. Tests:
+(`recognizeWhatsAppHeaders`) samples 50 candidate lines and continues until the first header if necessary. Tests:
 `tests/unit/whatsapp-recognition.test.ts` (WhatsApp-specific ordering and unsafe-entry rejection).
 
 ## Parser specification
@@ -37,7 +37,7 @@ system-event rules, timestamp resolution, attachment recognition.
 
 ## Normalization mapping
 
-| Parsed record | `ChatDocument` schema v1 |
+| Parsed record | `ChatDocument` schema v2 |
 | --- | --- |
 | header timestamp text | `rawTimestamp` (unchanged), `timestampIso` (wall clock, no timezone), `timestampPrecision` |
 | sender token | `senderName`, `senderId` (local id), participant list |
@@ -52,7 +52,7 @@ system-event rules, timestamp resolution, attachment recognition.
   `skippedLines` with a diagnostic; it is never dropped silently.
 - An attachment whose file is absent is `missing`; two candidates are `ambiguous`;
   an unrecognized type is `unsupported`. Nothing is substituted or guessed.
-- Reactions, edits, quoted replies and polls are not represented as structure: they
+- Explicit edit and deletion markers keep their wording. Reactions, quoted replies and polls are not represented as structure: they
   appear as ordinary text exactly as the export wrote them.
 - Time zones are not recorded by the export and are never invented.
 
@@ -79,7 +79,7 @@ generators for JPEG, MP4, WebP, Ogg/Opus and PDF signatures.
 
 `tests/unit/core.test.ts` (parser, detection, timestamps, associations, archive safety),
 `tests/unit/phase2-core.test.ts` (sender attribution regression, highlight offsets) and
-`tests/unit/security.test.ts` (seeded parser fuzzing).
+`tests/unit/security.test.ts` (seeded parser fuzzing). `tests/unit/transcript.test.ts` covers source-line ownership, date comparisons, scope, selected media and saved-data migration.
 
 ## Compatibility report
 

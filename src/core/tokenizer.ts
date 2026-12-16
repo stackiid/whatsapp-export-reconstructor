@@ -13,7 +13,7 @@ const MERIDIEM = String.raw`(?:[AaPp](?:\s?\.\s?[Mm]\s?\.?|[Mm]\.?))`;
 
 export interface BoundaryPattern {
   id: string;
-  family: "android" | "ios" | "generic";
+  family: "generic";
   clock: "12h" | "24h";
   bracketed: boolean;
   /** Human-readable shape, safe to show in the UI (contains no user content). */
@@ -24,43 +24,43 @@ export interface BoundaryPattern {
 export const BOUNDARY_PATTERNS: BoundaryPattern[] = [
   {
     id: "bracketed-12h",
-    family: "ios",
+    family: "generic",
     clock: "12h",
     bracketed: true,
     shape: "[D/M/YY, H:MM:SS AM/PM] Sender: message",
-    re: new RegExp(String.raw`^\[\s*(${DATE}),\s*(${TIME})\s*(${MERIDIEM})\s*\]\s*`),
+    re: new RegExp(String.raw`^\[\s*(${DATE})(?:[,،]\s*|\s+)(${TIME})\s*(${MERIDIEM})\s*\]\s*`),
   },
   {
     id: "bracketed-24h-seconds",
-    family: "android",
+    family: "generic",
     clock: "24h",
     bracketed: true,
     shape: "[DD/MM/YYYY, HH:MM:SS] Sender: message",
-    re: new RegExp(String.raw`^\[\s*(${DATE}),\s*(\d{1,2}:\d{2}:\d{2})\s*\]\s*`),
+    re: new RegExp(String.raw`^\[\s*(${DATE})(?:[,،]\s*|\s+)(\d{1,2}:\d{2}:\d{2})\s*\]\s*`),
   },
   {
     id: "bracketed-24h",
-    family: "android",
+    family: "generic",
     clock: "24h",
     bracketed: true,
     shape: "[DD/MM/YYYY, HH:MM] Sender: message",
-    re: new RegExp(String.raw`^\[\s*(${DATE}),\s*(${TIME})\s*\]\s*`),
+    re: new RegExp(String.raw`^\[\s*(${DATE})(?:[,،]\s*|\s+)(${TIME})\s*\]\s*`),
   },
   {
     id: "dash-12h",
-    family: "ios",
+    family: "generic",
     clock: "12h",
     bracketed: false,
     shape: "D/M/YY, H:MM AM/PM - Sender: message",
-    re: new RegExp(String.raw`^(${DATE}),\s*(${TIME})\s*(${MERIDIEM})\s*[-–—]\s*`),
+    re: new RegExp(String.raw`^(${DATE})(?:[,،]\s*|\s+)(${TIME})\s*(${MERIDIEM})\s*[-–—]\s*`),
   },
   {
     id: "dash-24h",
-    family: "android",
+    family: "generic",
     clock: "24h",
     bracketed: false,
     shape: "DD/MM/YYYY, HH:MM - Sender: message",
-    re: new RegExp(String.raw`^(${DATE}),\s*(${TIME})\s*[-–—]\s*`),
+    re: new RegExp(String.raw`^(${DATE})(?:[,،]\s*|\s+)(${TIME})\s*[-–—]\s*`),
   },
   {
     id: "plain-24h",
@@ -68,7 +68,7 @@ export const BOUNDARY_PATTERNS: BoundaryPattern[] = [
     clock: "24h",
     bracketed: false,
     shape: "DD/MM/YYYY, HH:MM Sender: message",
-    re: new RegExp(String.raw`^(${DATE}),\s*(${TIME})\s+`),
+    re: new RegExp(String.raw`^(${DATE})(?:[,،]\s*|\s+)(${TIME})\s+`),
   },
 ];
 
@@ -88,13 +88,25 @@ export interface BoundaryMatch {
 export type LineToken = BoundaryMatch | { matched: false; text: string; hadDirectionalMarks: boolean };
 
 export function tokenizeLine(line: string): LineToken {
-  const clean = stripDirectionalMarks(line);
-  const hadDirectionalMarks = clean !== line;
+  const start = /^[\s\u200e\u200f\ufeff\u2066-\u2069]*/.exec(line)![0].length;
+  const trimmed = line.slice(start);
+  const clean = stripDirectionalMarks(trimmed);
+  const hadDirectionalMarks = clean !== trimmed || start !== line.length - line.trimStart().length;
 
   for (const pattern of BOUNDARY_PATTERNS) {
     const m = pattern.re.exec(clean);
     if (!m) continue;
-    const remainder = clean.slice(m[0].length);
+    // Prefix lengths on the cleaned line differ when an export includes bidi controls.
+    let offset = start;
+    if (clean === trimmed) offset += m[0].length;
+    else {
+      let matched = 0;
+      while (matched < m[0].length && offset < line.length) {
+        if (stripDirectionalMarks(line[offset])) matched++;
+        offset++;
+      }
+    }
+    const remainder = stripDirectionalMarks(line.slice(offset));
     return {
       matched: true,
       pattern,
@@ -102,7 +114,7 @@ export function tokenizeLine(line: string): LineToken {
       timeRaw: m[2],
       meridiem: m[3],
       remainder,
-      remainderOffset: m[0].length,
+      remainderOffset: offset,
       hadDirectionalMarks,
       sourceLine: line,
     };
@@ -112,9 +124,7 @@ export function tokenizeLine(line: string): LineToken {
 
 /** Cheap pre-filter used when scanning very large exports. */
 export function couldBeHeader(line: string): boolean {
-  const first = line.charCodeAt(0);
-  // '[' (0x5b) or a digit
-  return first === 0x5b || (first >= 48 && first <= 57);
+  return /^[\s\u200e\u200f\ufeff\u2066-\u2069]*(?:\[|[0-9])/.test(line);
 }
 
 /**
@@ -128,10 +138,11 @@ export interface SenderSplit {
   reason?: string;
 }
 
-const SENDER_RE = /^([^:]{1,80}):\s?/;
+const SENDER_RE = /^(.{1,80}?):(?:[ \t\u00a0]|$)/;
+const COMPACT_SENDER = /^([^:]{1,80}):(?=\S)/;
 
 export function splitSender(remainder: string): SenderSplit {
-  const match = SENDER_RE.exec(remainder);
+  const match = SENDER_RE.exec(remainder) ?? COMPACT_SENDER.exec(remainder);
   if (!match) {
     return { body: remainder, confident: false, reason: "no sender delimiter found" };
   }

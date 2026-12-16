@@ -162,7 +162,7 @@ describe("boundary tokenizer", () => {
 /* ------------------------------------------------------------- detection */
 
 describe("format detection", () => {
-  it("detects an Android group export and a day-first date order", () => {
+  it("infers day-first layout without guessing a device from brackets", () => {
     const result = detectFormat({
       text: ANDROID_GROUP_SAMPLE,
       encoding: "utf-8",
@@ -170,15 +170,15 @@ describe("format detection", () => {
       siblingNames: [],
       mediaPresent: true,
     });
-    expect(result.platform).toBe("android");
-    expect(result.platformConfidence).not.toBe("low");
+    expect(result.platform).toBe("unknown");
+    expect(result.platformConfidence).toBe("low");
     expect(result.dateOrder).toBe("DD/MM/YYYY");
     expect(result.dateOrderAmbiguous).toBe(false);
     expect(result.clock).toBe("24h");
     expect(result.platformEvidence.length).toBeGreaterThan(0);
   });
 
-  it("detects an iOS direct export and a month-first date order", () => {
+  it("infers month-first layout without guessing a device from AM/PM", () => {
     const result = detectFormat({
       text: IOS_DIRECT_SAMPLE,
       encoding: "utf-8",
@@ -186,7 +186,7 @@ describe("format detection", () => {
       siblingNames: [],
       mediaPresent: true,
     });
-    expect(result.platform).toBe("ios");
+    expect(result.platform).toBe("unknown");
     expect(result.clock).toBe("12h");
     expect(result.dateOrder).toBe("MM/DD/YYYY");
     expect(result.dateOrderAmbiguous).toBe(false);
@@ -229,9 +229,9 @@ describe("timestamp resolution", () => {
     expect(resolveTimestamp("5/13/24", "12:30:00", "PM", "MM/DD/YYYY").iso).toBe("2024-05-13T12:30:00");
   });
 
-  it("swaps an impossible date and records a diagnostic rather than failing silently", () => {
+  it("holds an impossible confirmed date for review without swapping it", () => {
     const result = resolveTimestamp("05/25/2024", "09:41", undefined, "DD/MM/YYYY");
-    expect(result.iso).toBe("2024-05-25T09:41:00");
+    expect(result.iso).toBeUndefined();
     expect(result.diagnostics.join(" ")).toMatch(/impossible under DD\/MM\/YYYY/);
   });
 
@@ -371,8 +371,8 @@ describe("conversation reconstruction (Android group sample)", () => {
 describe("conversation reconstruction (iOS direct sample)", () => {
   const result = parse(IOS_DIRECT_SAMPLE, "WhatsApp Chat with Dana Reyes.txt");
 
-  it("detects iOS, two participants and a direct conversation", () => {
-    expect(result.detection.platform).toBe("ios");
+  it("detects two participants and a direct conversation with unknown origin", () => {
+    expect(result.detection.platform).toBe("unknown");
     expect(result.participants).toHaveLength(2);
     expect(result.kind).toBe("direct");
   });
@@ -413,7 +413,7 @@ describe("unparseable content is kept, never dropped", () => {
     const text = `Some preamble line\nAnother preamble line\n${ANDROID_DASH_SAMPLE}`;
     const result = parse(text, "_chat.txt");
     expect(result.unparsed).toHaveLength(1);
-    expect(result.unparsed[0].sourceLineStart).toBe(0);
+    expect(result.unparsed[0].sourceLineStart).toBe(1);
     expect(result.unparsed[0].text).toContain("preamble");
     expect(result.diagnostics.join(" ")).toMatch(/no recognizable timestamp header/i);
   });
@@ -724,7 +724,7 @@ describe("export serializers", () => {
       conversation: { detection: { platformEvidence: string[] } };
       messages: { sourceLines: number[] }[];
     };
-    expect(json.schemaVersion).toBe(1);
+    expect(json.schemaVersion).toBe(2);
     expect(json.messages).toHaveLength(9);
     expect(json.messages[2].sourceLines).toEqual([3, 5]);
     expect(json.conversation.detection.platformEvidence.length).toBeGreaterThan(0);

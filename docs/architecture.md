@@ -24,11 +24,11 @@ engine to be unit-tested in plain Node.
 
 ## Domain model
 
-`ChatDocument` (schema v1) is the single normalized shape read by the UI and by
+`ChatDocument` (schema v2) is the single normalized shape read by the UI and by
 every export format:
 
 - `participants[]` — id, display name, source name, first-seen sequence, count
-- `messages[]` — sequence, `rawTimestamp` (verbatim), optional `timestampIso`
+- `messages[]` — sequence, `rawTimestamp` (written date and clock), optional `timestampIso`
   and `timestampMs` (wall clock, UTC-normalized for ordering only), precision,
   sender, optional `systemActor`, type, body, attachments, `isSystemEvent`,
   source line range, diagnostics
@@ -42,8 +42,7 @@ deterministic FNV-style hash (`core/archive.ts#stableId`) and are **not**
 WhatsApp identifiers; the UI and JSON export say so explicitly.
 
 Timestamps are stored as wall-clock ISO strings without an offset, because an
-export carries no timezone. Ordering uses `Date.UTC(...)` of those components so
-that the reader's own timezone can never reorder or shift a conversation.
+export carries no timezone. Records stay in source order. Calendar filters use `Date.UTC(...)` as a numeric key without a time-zone conversion. Unresolved timestamps have no calendar key.
 Display always renders the stored components rather than re-formatting through
 the device locale.
 
@@ -57,13 +56,11 @@ Calling `inspectArchive` without an `archiveId` keeps the legacy ids.
 
 The parser is intentionally WhatsApp-only. `core/whatsapp.ts` recognizes the
 supported WhatsApp ZIP text-file naming patterns and invokes the WhatsApp
-parser. Android and iOS identify export-origin variants, not separate messaging
-services. There is no adapter registry or extension mechanism for other
-platforms.
+parser. The viewing device, file name and clock never establish export origin. Owners can identify Android, iPhone or WhatsApp Web and can mark a partial history.
 
-`ChatDocument` stays at schema v1. `core/domain` re-exports it under neutral
-names and `migrateChatDocument()` is the single place future versions are
-upgraded; unknown versions throw `UnsupportedSchemaError`.
+The parser retains decoded lines, unparsed blocks and separators in a session-only weak map keyed by the original document. A redacted copy has no access to these lines. Corrections rebuild just the affected entry from those lines and check each message ID and source range before replacing the document and its index. No second ZIP inspection is needed. An unexpected boundary change keeps the previous document intact.
+
+Saved sources retain their original file. Applied review settings are stored in the same IndexedDB transaction on save, scoped to the source ID and entry path. A later correction updates only the matching saved slot. Each saved mark has its source range checked on restore. Older marks without anchors or with changed boundaries are held for explicit review. The normalized v1 migration and v2 fields are documented in [the schema reference](export-schema.md).
 
 ### Integrity and health
 

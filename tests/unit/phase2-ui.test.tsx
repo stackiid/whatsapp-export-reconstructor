@@ -162,7 +162,7 @@ describe("Phase 2 screens with imported data", () => {
     expect(html).toContain("Custom title");
     expect(html).toContain("Report header (plain text)");
     expect(html).toContain("Media categories");
-    expect(html).toContain("Selection: entire conversation");
+    expect(html).toContain("Selection: all imported records");
     expect(html).toContain("does not certify");
   });
 

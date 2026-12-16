@@ -8,19 +8,21 @@ is safe to show in the UI because it contains no user content.
 
 | id | family | clock | shape |
 | --- | --- | --- | --- |
-| `bracketed-12h` | ios | 12h | `[D/M/YY, H:MM:SS AM/PM] Sender: message` |
-| `bracketed-24h-seconds` | android | 24h | `[DD/MM/YYYY, HH:MM:SS] Sender: message` |
-| `bracketed-24h` | android | 24h | `[DD/MM/YYYY, HH:MM] Sender: message` |
-| `dash-12h` | ios | 12h | `D/M/YY, H:MM AM/PM - Sender: message` |
-| `dash-24h` | android | 24h | `DD/MM/YYYY, HH:MM - Sender: message` |
+| `bracketed-12h` | generic | 12h | `[D/M/YY, H:MM:SS AM/PM] Sender: message` |
+| `bracketed-24h-seconds` | generic | 24h | `[DD/MM/YYYY, HH:MM:SS] Sender: message` |
+| `bracketed-24h` | generic | 24h | `[DD/MM/YYYY, HH:MM] Sender: message` |
+| `dash-12h` | generic | 12h | `D/M/YY, H:MM AM/PM - Sender: message` |
+| `dash-24h` | generic | 24h | `DD/MM/YYYY, HH:MM - Sender: message` |
 | `plain-24h` | generic | 24h | `DD/MM/YYYY, HH:MM Sender: message` |
 
-Date separators accepted: `/`, `.` and `-`. Invisible characters (U+FEFF,
+Supported date separators include `/`, `.` and `-`. Invisible characters (U+FEFF,
 U+200E, U+200F, U+2066–U+2069) are stripped before matching and their removal
 is recorded as a per-message diagnostic.
 
 A cheap pre-filter (`couldBeHeader`) skips lines that cannot start with `[` or a
 digit, which keeps scanning of very large exports linear.
+
+The same header layout can occur on different devices. A leading direction control or space does not prevent matching. ASCII digits, optional seconds, a comma, an Arabic comma or a spacing delimiter are supported. A complete timestamp-looking line inside pasted text can still look like a new message. Use the source-line view to check such cases.
 
 ## 2. Staged pipeline
 
@@ -42,7 +44,7 @@ digit, which keeps scanning of very large exports linear.
 `splitSender()` takes the text after the timestamp and splits at the first
 `": "`. Guards:
 
-- no colon at all → not confident → treated as a system event with a diagnostic
+- no delimiter → match known notices only and preserve other wording as unattributed text
 - empty sender token → not confident
 - sender token longer than 60 characters → not confident (usually a sentence)
 - sender token containing membership/settings vocabulary
@@ -84,25 +86,13 @@ exports and filters can treat them separately. Every classification appends a
 `Classified as "<label>"` diagnostic to the record, so the decision is
 inspectable in the UI and in JSON.
 
-## 5. Timestamp resolution
+## 5. Timestamps and source coverage
 
-`resolveTimestamp(dateRaw, timeRaw, meridiem, dateOrder)`:
+`core/calendar.ts` validates the Gregorian date, clock, seconds and meridiem. A two-digit year uses the 1970 pivot. Years 00–69 map to 2000–2069 and 70–99 to 1970–1999. Every such expansion has a diagnostic. All arithmetic uses the written wall clock.
 
-- `YYYY/MM/DD`, `DD/MM/YYYY`, `MM/DD/YYYY` layouts supported; anything else is
-  left unparsed with a diagnostic (never guessed).
-- two-digit years use a documented 1970 pivot (`00–69 → 2000s`, `70–99 → 1900s`)
-  and always add a diagnostic.
-- calendar validation rejects month > 12, day > days-in-month, hour > 23.
-- if the selected order is impossible but the swap is valid, the swap is used
-  **and** a diagnostic naming both conventions is attached — never silent.
-- if neither is valid, `timestampIso` stays `undefined`, precision is `unknown`,
-  and `rawTimestamp` is preserved for display.
-- meridiem handling covers 12 AM → 00 and 12 PM → 12.
+The parser checks all distinct dates for evidence. A year-first date or an equal day and month can resolve independently. For day-first and month-first dates, one unambiguous order can resolve other rows with the same layout. If the evidence conflicts or both interpretations remain possible, Import review compares them. For `03/04/2025` the alternatives are **3 April 2025** and **4 March 2025**. A date impossible under a confirmed order stays invalid. Invalid and uncertain records stay in source order, without calendar keys.
 
-Date-order detection (`core/detection.ts`) counts components above 12 across up
-to 800 samples. Ambiguity (no component above 12 anywhere) sets
-`dateOrderAmbiguous: true`, confidence `low`, and surfaces a banner in Import
-review and a warning in Search and Export.
+The line model splits CRLF, LF or CR. Ranges are one-based and inclusive. Blank lines inside a message remain continuations. An empty prefix or the final line break is explained as a separator. A nonblank preamble and recognizable damaged header blocks remain unparsed, with the complete decoded text available in review. Unsupported lines can still be continuations. The original message action exposes all decoded lines, including directions and whitespace. Explicit edits and deletions keep their wording and carry a marker.
 
 ## 6. Attachment references
 
@@ -137,7 +127,7 @@ message.
 
 ## 8. Compatibility matrix
 
-Verified means: covered by an automated test in `tests/unit/core.test.ts`.
+**Synthetic only.** Verified rows have generated tests in `tests/unit/core.test.ts` or `tests/unit/transcript.test.ts`. Device labels name reference scenarios only. Every physical-device comparison is still pending.
 
 | Export shape | Status |
 | --- | --- |
@@ -154,10 +144,12 @@ Verified means: covered by an automated test in `tests/unit/core.test.ts`.
 | UTF-8 BOM, UTF-16LE, windows-1252 decoding | verified |
 | Nested ZIP archives, duplicate filenames, unsafe paths | verified |
 | Bodies containing colons/times, names containing apostrophes and spaces | verified |
-| Right-to-left bodies | implemented (marks stripped, text preserved) — **not** covered by a fixture yet |
-| iOS `Message.txt` naming, Android `_chat.txt` naming | used as detection evidence; verified by unit test for `_chat.txt` titles |
-| Hour-only or non-standard regional timestamps | **not implemented**; reported as unparsed rather than guessed |
-| Exports that mix date conventions inside one file | detected, flagged ambiguous, first convention applied with per-message diagnostics |
+| Right-to-left bodies | mixed Urdu, Arabic and English tested synthetically |
+| iOS `Message.txt` naming, Android `_chat.txt` naming | used for candidate ranking and titles only |
+| Hour-only or non-standard regional timestamps | unsupported, review original lines for continuations or unparsed blocks |
+| Exports that mix date conventions inside one file | conflicts flagged, ambiguous dates left unresolved |
+| iPhone selected media, direct and group | synthetic references plus omission markers |
+| WhatsApp Web, text-only ZIP for a date range | synthetic import, owner-confirmed origin and partial scope, save and restore |
 | WhatsApp Business / community / channel exports | **unverified** — no sample available |
 | `.zip` produced by third-party backup tools | **unverified** |
 
