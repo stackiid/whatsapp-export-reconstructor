@@ -77,26 +77,15 @@ automatically.
 
 Opening, selecting and re-parsing never write a new file to the saved slot. A saved ZIP includes its original files. A saved TXT excludes loose companions. Those File references remain in tab memory.
 
-## Workspace, search, analytics (Phase 2)
+## Workspace, search and analytics
 
-- `core/search.ts`: per-conversation index plus `searchWorkspace` for all loaded
-  conversations. Matching is on case/accent-folded text; **highlight offsets are
-  computed on the original text** through a fold map (`foldWithMap`), so they stay
-  correct when folding removes invisible marks or expands ligatures. Snippets
-  (`makeSnippet`) window around the first match without splitting surrogate pairs.
-  Regular-expression search is deliberately not offered: this build has no worker
-  or timeout to contain catastrophic backtracking.
-- `core/marks.ts`: pure pin/favorite/bookmark state, reading position, last opened,
-  local message references. Persisted to the IndexedDB `state` store only when the
-  user enabled persistence; otherwise memory only.
-- `core/workspace.ts`: library rows, deterministic sort/filter, storage-usage read.
-- `core/analytics.ts`: deterministic counts over present records with explicit
-  caveats. It never interprets intent, emotion or relationship quality. Every
-  chart in `AnalyticsScreen` has a table alternative.
-- `core/searchHistory.ts`: bounded, deduplicated history, recorded only after the
-  user switches "Remember my searches" on; clearable at any time.
-- `core/export/csv.ts`, `options.ts`: CSV, media-category policy, title/header,
-  size feasibility checks. `buildZipBundle` also writes `manifest.json` with SHA-256.
+- `core/search.ts` indexes message positions, calendar dates, day boundaries, participants, attachments and web addresses during import. A date that recurs later in the source has one count and keeps its earliest position. Links remain inert text.
+- `countMatches` scans conversations in import order, yielding after the first page and periodically thereafter. Aborting a task discards its partial set. A result retains the conversation ID, message ID and sequence. Memory grows with the number of matches. Only the visible page needs snippets and highlight ranges. Folding maps matches back to graphemes in the original text.
+- `core/workspace.ts` bounds the reader slice at 96 messages. `screens/useReaderWindow.ts` measures the first visible row and its offset. A resize observer compensates for layout changes. The store keeps separate positions for ordinary reading, a search preview and the result list. Exact pixel positions last for the session.
+- `core/marks.ts` indexes pins, favorites and bookmarks per conversation. An opted-in saved source can keep its marks and reading message ID. Alignment, display labels, selections and redaction settings stay in memory, keyed by conversation. Searches and downloads use original names unless export redaction is applied.
+- `core/analytics.ts` counts imported records, separates participant identities by chat and excludes unresolved dates from time buckets. Each chart has a table. The calendar opens the first record of the date in source order. Across chats it uses the first matching conversation in the current list.
+- `core/searchHistory.ts` keeps a bounded, deduplicated history after the user enables **Remember my searches**. Users can clear it at any time.
+- `core/export/csv.ts` and `options.ts` handle CSV, media categories, titles and size checks. `buildZipBundle` writes a SHA-256 manifest.
 
 ## Media lifecycle
 
@@ -132,7 +121,7 @@ Threats and the mitigation that answers each one:
 | MIME spoofing | magic-byte identification wins over extension; disagreement raises `signature-mismatch` |
 | Active content (HTML/JS/SVG) | flagged, never rendered; only downloadable as original bytes |
 | Script injection through message text | React text nodes everywhere; no `dangerouslySetInnerHTML` for imported content; export serializers escape `< > & " '`; the export preview is rasterized through an `<img>` instead of being injected |
-| Memory exhaustion | lazy extraction, capped base64 embedding, bounded search results (400), revocation on clear |
+| Memory exhaustion | lazy extraction, capped base64 embedding, 50 rendered results per page, 96 reader records, cancellable counting, revocation on clear |
 | Accidental transmission | Production browser tests exercise offline import, reading, search, redaction and CSV download, plus the TXT companion flow. |
 | Secret leakage | no API keys, no `.env` values, nothing to leak — `docs/deployment.md` includes a scan step |
 

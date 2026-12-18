@@ -1,3 +1,4 @@
+import { participantKey } from "./search";
 /**
  * Deterministic conversation analytics.
  *
@@ -58,6 +59,8 @@ export interface AnalyticsResult {
     lastObserved?: string;
     datedRecords: number;
     undatedRecords: number;
+    uncertainRecords: number;
+    partialHistories: number;
     distinctDays: number;
     typeDistribution: CountRow[];
   };
@@ -121,7 +124,7 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
   let systemEvents = 0;
   let namedActor = 0;
   let attachments = 0;
-  let dated = 0;
+  let dated = 0, uncertainRecords=0;
   let first: string | undefined;
   let last: string | undefined;
   let knownBytes = 0;
@@ -130,10 +133,11 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
   let ambiguousDates = 0;
   let lowPrecision = 0;
 
-  for (const doc of docs) {
+  for (const [chatIndex,doc] of docs.entries()) {
     if (doc.detection.dateOrderAmbiguous) ambiguousDates += 1;
     for (const m of doc.messages) {
       totalRecords += 1;
+      if (m.dateState==="uncertain") uncertainRecords++;
       typeCounts.set(m.type, (typeCounts.get(m.type) ?? 0) + 1);
       if (m.isSystemEvent) {
         systemEvents += 1;
@@ -174,7 +178,9 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
 
       if (!m.isSystemEvent && m.senderId) {
         attributed += 1;
-        const p = people.get(m.senderId) ?? { name: m.senderName ?? m.senderId, messages: 0, days: new Set<string>(), months: new Map<string, number>() };
+        const key=participantKey(doc.id,m.senderId);
+        const name=m.senderName??m.senderId;
+        const p = people.get(key) ?? { name: docs.length>1 ? name+" · "+(chatIndex+1)+". "+doc.title : name, messages: 0, days: new Set<string>(), months: new Map<string, number>() };
         p.messages += 1;
         if (iso && day) {
           if (p.first === undefined || iso < p.first) p.first = iso;
@@ -183,7 +189,7 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
           const month = day.slice(0, 7);
           p.months.set(month, (p.months.get(month) ?? 0) + 1);
         }
-        people.set(m.senderId, p);
+        people.set(key, p);
       }
     }
   }
@@ -238,7 +244,7 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
       firstObserved: first,
       lastObserved: last,
       datedRecords: dated,
-      undatedRecords: undated,
+      undatedRecords: undated, uncertainRecords, partialHistories:docs.filter(d=>d.historyScope==="partial").length,
       distinctDays: byDay.length,
       typeDistribution: [...typeCounts].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : 1)),
     },
@@ -273,6 +279,8 @@ export function analyticsToText(result: AnalyticsResult): string {
   lines.push(`Observed range: ${o.firstObserved ?? "n/a"} to ${o.lastObserved ?? "n/a"}; distinct days: ${o.distinctDays}; undated records: ${o.undatedRecords}`);
   lines.push("", "Participants (messages, share of attributed messages):");
   for (const p of result.participants) lines.push(`  ${p.name}: ${p.messages} (${(p.share * 100).toFixed(1)}%), first ${p.firstObserved ?? "n/a"}, last ${p.lastObserved ?? "n/a"}, active days ${p.activeDays}`);
+  lines.push("Uncertain dates excluded · "+o.uncertainRecords,"Partial histories · "+o.partialHistories);
+  lines.push("", "By day", ...result.time.byDay.map(r=>r.key+" · "+r.count));
   lines.push("", "By weekday:", ...result.time.byWeekday.map((r) => `  ${r.key}: ${r.count}`));
   lines.push("", "By hour:", ...result.time.byHour.map((r) => `  ${r.key}:00 ${r.count}`));
   lines.push("", "By month:", ...result.time.byMonth.map((r) => `  ${r.key}: ${r.count}`));

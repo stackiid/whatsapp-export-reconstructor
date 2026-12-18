@@ -106,3 +106,13 @@ export function sanitizeMarks(raw: unknown): MarksState {
   }
   return out;
 }
+
+/** Rebuild only when marks change. Message positions come from the chat's own byId index. */
+export function indexMarks(marks: ConversationMarks) {
+  return {
+    bookmark: new Set(marks.bookmarks),
+    favorite: new Set(marks.favorites),
+    pin: new Set(marks.pins),
+    count: new Set([...marks.bookmarks, ...marks.pins, ...marks.favorites]).size,
+  };
+}

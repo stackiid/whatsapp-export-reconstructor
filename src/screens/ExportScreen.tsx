@@ -82,14 +82,8 @@ export default function ExportScreen() {
   const [header, setHeader] = useState("");
   const [pageNumbers, setPageNumbers] = useState(true);
   const [categories, setCategories] = useState<AttachmentCategory[]>([]);
-  const [redactParticipants, setRedactParticipants] = useState<string[]>([]);
-  const [nameParts, setNameParts] = useState(true);
-  const [redactPhones, setRedactPhones] = useState(false);
-  const [redactEmails, setRedactEmails] = useState(false);
-  const [redactSource, setRedactSource] = useState(false);
-  const [redactFrom, setRedactFrom] = useState("");
-  const [redactTo, setRedactTo] = useState("");
-  const [redactAttachments, setRedactAttachments] = useState<string[]>([]);
+  const { redactParticipants, nameParts, redactPhones, redactEmails, redactSource, redactFrom, redactTo, redactAttachments } = useApp(s=>s.redaction);
+  const setRedaction = useApp(s=>s.setRedaction);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [attachmentFilter, setAttachmentFilter] = useState("");
@@ -568,7 +562,7 @@ export default function ExportScreen() {
                     {doc.participants.map((p) => {
                       const on = redactParticipants.includes(p.id);
                       return (
-                        <button key={p.id} type="button" className="chip" aria-pressed={on} onClick={() => setRedactParticipants(on ? redactParticipants.filter((x) => x !== p.id) : [...redactParticipants, p.id])}>
+                        <button key={p.id} type="button" className="chip" aria-pressed={on} onClick={() => setRedaction({redactParticipants:on ? redactParticipants.filter((x) => x !== p.id) : [...redactParticipants, p.id]})}>
                           {p.displayName}
                         </button>
                       );
@@ -576,7 +570,7 @@ export default function ExportScreen() {
                   </div>
                   {redactParticipants.length > 0 ? (
                     <div className="mt-2">
-                      <Switch checked={nameParts} onChange={setNameParts} label="Also replace first and last names on their own" description="Catches “Alice” when the participant is “Alice Nakamura”. Short common words that equal a name part are replaced too, so check the preview." />
+                      <Switch checked={nameParts} onChange={value => setRedaction({nameParts:value})} label="Also replace first and last names on their own" description="Catches “Alice” when the participant is “Alice Nakamura”. Short common words that equal a name part are replaced too, so check the preview." />
                     </div>
                   ) : null}
                 </div>
@@ -584,21 +578,21 @@ export default function ExportScreen() {
                   <Callout tone="warn" title="Unresolved dates need a separate check">
                     Date-based redaction leaves {doc.importSummary.unresolvedDates} undated or uncertain record(s) unchanged. Review their dates or select those records individually before sharing.
                   </Callout> : null}
-                <Switch checked={redactPhones} onChange={setRedactPhones} label="Remove phone numbers" description="Digit patterns of 7 to 15 digits. Dates, times and file-name dates are left alone; long order numbers may be caught." />
-                <Switch checked={redactEmails} onChange={setRedactEmails} label="Remove email addresses" />
-                <Switch checked={redactSource} onChange={setRedactSource} label="Remove source file names and the title" description="Replaces the archive and chat file names in provenance fields." />
+                <Switch checked={redactPhones} onChange={value => setRedaction({redactPhones:value})} label="Remove phone numbers" description="Digit patterns of 7 to 15 digits. Dates, times and file-name dates are left alone; long order numbers may be caught." />
+                <Switch checked={redactEmails} onChange={value => setRedaction({redactEmails:value})} label="Remove email addresses" />
+                <Switch checked={redactSource} onChange={value => setRedaction({redactSource:value})} label="Remove source file names and the title" description="Replaces the archive and chat file names in provenance fields." />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="label" htmlFor="red-from">
                       Remove text from records on or after
                     </label>
-                    <input id="red-from" type="date" className="input" value={redactFrom} onChange={(e) => setRedactFrom(e.target.value)} />
+                    <input id="red-from" type="date" className="input" value={redactFrom} onChange={(e) => setRedaction({redactFrom:e.target.value})} />
                   </div>
                   <div>
                     <label className="label" htmlFor="red-to">
                       …and on or before
                     </label>
-                    <input id="red-to" type="date" className="input" value={redactTo} onChange={(e) => setRedactTo(e.target.value)} />
+                    <input id="red-to" type="date" className="input" value={redactTo} onChange={(e) => setRedaction({redactTo:e.target.value})} />
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[12px]">
@@ -858,7 +852,7 @@ export default function ExportScreen() {
               return (
                 <li key={a.id}>
                   <label className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-[12px] hover:bg-[var(--surface-2)]">
-                    <input type="checkbox" checked={on} onChange={() => setRedactAttachments(on ? redactAttachments.filter((x) => x !== a.id) : [...redactAttachments, a.id])} />
+                    <input type="checkbox" checked={on} onChange={() => setRedaction({redactAttachments:on ? redactAttachments.filter((x) => x !== a.id) : [...redactAttachments, a.id]})} />
                     <span className="min-w-0 flex-1 truncate">{a.name}</span>
                     <span className="tag tag-muted">{a.category}</span>
                     <span className="tabular-nums text-[var(--text-3)]">#{a.sequence}</span>

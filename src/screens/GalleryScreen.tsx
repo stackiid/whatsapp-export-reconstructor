@@ -16,7 +16,7 @@ const labels = {
   missing: "Named but missing",
   unsupported: "No preview",
 };
-const tabs = ["Linked", "Review attachments", "Your links", "Unused files"] as const;
+const tabs = ["Linked", "Links", "Documents", "Review attachments", "Your links", "Unused files"] as const;
 type Tab = (typeof tabs)[number];
 
 function Thumbnail({ entry, wide = false }: { entry?: ArchiveEntry; wide?: boolean }) {
@@ -243,6 +243,8 @@ function Gallery({ doc }: { doc: ChatDocument }) {
   const conversations = useApp((s) => s.conversations);
   const entries = useApp((s) => s.entriesById);
   const inventory = useApp((s) => s.inventoriesByArchive[doc.sourceArchiveId ?? ""]);
+  const index = useApp((s) => s.indexes[doc.id]);
+  const links = index.links;
   const focus = useApp((s) => s.reviewAttachmentId);
   const [tab, setTab] = useState<Tab>(focus ? "Review attachments" : "Linked");
   const [counts, setCounts] = useState(false);
@@ -258,20 +260,23 @@ function Gallery({ doc }: { doc: ChatDocument }) {
   const usage = useMemo(() => inventory && archiveUsage(inventory, conversations), [inventory, conversations]);
   const items = useMemo(
     () =>
-      doc.messages.flatMap((m) =>
-        m.attachments.map(
-          (attachment) =>
-            ({
-              record: m.sequence + 1,
-              caption: m.body.slice(0, 110),
-              attachment,
-              entry: attachment.entryId ? entries.get(attachment.entryId) : undefined,
-              messageId: m.id,
-            }) satisfies ViewerItem & { record: number; caption: string },
+      index.attachments
+        .map((seq) => doc.messages[seq])
+        .flatMap((m) =>
+          m.attachments.map(
+            (attachment) =>
+              ({
+                record: m.sequence + 1,
+                caption: m.body.slice(0, 110),
+                attachment,
+                entry: attachment.entryId ? entries.get(attachment.entryId) : undefined,
+                messageId: m.id,
+              }) satisfies ViewerItem & { record: number; caption: string },
+          ),
         ),
-      ),
-    [doc, entries],
+    [doc, entries, index],
   );
+  const documents = items.filter((i) => i.attachment.category === "document");
   const linked = items.filter((i) => i.entry);
   const choices = items.filter((i) => manualLink(i.attachment));
   const review = [
@@ -283,7 +288,16 @@ function Gallery({ doc }: { doc: ChatDocument }) {
     const pos = review.findIndex((item) => item.attachment.id === focus);
     if (pos > 0) review.unshift(...review.splice(pos, 1));
   }
-  const list = tab === "Linked" ? linked : tab === "Your links" ? choices : review;
+  const list =
+    tab === "Documents"
+      ? documents
+      : tab === "Links"
+        ? []
+        : tab === "Linked"
+          ? linked
+          : tab === "Your links"
+            ? choices
+            : review;
   const keyFor = (item: ViewerItem) => (tab === "Review attachments" ? item.attachment.status : item.attachment.category);
   const totals = new Map<string, number>();
   for (const item of list) {
@@ -302,9 +316,18 @@ function Gallery({ doc }: { doc: ChatDocument }) {
         Back to conversation
       </button>
     );
-  const total = tab === "Unused files" ? usage.unreferenced.length : visible.length;
-  const heading = { Linked: "Linked", "Review attachments": "Review", "Your links": "Your links", "Unused files": "Unused" };
+  const total = tab === "Links" ? links.length : tab === "Unused files" ? usage.unreferenced.length : visible.length;
+  const heading = {
+    Links: "Links",
+    Documents: "Documents",
+    Linked: "Linked",
+    "Review attachments": "Review",
+    "Your links": "Your links",
+    "Unused files": "Unused",
+  };
   const numbers = {
+    Links: links.length,
+    Documents: documents.length,
     Linked: linked.length,
     "Review attachments": items.length,
     "Your links": choices.length,
@@ -314,20 +337,25 @@ function Gallery({ doc }: { doc: ChatDocument }) {
     <div className="flex h-full min-h-0 flex-col text-[14px] text-[var(--text)]">
       <header className="safe-top flex-none border-b border-[var(--line)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-4xl items-center gap-2 px-3 py-2">
-          <button type="button" className="icon-btn" aria-label="Back to conversation" onClick={() => setScreen("conversation")}>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Back to conversation"
+            onClick={() => setScreen("conversation")}
+          >
             <IconArrowLeft size={20} />
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[16px] font-semibold">Media · {doc.title}</h1>
+            <h1 className="truncate text-[16px] font-semibold">Media, links and documents</h1>
             <p className="hint truncate">
-              {linked.length} linked · {items.length - linked.length} unresolved
+              {doc.title} · {linked.length} linked · {items.length - linked.length} unresolved
             </p>
           </div>
           <button type="button" className="btn btn-sm btn-outline" aria-expanded={counts} onClick={() => setCounts(!counts)}>
             Counts
           </button>
         </div>
-        <nav aria-label="Attachment views" className="mx-auto flex max-w-4xl">
+        <nav aria-label="Attachment views" className="mx-auto grid max-w-4xl grid-cols-3 sm:grid-cols-6">
           {tabs.map((t) => (
             <button
               type="button"
@@ -352,9 +380,9 @@ function Gallery({ doc }: { doc: ChatDocument }) {
           {counts ? (
             <section aria-label="Attachment counts" className="card space-y-2 p-3">
               <p>
-                <strong>This chat</strong> · {summary.attachmentsLinked} linked ({summary.attachmentsUnsupported} without preview)
-                · {summary.attachmentsOmitted} omitted · {summary.attachmentsMissing} missing · {summary.attachmentsAmbiguous}{" "}
-                ambiguous
+                <strong>This chat</strong> · {summary.attachmentsLinked} linked ({summary.attachmentsUnsupported} without
+                preview) · {summary.attachmentsOmitted} omitted · {summary.attachmentsMissing} missing ·{" "}
+                {summary.attachmentsAmbiguous} ambiguous
               </p>
               <p>
                 <strong>Whole archive</strong> · {usage.used} distinct files used · {usage.candidates.length} pending ·{" "}
@@ -370,7 +398,44 @@ function Gallery({ doc }: { doc: ChatDocument }) {
               <p className="hint">The summary leaves out messages, names, dates and file paths.</p>
             </section>
           ) : null}
-          {tab === "Unused files" ? (
+          {tab === "Links" ? (
+            <>
+              <p className="hint">Web addresses appear as text only. Choose one to see the message. No website is contacted.</p>
+              {links.slice(0, limit).map(({ text, sequence }, i) => (
+                <button
+                  key={i}
+                  className="card block w-full p-3 text-left hover:border-[var(--brand)]"
+                  type="button"
+                  onClick={() => go(doc.messages[sequence].id)}
+                >
+                  <span className="block wrap-anywhere font-semibold text-[var(--brand-ink)]" dir="auto">
+                    {text}
+                  </span>
+                  <span className="hint block truncate">
+                    Record {sequence + 1} · {doc.messages[sequence].senderName ?? "System"} ·{" "}
+                    {doc.messages[sequence].rawTimestamp}
+                  </span>
+                </button>
+              ))}
+            </>
+          ) : tab === "Documents" ? (
+            <>
+              {documents.slice(0, limit).map(({ record, attachment: a, entry, messageId }) => (
+                <article className="card flex items-center gap-2 p-3" key={a.id}>
+                  <CategoryGlyph category="document" size={22} />
+                  <button type="button" onClick={() => go(messageId)} className="min-w-0 flex-1 text-left">
+                    <span dir="auto" className="block wrap-anywhere font-semibold">
+                      {a.filename || entry?.name || "Document"}
+                    </span>
+                    <span className="hint">
+                      Record {record} · {linkLabel(a) || labels[a.status]} · View message
+                    </span>
+                  </button>
+                  {entry ? <DownloadOriginal compact entry={entry} /> : null}
+                </article>
+              ))}
+            </>
+          ) : tab === "Unused files" ? (
             <>
               <p className="hint">
                 These files belong to the whole archive. Files already used by any chat or awaiting a choice are excluded.
@@ -412,7 +477,8 @@ function Gallery({ doc }: { doc: ChatDocument }) {
                         setLimit(pageSize);
                       }}
                     >
-                      {c.charAt(0).toUpperCase() + c.slice(1)} <span className="opacity-80">{totals.get(c) ?? list.length}</span>
+                      {c.charAt(0).toUpperCase() + c.slice(1)}{" "}
+                      <span className="opacity-80">{totals.get(c) ?? list.length}</span>
                     </button>
                   ))}
                 </div>

@@ -96,7 +96,7 @@ export function useLazyObjectUrl(entry: ArchiveEntry | undefined, enabled = true
       (events) => {
         setVisible(events[events.length - 1].isIntersecting);
       },
-      { rootMargin: "180px 0px" },
+      { root: node.closest("[data-reader]"), rootMargin: "180px 0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();
@@ -286,6 +286,7 @@ export function MessageRow({
   message,
   isMine,
   showSender,
+  localLabel,
   accent,
   entriesById,
   flash,
@@ -300,6 +301,7 @@ export function MessageRow({
   message: ChatMessage;
   isMine: boolean;
   showSender: boolean;
+  localLabel?: string;
   accent: string;
   entriesById: Map<string, ArchiveEntry>;
   flash?: boolean;
@@ -325,7 +327,7 @@ export function MessageRow({
       <div id={`msg-${message.id}`} className="my-1.5 flex justify-center px-2">
         <div className={cn("system-chip", flash && "flash-target")}>
           <span className="whitespace-pre-wrap break-words" dir="auto">
-            {message.body || "System event"}
+            {bodyRanges.length ? <Highlight text={message.body} ranges={bodyRanges} /> : message.body || "System event"}
           </span>
           {onOpenActions ? (
             <button
@@ -361,10 +363,10 @@ export function MessageRow({
           {selected ? <IconClose size={16} /> : null}
         </button>
       ) : null}
-      <div className={cn("bubble content-visibility-auto", isMine ? "bubble-out" : "bubble-in", flash && "flash-target")}>
+      <div className={cn("bubble", isMine ? "bubble-out" : "bubble-in", flash && "flash-target")}>
         {showSender && message.senderName ? (
           <div className="mb-[2px] truncate text-[12px] font-semibold" style={{ color: isMine ? undefined : accent }}>
-            {message.senderName}
+            <bdi>{message.senderName}</bdi>{localLabel?<span> · <bdi>{localLabel}</bdi> (local)</span>:null}
           </div>
         ) : null}
         {message.attachments.map((attachment) => (

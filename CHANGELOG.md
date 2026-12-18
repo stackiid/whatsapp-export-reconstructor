@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Phase 5 · 15 December 2026
+
+- Jump directly to a record, a mark or an active day. Keep the same row and offset as the reader window moves, the viewport changes or nearby images load.
+- Count all matches across chats, cancel and restart, browse pages of 50 and select one page or the full set. Restore focus and scroll position on returning from a message.
+- Add a filename filter and preserve whole accented characters, combined emoji and right-to-left text in highlights.
+- Keep alignment, optional labels, selections and redaction choices separate for each chat. Retain original names in downloads.
+- Open dates from the calendar, show uncertain dates and partial histories separately, and locate links or documents without fetching web previews.
+
 ### Phase 4 · 15 December 2026
 
 - Scope media matching to the source archive, nested ZIP and transcript folder. Show equal-name candidates for review even when their sizes match.

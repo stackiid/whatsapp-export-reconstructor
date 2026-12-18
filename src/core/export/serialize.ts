@@ -15,6 +15,7 @@ export const EXPORT_FILE_BASE = "conversation";
 
 export function selectMessages(doc: ChatDocument, options: ExportOptions): ChatMessage[] {
   const { selection } = options;
+  const selected = new Set(selection.mode === "selected" ? selection.messageIds : []);
   return doc.messages.filter((m) => {
     if (!options.includeSystemEvents && m.isSystemEvent) return false;
     if (selection.mode === "all") return true;
@@ -28,7 +29,7 @@ export function selectMessages(doc: ChatDocument, options: ExportOptions): ChatM
       if (!m.senderId) return options.includeSystemEvents && m.isSystemEvent;
       return (selection.participantIds ?? []).includes(m.senderId);
     }
-    if (selection.mode === "selected") return (selection.messageIds ?? []).includes(m.id);
+    if (selection.mode === "selected") return selected.has(m.id);
     return true;
   });
 }

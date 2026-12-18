@@ -111,3 +111,31 @@ export async function readStorageUsage(): Promise<StorageUsage> {
     return { supported: false };
   }
 }
+
+/** A record id can repeat verbatim in another transcript. Never use it alone in workspace state. */
+export interface RecordRef {
+  conversationId: string;
+  messageId: string;
+  sequence: number;
+}
+
+export function byConversation(records: readonly RecordRef[]) {
+  const groups = new Map<string, string[]>();
+  for (const r of records) {
+    const ids = groups.get(r.conversationId) ?? [];
+    ids.push(r.messageId);
+    groups.set(r.conversationId, ids);
+  }
+  return groups;
+}
+
+export interface ReaderAnchor {
+  messageId: string;
+  offset: number;
+  start?: number;
+}
+
+export const WINDOW_SIZE = 96;
+export function windowStart(length: number, target: number) {
+  return Math.max(0, Math.min(length - WINDOW_SIZE, target - WINDOW_SIZE / 2));
+}

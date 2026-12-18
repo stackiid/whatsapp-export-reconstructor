@@ -6,7 +6,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Phase 4 is ready for review.** See the [attachment review report](docs/reports/phase-04-media.md). The parser and browser tests use synthetic exports. Real-device verification and public deployment are pending.
+**Phase 5 is ready for review.** See the [navigation and search report](docs/reports/phase-05-navigation.md) and [phone and desktop comparison](docs/reports/phase-05-comparison.html). The parser and browser tests use synthetic exports. Real-device verification and public deployment are pending.
 
 ---
 
@@ -21,12 +21,13 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | Reconstruction | Multiline bodies, sender names, system events, group events with actors, attachment references |
 | Media | Photos, GIFs, stickers, voice notes, audio, video and documents. Automatic matching uses a path or a unique filename within the source. |
 | Missing media | Omitted, missing and ambiguous items have separate states. A file can remain linked even when its preview is unsupported. |
-| Search | Unicode- and case-insensitive, quoted phrases, filters by participant / date range / type / media state |
+| Reader | Jump by record number, date or mark. A sliding window of up to 96 messages keeps the top message in place as images load. |
+| Search | Search one or all open chats. Combine quoted phrases with sender, date, type, attachment filename and media status. Cancel counting, browse 50 results per page and return to the same match. |
 | Views | WhatsApp-faithful and Modern presentations, light and dark themes, same normalized data |
-| Gallery | Compare candidates, link or undo a file, inspect unused files, download originals or save a counts-only summary. |
+| Gallery | Find links and documents in context without web previews. Compare candidates, link or undo a file, inspect unused files, download originals or save a counts-only summary. |
 | Export | SVG, PNG, PDF, self-contained HTML, JSON, TXT, CSV, a ZIP bundle with the original media bytes, and a documentation bundle (numbered transcript, processing record, SHA-256 manifest) |
 | Redaction | Optional, applied to a copy: participant names, phone numbers, emails, chosen records, a date range, chosen attachments, source file names; output is re-scanned before download |
-| Analytics | Deterministic counts with stated limits; every chart has a table alternative |
+| Analytics | Open the first record of a day. Check the imported period, partial histories and uncertain dates. Every chart has a table alternative. |
 | Multi-archive | Mixed ZIP and TXT batches, SHA-256 duplicate detection up to 64 MiB when available, health reports, cancellation and retry |
 | Storage | Memory by default. Save one original source after confirmation. Opening a different chat leaves that copy unchanged. |
 | Limits | 64 MiB default ZIP size, 64 MiB per-entry uncompressed size, 256 MiB total uncompressed size, 32 MiB text file size |
@@ -77,6 +78,14 @@ See [testing](docs/testing.md) for paths, environment options and what each chec
 7. **Save on this device** stores one source in this browser. A ZIP includes its media. A saved TXT reopens by itself, so select its files again after reload. **Replace saved copy** asks for confirmation. **Open saved copy** restores it.
 8. **Remove** closes a source and removes its saved copy if it owns the slot. **Delete saved copy** leaves the open conversation in memory. **Settings → Clear all data** closes all chats and deletes local app data. Original files and previous downloads remain untouched.
 
+### Finding a message
+
+- Choose **Jump** to enter a record number or pick a day. The calendar uses the source clock. Confirm ambiguous dates in **Review transcript** to include them.
+- Search for a phrase in quotes. Choose **Show surrounding messages** and use **Previous** or **Next** to move between matches. **Return to results** restores focus on the current match. The back arrow returns to where you were reading.
+- **Select page** and **Select all** replace prior selections in the search scope. For a search across chats, use a separate export button for each conversation. The current export preview shows up to 400 records even when the download includes more.
+- Open the conversation details to change alignment or assign a local label. Labels appear alongside the original names. Labels, alignment, selection and redaction settings belong to the chat and last only for this session. Marks and reading position can be saved with the source.
+- **Media → Links** shows web addresses as text. Choose an address to open the message that contains it. **Documents** locates files and references, including unresolved ones.
+
 ---
 
 ## Project layout
@@ -115,6 +124,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
+- [Phase 5 navigation, search and statistics](docs/reports/phase-05-navigation.md) and [screen comparison](docs/reports/phase-05-comparison.html)
 - [Phase 4 media matching and preview tests](docs/reports/phase-04-media.md)
 - [Phase 3 transcript verification](docs/reports/phase-03-transcript.md) and [private comparison guide](docs/private-comparison.md)
 - [Phase 2 import and storage report](docs/reports/phase-02-import.md)

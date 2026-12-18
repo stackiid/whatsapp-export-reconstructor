@@ -11,7 +11,7 @@ import JSZip from "jszip";
 import { fakeJpeg } from "../fixtures/samples";
 import { fs, path, root } from "../helpers/node";
 import { buildChatDocument, parseConversation } from "@/core/parser";
-import { buildIndex, EMPTY_FILTERS, searchIndex } from "@/core/search";
+import { buildIndex, EMPTY_FILTERS, countMatches } from "@/core/search";
 import { computeAnalytics } from "@/core/analytics";
 import { toCsv } from "@/core/export/csv";
 import { toHtml, toJson, toTxt } from "@/core/export/serialize";
@@ -85,9 +85,34 @@ describe("performance benchmarks (opt-in)", () => {
   run("search, analytics, exports and redaction on 100,000 records", async () => {
     const doc = asDoc(chatText(100_000));
     const index = await measure("build search index", "100,000 records", () => buildIndex(doc.messages));
-    await measure("search: rare term", "100,000 records", () => searchIndex(index, doc.messages, { ...EMPTY_FILTERS, query: "invoice flight" }, 400));
-    await measure("search: very common term", "100,000 records", () => searchIndex(index, doc.messages, { ...EMPTY_FILTERS, query: "the" }, 400));
-    await measure("search: phrase", "100,000 records", () => searchIndex(index, doc.messages, { ...EMPTY_FILTERS, query: '"see you"' }, 400));
+    // Exercise the same uncapped, cancellable counter as the search screen.
+    for (const [label, query] of [["rare term", "invoice flight"], ["very common term", "the"], ["phrase", '"see you"']] as const) {
+      const counted = await measure(`count all: ${label}`, "100,000 records", () =>
+        countMatches([doc], { [doc.id]: index }, { ...EMPTY_FILTERS, query }, new AbortController().signal, () => {}),
+      );
+      expect(counted?.scanned).toBe(doc.messages.length);
+      if (query === "the") expect(counted?.hits.length).toBeGreaterThan(400);
+    }
+    // Separate UI feedback (browser script) from actual promise settlement.
+    const stopMs: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const task = new AbortController();
+      let start = 0;
+      const matchSet = await countMatches([doc], { [doc.id]: index }, EMPTY_FILTERS, task.signal, () => {
+        start = performance.now();
+        task.abort();
+      });
+      const elapsed = performance.now() - start;
+      expect(matchSet).toBeNull();
+      stopMs.push(Math.round(elapsed * 100) / 100);
+    }
+    results.push({
+      scenario: "cancel at first progress until count settles",
+      size: "100,000 records",
+      samples: stopMs.length,
+      p95ms: [...stopMs].sort((a, b) => a - b)[18],
+      stopMs,
+    });
     await measure("analytics", "100,000 records", () => computeAnalytics([doc]));
     const txt = await measure("export TXT", "100,000 records", () => toTxt(doc, doc.messages));
     const json = await measure("export JSON", "100,000 records", () => toJson(doc, doc.messages));

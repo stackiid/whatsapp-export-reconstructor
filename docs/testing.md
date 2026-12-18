@@ -15,6 +15,10 @@ npm run test:bench
 
 `npm run check` runs strict type checking (app, tests and configs), lint, the ordinary Vitest suite, dependency notice verification, the production build and distribution inspection. The four opt-in performance cases run separately with `npm run test:bench`. On a POSIX shell, `BENCH_OUT=bench-results.json npm run test:bench` records a fresh run. Keep the checked-in [baseline](reports/phase-01-baseline.md) for comparison. The benchmarks generate up to 250,000 records and require substantial memory.
 
+## Navigation measurements
+
+After building, use `node scripts/measure-navigation.mjs browser-results.json` from the project root. The script uses a local production preview on port 4197 and Playwright Chromium. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an external executable. It switches the browser offline after load, checks result totals and visible jump targets, and records 20 samples of each repeated action. The import and JavaScript heap figures are single observations per size. Search timings include the 90 ms input delay. The browser measures cancellation feedback and the Node benchmark measures time until the counting promise resolves after abort.
+
 ## Test suites
 
 The repository includes the following suites. The counts in older phase reports
@@ -36,6 +40,9 @@ are whatever the actual `npm test` run reports.
 | `tests/unit/accessibility.test.tsx` | Contrast, stylesheet rules and screen markup checks |
 | `tests/unit/phase3-ui.test.tsx` | Redaction and documentation controls |
 | `tests/unit/verify-dist.test.ts` | Distribution verifier behavior |
+| `tests/unit/phase4-media.test.ts` and `tests/e2e/attachments.spec.ts` | Attachment matching, corrections, resource cleanup and downloads |
+| `tests/unit/phase5-navigation.test.ts` | Ordered counts, combined filters, cancellation, graphemes, scoped choices and calendar indexes |
+| `tests/e2e/navigation-search.spec.ts` | 1,201 matches, 100,000 records, context return, resize, offline links, separate alignments and scoped JSON downloads |
 | `tests/perf/benchmark.test.ts` | Opt-in synthetic performance measurements |
 
 ## What the suite covers
