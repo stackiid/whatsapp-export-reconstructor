@@ -1,3 +1,4 @@
+import { linkLabel } from "../associate";
 /**
  * Dedicated export renderer.
  *
@@ -259,7 +260,7 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
       const boxWidth = Math.min(260, maxBubbleWidth - 20);
       if (mediaAllowed(a, options) && entry && a.status !== "missing") {
         const mime = entry.mime ?? "";
-        if (mime.startsWith("image/") && !entry.flags.includes("active-content")) {
+        if (a.status !== "unsupported" && mime.startsWith("image/") && !entry.flags.includes("active-content")) {
           const dataUrl = await registry.getDataUrl(entry);
           if (dataUrl) {
             embeddedMedia += 1;
@@ -270,7 +271,7 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
               height: boxH + 18,
               draw: async (x, by) => {
                 page.image(x, by, boxWidth, boxH, dataUrl);
-                page.text(x, by + boxH + 13, `${a.filename || "image"} · ${a.status}`, 10, 400, palette.meta);
+                page.text(x, by + boxH + 13, `${linkLabel(a) || a.status} · ${a.linkedFilename || a.filename || "image"}`, 10, 400, palette.meta);
               },
             });
             continue;
@@ -280,8 +281,8 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
           skippedMedia.push(`${a.filename || "attachment"} (not embeddable in vector output)`);
         }
       }
-      const label = a.filename || `${a.category} attachment`;
-      const sub = a.status === "missing" || a.status === "ambiguous" ? `${a.status} — ${a.statusReason}` : `${a.status} · ${a.mimeType ?? "type from extension"}`;
+      const label = a.linkedFilename || a.filename || `${a.category} attachment`;
+      const sub = linkLabel(a) || (a.status === "omitted" ? "Omitted by export" : "") || (a.status === "missing" || a.status === "ambiguous" ? `${a.status} — ${a.statusReason}` : `${a.status} · ${a.mimeType ?? "type from extension"}`);
       mediaBlocks.push({
         height: 66,
         draw: async (x, by) => {

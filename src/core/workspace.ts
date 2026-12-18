@@ -54,7 +54,7 @@ export function buildLibraryRows(conversations: ChatDocument[], archives: Librar
       kind: doc.kind,
       platform: doc.sourcePlatform,
       messageCount: doc.importSummary.messageCount,
-      mediaCount: doc.importSummary.attachmentsMatched,
+      mediaCount: doc.importSummary.attachmentsLinked,
       archiveId: archive?.id,
       archiveName: archive?.fileName ?? doc.importSummary.sourceFileName,
       importedAt: archive?.importedAt,

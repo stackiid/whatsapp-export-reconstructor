@@ -10,6 +10,30 @@ import { readEntry } from "./archive";
 import type JSZip from "jszip";
 import type { ArchiveEntry } from "./types";
 
+/** Start at most two concurrent preview extractions or image decodes.
+ * A queued item checks its consumer again before it allocates a Blob. */
+class PreviewQueue {
+  private busy = 0;
+  private waiting: (() => void)[] = [];
+  async run<T>(work: () => Promise<T>): Promise<T> {
+    if (this.busy >= 2) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    else this.busy++;
+    try {
+      return await work();
+    } finally {
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.busy--;
+    }
+  }
+}
+interface Preview {
+  refs: number;
+  ready: Promise<string | null>;
+  url?: string;
+  size: number;
+}
+
 interface CacheRecord {
   url: string;
   size: number;
@@ -23,7 +47,87 @@ export class ResourceRegistry {
 
   private zips = new Map<string, JSZip>();
   private urls = new Map<string, CacheRecord>();
-  private dataUrls = new Map<string, string>();
+  private queue = new PreviewQueue();
+  private previews = new Map<string, Preview>();
+
+  releaseLoose(id: string) {
+    this.loose.delete(id);
+    this.revokeEntry(id);
+  }
+
+  /** One lease per mounted consumer. Thumbnails never replace the file used for downloads. */
+  acquire(entry: ArchiveEntry, mode: "thumbnail" | "image" | "file" = "file") {
+    const key = `${mode}:${entry.id}`;
+    let preview = this.previews.get(key);
+    if (!preview) {
+      const pending: Preview = { refs: 0, ready: Promise.resolve(null), size: 0 };
+      const owner = this.sourceFor(entry);
+      this.previews.set(key, pending);
+      const live = () => this.previews.get(key) === pending && owner === this.sourceFor(entry);
+      pending.ready = this.queue
+        .run(async () => {
+          if (!live()) return null;
+          const blob = await this.getBlob(entry);
+          if (!blob || !live()) return null;
+          let url = URL.createObjectURL(blob),
+            size = blob.size;
+          try {
+            if (mode !== "file" && typeof Image !== "undefined") {
+              const img = new Image();
+              img.src = url;
+              await img.decode();
+              if (!live()) return null;
+              if (mode === "thumbnail" && Math.max(img.naturalWidth, img.naturalHeight) > 360) {
+                const k = 360 / Math.max(img.naturalWidth, img.naturalHeight);
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(k * img.naturalWidth));
+                canvas.height = Math.max(1, Math.round(k * img.naturalHeight));
+                const context = canvas.getContext("2d");
+                if (context) {
+                  context.drawImage(img, 0, 0, canvas.width, canvas.height);
+                  const thumb = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.8));
+                  if (!live()) return null;
+                  if (thumb) {
+                    URL.revokeObjectURL(url);
+                    url = URL.createObjectURL(thumb);
+                    size = thumb.size;
+                  }
+                }
+              }
+            }
+            if (!live()) return null;
+            pending.url = url;
+            pending.size = size;
+            this.bytesHeld += size;
+            return url;
+          } finally {
+            if (!pending.url) URL.revokeObjectURL(url);
+          }
+        })
+        .catch(() => null);
+      preview = pending;
+    }
+    preview.refs++;
+    let released = false;
+    return {
+      ready: preview.ready,
+      release: () => {
+        if (released) return;
+        released = true;
+        if (--preview.refs === 0 && this.previews.get(key) === preview) this.dropPreview(key);
+      },
+    };
+  }
+
+  private dropPreview(key: string) {
+    const item = this.previews.get(key);
+    if (item?.url) {
+      URL.revokeObjectURL(item.url);
+      this.bytesHeld -= item.size;
+    }
+    this.previews.delete(key);
+  }
+
   private bytesHeld = 0;
   private extractedCount = 0;
 
@@ -51,7 +155,7 @@ export class ResourceRegistry {
 
   get stats(): { objectUrls: number; bytesHeld: number; extracted: number; containers: number } {
     return {
-      objectUrls: this.urls.size,
+      objectUrls: this.urls.size + [...this.previews.values()].filter((p) => p.url).length,
       bytesHeld: this.bytesHeld,
       extracted: this.extractedCount,
       containers: this.zips.size,
@@ -59,7 +163,12 @@ export class ResourceRegistry {
   }
 
   async getBlob(entry: ArchiveEntry): Promise<Blob | null> {
-    if (entry.flags.some((flag) => ["not-extracted", "oversized-entry", "suspicious-ratio", "path-traversal", "unreadable"].includes(flag))) return null;
+    if (
+      entry.flags.some((flag) =>
+        ["not-extracted", "oversized-entry", "suspicious-ratio", "path-traversal", "unreadable"].includes(flag),
+      )
+    )
+      return null;
     const file = this.loose.get(entry.id);
     if (file) return file.slice(0, file.size, entry.mime ?? "application/octet-stream");
     const zip = this.zipFor(entry);
@@ -98,8 +207,6 @@ export class ResourceRegistry {
 
   async getDataUrl(entry: ArchiveEntry, maxBytes = 12 * 1024 * 1024): Promise<string | null> {
     const owner = this.sourceFor(entry);
-    const cached = this.dataUrls.get(entry.id);
-    if (cached) return cached;
     if ((entry.uncompressedSize ?? 0) > maxBytes) return null;
     const blob = await this.getBlob(entry);
     if (!blob || blob.size > maxBytes) return null;
@@ -110,7 +217,6 @@ export class ResourceRegistry {
       reader.readAsDataURL(blob);
     });
     if (owner !== this.sourceFor(entry)) return null;
-    if (dataUrl) this.dataUrls.set(entry.id, dataUrl);
     return dataUrl;
   }
 
@@ -121,13 +227,13 @@ export class ResourceRegistry {
       this.bytesHeld -= record.size;
       this.urls.delete(entryId);
     }
-    this.dataUrls.delete(entryId);
+    for (const mode of ["thumbnail", "image", "file"]) this.dropPreview(`${mode}:${entryId}`);
   }
 
   revokeAll(): void {
     for (const record of this.urls.values()) URL.revokeObjectURL(record.url);
     this.urls.clear();
-    this.dataUrls.clear();
+    for (const key of this.previews.keys()) this.dropPreview(key);
     this.zips.clear();
     this.loose.clear();
     this.bytesHeld = 0;

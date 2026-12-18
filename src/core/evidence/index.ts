@@ -1,3 +1,4 @@
+import { linkLabel } from "../associate";
 /**
  * Documentation bundle ("exported archive record").
  *
@@ -81,7 +82,7 @@ export interface DocumentationResult {
 const pad = (n: number, w = 4) => String(n).padStart(w, "0");
 
 function describeAttachment(a: ChatMessage["attachments"][number]): string {
-  return `${a.filename || "(no file name)"} [${a.category}, ${a.status}${a.redacted ? ", removed by redaction" : ""}]`;
+  return `${a.filename || "(no file name)"} [${a.category}, ${a.status}${linkLabel(a) ? `, ${linkLabel(a)}` : ""}${a.redacted ? ", removed by redaction" : ""}]`;
 }
 
 function parsedLabel(m: ChatMessage): string {
@@ -137,7 +138,7 @@ export function buildTranscriptJson(doc: ChatDocument, messages: ChatMessage[], 
         isSystemEvent: m.isSystemEvent,
         sourceLines: { start: m.sourceLineStart, end: m.sourceLineEnd },
         text: m.body,
-        attachments: m.attachments.map((a) => ({ fileName: a.filename, category: a.category, status: a.status, statusReason: a.statusReason, candidateEntryIds: a.candidateEntryIds ?? [], removedByRedaction: a.redacted === true })),
+        attachments: m.attachments.map((a) => ({ fileName: a.filename, linked: Boolean(a.entryId), linkedFileName: a.linkedFilename, linkMethod: a.linkMethod, preview: a.preview, category: a.category, status: a.status, statusReason: a.statusReason, candidateEntryIds: a.candidateEntryIds ?? [], removedByRedaction: a.redacted === true })),
         processingNotes: m.diagnostics,
       })),
     },

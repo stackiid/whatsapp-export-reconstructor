@@ -52,7 +52,7 @@ export function detectSignature(bytes: Uint8Array): SignatureResult {
   }
   if (riff.startsWith("RIFF") && riff.slice(8, 12) === "WEBP") {
     // Animated WEBP carries a VP8X chunk with the animation flag set.
-    const isAnimated = ascii(bytes, 12, 16) === "VP8X" || ascii(bytes, 12, 16) === "VP8L";
+    const isAnimated = ascii(bytes, 12, 4) === "VP8X" && Boolean(bytes[20] & 2);
     return {
       mime: "image/webp",
       category: "image",
@@ -66,6 +66,12 @@ export function detectSignature(bytes: Uint8Array): SignatureResult {
   }
   if (ascii(bytes, 0, 4) === "ftyp" || ascii(bytes, 4, 4) === "ftyp") {
     const major = ascii(bytes, 8, 4);
+    if (/^(heic|heix|hevc|hevx|mif1|msf1)$/.test(major)) {
+      return { mime: "image/heic", category: "image", activeContent: false, isArchive: false, label: "HEIF image" };
+    }
+    if (/^(M4A |M4B |M4P )$/.test(major)) {
+      return { mime: "audio/mp4", category: "audio", activeContent: false, isArchive: false, label: "MPEG-4 audio" };
+    }
     const isQuickTime = major === "qt  ";
     return {
       mime: isQuickTime ? "video/quicktime" : "video/mp4",
@@ -74,6 +80,9 @@ export function detectSignature(bytes: Uint8Array): SignatureResult {
       isArchive: false,
       label: `ISO base media container (brand: ${major || "unknown"})`,
     };
+  }
+  if (ascii(bytes, 0, 5) === "#!AMR") {
+    return { mime: "audio/amr", category: "audio", activeContent: false, isArchive: false, label: "AMR audio" };
   }
   if (ascii(bytes, 0, 4) === "OggS") {
     return { mime: "audio/ogg", category: "audio", activeContent: false, isArchive: false, label: "Ogg container (Opus/Vorbis)" };
@@ -96,7 +105,7 @@ export function detectSignature(bytes: Uint8Array): SignatureResult {
   if (head.startsWith("d0cf11e0a1b11ae1")) {
     return { mime: "application/x-cfbf", category: "document", activeContent: false, isArchive: false, label: "Legacy Office/compound file" };
   }
-  if (ascii(bytes, 0, 4) === "BEGIN") {
+  if (ascii(bytes, 0, 11).toUpperCase() === "BEGIN:VCARD") {
     return { mime: "text/vcard", category: "document", activeContent: false, isArchive: false, label: "vCard contact" };
   }
   if (head.startsWith("504b")) {
@@ -143,7 +152,7 @@ const EXT_MIME: Record<string, string> = {
   jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp",
   heic: "image/heic", mp4: "video/mp4", mov: "video/quicktime", m4v: "video/x-m4v", "3gp": "video/3gpp",
   webm: "video/webm", opus: "audio/ogg", ogg: "audio/ogg", mp3: "audio/mpeg", m4a: "audio/mp4",
-  aac: "audio/aac", wav: "audio/wav", pdf: "application/pdf", vcf: "text/vcard", txt: "text/plain",
+  amr: "audio/amr", bmp: "image/bmp", aac: "audio/aac", wav: "audio/wav", pdf: "application/pdf", vcf: "text/vcard", txt: "text/plain",
   zip: "application/zip",
 };
 
@@ -173,7 +182,7 @@ export function isAnimatedCategory(category?: AttachmentCategory, mime?: string)
   return mime === "image/gif" || (mime === "image/webp" && category === "sticker");
 }
 
-/** Formats a browser can natively decode for playback/display (checked, not assumed). */
+/** Candidate preview types. Actual support is determined when the browser decodes the file. */
 export const BROWSER_RENDERABLE: Record<string, "image" | "video" | "audio" | "none"> = {
   "image/jpeg": "image",
   "image/png": "image",
@@ -188,6 +197,7 @@ export const BROWSER_RENDERABLE: Record<string, "image" | "video" | "audio" | "n
   "audio/mp4": "audio",
   "audio/aac": "audio",
   "audio/ogg": "audio",
+  "audio/amr": "none",
   "application/pdf": "none",
   "image/heic": "none",
   "image/svg+xml": "none",

@@ -55,7 +55,7 @@ are whatever the actual `npm test` run reports.
 | Parser (dash format) | older Android variant, deleted-message event |
 | Unparsed content | headerless preamble kept with its line range and a diagnostic |
 | Archive | non-ZIP rejection, inventory, nested archive depth, verified signatures, unsafe path rejection and exclusion, entry limit, nesting limit, size limit, cancellation, `isUnsafePath`, `mimeMatchesExtension`, `formatBytes` |
-| Association | 4 matched / 1 missing / 0 ambiguous on a generated ZIP, unreferenced files listed |
+| Association | 4 matched, 1 omitted and 0 missing in the group fixture. Duplicate paths, nested ZIPs and pending files have separate checks. |
 | Search | index size, quoted phrase, case/accent folding, filename search on and off, participant/type/media-state filters, AND semantics, highlight ranges, day buckets |
 | Export | range selection incl. date range, TXT order and status markers, JSON schema and line ranges, HTML escaping of `<img onerror>`, `<script>` and `<svg onload>` |
 | PDF | `%PDF-1.4` header, `%%EOF`, `startxref` → `xref`, every xref offset points at a real object, multi-page `/Count` and `/Kids` |
@@ -113,3 +113,9 @@ Implemented, not yet audited with tooling:
 Remaining work: an axe-core run, a screen-reader pass on iOS/Android, and a
 contrast audit of the dark chat surface. Results must be recorded as measured
 numbers, not estimates.
+
+## Phase 4 attachment checks
+
+Run `npm test -- tests/unit/phase4-media.test.ts` for matching, source ownership, undo, export labels, schema migration, original bytes and preview lifetime. Run `npm run test:e2e -- attachments.spec.ts --workers=3` for candidate comparison, downloads, undo, repeated opens, a 320 px reader, voice playback teardown and the failed-video fallback.
+
+Keep the root preview directory stable during browser runs. A separate `npm run build` or `npm run check` can replace the files under a running preview. Run those checks first or use another extraction.

@@ -249,7 +249,7 @@ export default function ExportScreen() {
         const text = toJson(outDoc, messages, outOptions);
         guardText([{ name: fileNameFor("json"), text }], protectedStrings);
         downloadBlob(new Blob([text], { type: "application/json;charset=utf-8" }), fileNameFor("json"));
-        setResult(`JSON written with schema v2: ${messages.length.toLocaleString()} records, ${formatBytes(new Blob([text]).size)}.${checked}`);
+        setResult(`JSON written with schema v3: ${messages.length.toLocaleString()} records, ${formatBytes(new Blob([text]).size)}.${checked}`);
       } else if (format === "csv") {
         setProgress({ label: "Serializing table", value: 0.5 });
         const text = toCsv(outDoc, messages, { mediaCategories: categories });

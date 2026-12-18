@@ -469,7 +469,11 @@ function DetectionCard({
             <Stat label="Participants" value={doc.participants.length.toLocaleString()} />
             <Stat label="System events" value={doc.importSummary.systemEventCount.toLocaleString()} tone="muted" />
             <Stat label="Multiline" value={doc.importSummary.multilineCount.toLocaleString()} tone="muted" />
-            <Stat label="Attachments matched" value={doc.importSummary.attachmentsMatched.toLocaleString()} tone={doc.importSummary.attachmentsMatched ? "ok" : "muted"} />
+            <Stat label="Attachments linked" value={doc.importSummary.attachmentsLinked.toLocaleString()} tone={doc.importSummary.attachmentsLinked ? "ok" : "muted"} />
+            <Stat label="Omitted by export" value={doc.importSummary.attachmentsOmitted.toLocaleString()} tone="muted" />
+            <Stat label="Ambiguous" value={doc.importSummary.attachmentsAmbiguous.toLocaleString()} tone={doc.importSummary.attachmentsAmbiguous ? "warn" : "muted"} />
+            <Stat label="Linked without preview" value={doc.importSummary.attachmentsUnsupported.toLocaleString()} tone="muted" />
+            <Stat label="Linked by you" value={doc.importSummary.attachmentsManual.toLocaleString()} tone="muted" />
             <Stat label="Attachments missing" value={doc.importSummary.attachmentsMissing.toLocaleString()} tone={doc.importSummary.attachmentsMissing ? "warn" : "muted"} />
           </div>
           <div className="mt-3">
@@ -624,6 +628,7 @@ function ConversationCard({ row, doc, index, onOpen }: { row: LibraryRow; doc: C
             <span className="tabular-nums">{row.messageCount.toLocaleString()} records</span>
             <span className="tabular-nums">{doc.participants.length} participants</span>
             <span className="tabular-nums text-[var(--ok)]">{row.mediaCount} media matched</span>
+            {doc.importSummary.attachmentsOmitted > 0 ? <span>{doc.importSummary.attachmentsOmitted} omitted</span> : null}
             {doc.importSummary.attachmentsMissing > 0 ? <span className="tabular-nums text-[var(--warn)]">{doc.importSummary.attachmentsMissing} missing</span> : null}
             <span>
               {row.firstDate ?? "—"} → {row.lastDate ?? "—"}

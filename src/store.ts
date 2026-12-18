@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { changeLink, type LinkChoice } from "@/core/mediaLinks";
+import { archiveUsage } from "@/core/associate";
 import { registry } from "@/core/resources";
 import { archiveIdFor, ImportCancelled, runImport, toFailure, STAGE_ORDER, STAGE_LABELS, type ImportContext, type PerSourceOverride } from "@/core/pipeline";
 import { readSource } from "@/core/source";
@@ -131,6 +133,7 @@ interface AppState extends SessionData {
   saveOnDevice: (id: string, expectedId?: string | null) => Promise<boolean>;
   retryImport: (id: string) => Promise<void>;
   attachCompanions: (id: string, companions: File[]) => Promise<void>;
+  linkAttachment: (docId: string, refId: string, choice: LinkChoice) => Promise<boolean>;
   companionsByArchive: Record<string, File[]>;
   limits: ResourceLimits;
   meId: string | undefined;
@@ -161,6 +164,8 @@ interface AppState extends SessionData {
 
   activeConversationId: string | null;
   focusMessageId: string | null;
+  reviewAttachmentId: string | null;
+  reviewAttachment: (id:string) => void;
   flashMessageId: string | null;
   selectMode: boolean;
   selectedIds: string[];
@@ -284,6 +289,7 @@ export const useApp = create<AppState>()((set, get) => ({
   cancelRequested: false,
 
   activeConversationId: null,
+  reviewAttachmentId: null,
   focusMessageId: null,
   flashMessageId: null,
   selectMode: false,
@@ -292,7 +298,8 @@ export const useApp = create<AppState>()((set, get) => ({
   viewerAttachmentId: null,
   toast: null,
 
-  setScreen: (screen) => set((s) => ({ screen, previousScreen: s.screen })),
+  setScreen: (screen) => set((s) => ({ screen, previousScreen: s.screen, reviewAttachmentId:null })),
+  reviewAttachment: (id) => set((s) => ({ screen:"gallery", previousScreen:s.screen, reviewAttachmentId:id })),
   setTheme: (theme) => set({ theme }),
   setAppearance: (appearance) => set({ appearance }),
 
@@ -355,6 +362,7 @@ export const useApp = create<AppState>()((set, get) => ({
       file: archiveId ? state.fileByArchive[archiveId] ?? state.file : state.file,
       inventory: archiveId ? state.inventoriesByArchive[archiveId] ?? null : null,
       timings: archiveId ? state.timingsByArchive[archiveId] ?? null : null,
+      reviewAttachmentId: null,
       focusMessageId: null,
       selectMode: false,
       selectedIds: [],
@@ -706,6 +714,62 @@ export const useApp = create<AppState>()((set, get) => ({
     }
   },
 
+  linkAttachment: async (docId, refId, choice) => {
+    const initial = get();
+    const doc = initial.conversations.find(d => d.id === docId);
+    if (!doc?.sourceArchiveId || initial.importing) return false;
+    const archiveId = doc.sourceArchiveId;
+    const inventory = initial.inventoriesByArchive[archiveId];
+    const source = initial.archives.find(a => a.id === archiveId);
+    if (!inventory || !source) return false;
+    try {
+      const result = await changeLink(doc,inventory,initial.entriesById,refId,choice,initial.indexes[docId]);
+      if (!result) return false;
+      const { next, search, removedId, added } = result;
+      const state = get();
+      if (!state.conversations.includes(doc) || state.importing || state.inventoriesByArchive[archiveId] !== inventory) {
+        if ("failed" in choice && !state.importing && state.inventoriesByArchive[archiveId] === inventory) {
+          return state.linkAttachment(docId,refId,choice);
+        }
+        throw new Error("The conversation changed. Choose the file again.");
+      }
+      // Concurrent device picks from different chats share the archive quota.
+      if (added && state.entriesById !== initial.entriesById) {
+        return state.linkAttachment(docId,refId,choice);
+      }
+      const conversations = state.conversations.map(d => d.id === docId ? next : d);
+      const local = conversations.filter(d => d.sourceArchiveId === archiveId);
+      const unmatchedMedia = archiveUsage(inventory,local).unreferenced;
+      const report = buildHealthReport({
+        archiveId, inventory, conversations:local, unmatchedMedia, timings:state.timingsByArchive[archiveId],
+        diagnostics:source.diagnostics ?? [], detectionBySource:{},
+        integrity:{sha256:source.sha256, unavailableReason: source.report?.archive?.sha256Unavailable},
+        parser:{id:"whatsapp", version:"2.1.0"},
+      });
+      const entriesById = new Map(state.entriesById);
+      const entryIds = source.entryIds.filter(id => id !== removedId);
+      if (removedId) {
+        entriesById.delete(removedId);
+        registry.releaseLoose(removedId);
+      }
+      if (added && "file" in choice) {
+        entriesById.set(added.id,added);
+        entryIds.push(added.id);
+        registry.registerLoose(new Map([[added.id,choice.file]]));
+      }
+      set({
+        conversations, entriesById, indexes: { ...state.indexes, [docId]: search },
+        archives: state.archives.map(a => a.id === archiveId ? { ...a, report, entryIds } : a),
+        unmatchedMedia: [...state.unmatchedMedia.filter(e => e.archiveId !== archiveId), ...unmatchedMedia],
+        ...("failed" in choice ? {} : { toast:{ text:"undo" in choice ? "Automatic matching restored." : "Linked for this session. The source text is unchanged.", tone:"ok" as const } }),
+      });
+      return true;
+    } catch (error) {
+      if (!("failed" in choice)) set({ toast: {text:error instanceof Error ? error.message : "Could not link this file.", tone:"danger"} });
+      return false;
+    }
+  },
+
   reviewMarks: async (id, recover) => {
     const state = get(), doc = state.conversations.find(d => d.id === id);
     if (!doc || !state.heldMarks[id]) return;
@@ -748,7 +812,7 @@ export const useApp = create<AppState>()((set, get) => ({
           unmatchedMedia: start.unmatchedMedia.filter(e => e.archiveId === archiveId),
           timings: start.timingsByArchive[archiveId], detectionBySource: {}, diagnostics: archive.diagnostics ?? [],
           integrity: { sha256: archive.sha256, unavailableReason: archive.report?.archive?.sha256Unavailable },
-          parser: { id: "whatsapp", version: "2.0.0" },
+          parser: { id: "whatsapp", version: "2.1.0" },
         });
         return { ...archive, report };
       });
@@ -846,6 +910,7 @@ export const useApp = create<AppState>()((set, get) => ({
       selectMode: false,
       selectedIds: [],
       viewerAttachmentId: null,
+      reviewAttachmentId: null,
       focusMessageId: null,
       storageNote: shouldClearStorage ? "All local app data cleared." : null,
     });

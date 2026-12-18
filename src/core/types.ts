@@ -6,7 +6,7 @@
  * application. They are never presented as original WhatsApp message ids.
  */
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type Platform = "android" | "ios" | "web" | "unknown";
 export type DateState = "automatic" | "uncertain" | "confirmed" | "invalid";
@@ -25,7 +25,7 @@ export type MessageType =
   | "system"
   | "unknown";
 
-export type AttachmentStatus = "matched" | "missing" | "unsupported" | "ambiguous";
+export type AttachmentStatus = "matched" | "omitted" | "missing" | "unsupported" | "ambiguous";
 
 export type AttachmentCategory =
   | "image"
@@ -85,6 +85,8 @@ export interface ArchiveInventory {
   maxDepthReached: number;
   totalUncompressedBytes: number;
   textEntries: ArchiveEntry[];
+  /** Paths confirmed as conversations during parsing. */
+  transcriptPaths?: string[];
   mediaEntries: ArchiveEntry[];
   rejectedEntries: ArchiveEntry[];
   flags: EntryFlag[];
@@ -166,6 +168,13 @@ export interface ChatAttachment {
   mimeType?: string;
   category: AttachmentCategory;
   status: AttachmentStatus;
+  /** An entry can be linked even if this browser cannot preview its contents. */
+  linkMethod?: "path" | "filename" | "manual" | "external";
+  linkedFilename?: string;
+  preview?: "on-demand" | "unsupported";
+  /** Original category before using the selected file's signature. */
+  referenceMessageType?: MessageType;
+  referenceCategory?: AttachmentCategory;
   statusReason: string;
   size?: number;
   source: "explicit" | "omitted-marker" | "inferred";
@@ -209,6 +218,10 @@ export interface ImportSummary {
   parsedAt: string;
   parseDurationMs: number;
   attachmentsMatched: number;
+  attachmentsLinked: number;
+  attachmentsOmitted: number;
+  attachmentsManual: number;
+  pendingCandidateCount: number;
   attachmentsMissing: number;
   attachmentsAmbiguous: number;
   attachmentsUnsupported: number;

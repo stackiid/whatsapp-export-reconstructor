@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Phase 4 · 15 December 2026
+
+- Scope media matching to the source archive, nested ZIP and transcript folder. Show equal-name candidates for review even when their sizes match.
+- Distinguish an omission marker from a named missing file. Count unresolved candidates separately from unused files.
+- Compare thumbnails, choose a file from the current export or from the device, and undo a link. Keep the original source and record manual choices in exports.
+- Limit concurrent preview work, release unused URLs and stop playback when the viewer closes. Offer original bytes when a preview fails.
+- Write schema 3 and include a counts-only diagnostic download in Media.
+
 ### Phase 3 · 15 December 2026
 
 - Inspect original lines for messages and events, read unparsed text and compare uncertain dates in Import review.

@@ -341,8 +341,13 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
                 category = undefined;
               }
             }
-            if (sig.isArchive) kind = "archive";
-            else if (sig.mime === "text/plain") kind = "text";
+            // Office and EPUB documents use ZIP containers. Keep them as original documents.
+            if (sig.isArchive && category === "document" && ["docx","xlsx","pptx","epub"].includes(ext)) {
+              kind = "media";
+              mime = "application/octet-stream";
+            }
+            else if (sig.isArchive) kind = "archive";
+            else if (sig.mime === "text/plain") kind = category === "document" ? "media" : "text";
             else if (sig.category) kind = "media";
           } else if (sig.label === "Plain text") {
             kind = ext === "txt" ? "text" : "unknown";

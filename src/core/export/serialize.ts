@@ -1,3 +1,4 @@
+import { linkLabel } from "../associate";
 /**
  * Export serializers: TXT, JSON, HTML.
  *
@@ -65,13 +66,13 @@ export function toTxt(doc: ChatDocument, messages: ChatMessage[], meta: ExportMe
     const ts = m.rawTimestamp || m.timestampIso || "undated";
     const attach = m.attachments
       .filter((a) => categoryAllowed(a, meta))
-      .map((a) => `[${a.category}:${a.status}${a.filename ? ` ${a.filename}` : ""}${a.status === "ambiguous" && a.candidateEntryIds?.length ? ` (${a.candidateEntryIds.length} candidates)` : ""}]`)
+      .map((a) => `[${a.category}:${a.status}${linkLabel(a) ? ` · ${linkLabel(a)} · ${a.linkedFilename ?? ""}` : ""}${a.filename ? ` ${a.filename}` : ""}${a.status === "ambiguous" && a.candidateEntryIds?.length ? ` (${a.candidateEntryIds.length} candidates)` : ""}]`)
       .join(" ");
     lines.push(`[${ts}] ${who}: ${m.body}${attach ? ` ${attach}` : ""}`);
   }
   lines.push("");
-  lines.push("# Attachment status legend: matched = file found in archive, missing = referenced but absent,");
-  lines.push("#                          ambiguous = several candidates, unsupported = present but no browser renderer.");
+  lines.push("# Attachment status legend: matched = linked, omitted = export did not name the file, missing = named but absent,");
+  lines.push("#                          ambiguous = several candidates, unsupported = linked without a preview or removed by redaction.");
   return lines.join("\n");
 }
 
@@ -139,6 +140,12 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportM
       attachments: m.attachments.map((a) => ({
         id: a.id,
         filename: a.filename || null,
+        source: a.source,
+        linked: Boolean(a.entryId),
+        linkedFilename: a.linkedFilename ?? null,
+        linkMethod: a.linkMethod ?? null,
+        preview: a.preview ?? null,
+        userLinked: a.linkMethod === "manual" || a.linkMethod === "external",
         originalPath: a.originalPath ?? null,
         mimeType: a.mimeType ?? null,
         category: a.category,
@@ -246,7 +253,7 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
     for (const a of m.attachments) {
       const cls = a.status === "matched" ? "att" : `att ${a.status}`;
       let inner = "";
-      const entry = a.entryId ? doc.messages.length >= 0 ? findEntry(a.entryId) : null : null;
+      const entry = a.entryId ? findEntry(a.entryId) : null;
       if (mediaAllowed(a, options) && a.status !== "missing" && entry) {
         const dataUrl = await registry.getDataUrl(entry);
         if (dataUrl) {
@@ -259,7 +266,7 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
           } else if (mime.startsWith("audio/")) {
             inner = `<audio controls src="${dataUrl}"></audio>`;
           } else {
-            inner = `<a href="${dataUrl}" download="${escapeHtml(safeDownloadName(a.filename))}">Download ${escapeHtml(a.filename)}</a>`;
+            inner = `<a href="${dataUrl}" download="${escapeHtml(safeDownloadName(a.linkedFilename || a.filename))}">Download ${escapeHtml(a.linkedFilename || a.filename)}</a>`;
           }
         } else {
           skippedMedia.push(`${a.filename || "attachment"} (larger than the embedding limit or could not be read)`);
@@ -268,7 +275,7 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
         inner = "";
       }
       parts.push(
-        `<div class="${cls}">${inner}<div>${escapeHtml(a.filename || `${a.category} attachment`)} · ${a.status}${a.status === "missing" || a.status === "ambiguous" ? ` — ${escapeHtml(a.statusReason)}` : ""}</div></div>`,
+        `<div class="${cls}">${inner}<div>${escapeHtml(a.filename || `${a.category} attachment`)} · ${a.status}${linkLabel(a) ? ` · ${linkLabel(a)} · ${escapeHtml(a.linkedFilename ?? "")}` : ""}${a.status === "missing" || a.status === "ambiguous" ? ` — ${escapeHtml(a.statusReason)}` : ""}</div></div>`,
       );
     }
     if (m.body) parts.push(`<div class="body">${escapeHtml(m.body)}</div>`);
@@ -279,7 +286,7 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
   }
 
   parts.push(`<footer class="doc"><div>Reconstructed locally in your browser. No message content left this device.</div>`);
-  parts.push(`<div class="legend">Attachment status: matched · missing · ambiguous · unsupported. Media embedded: ${embeddedMedia}. Skipped: ${skippedMedia.length}.</div>`);
+  parts.push(`<div class="legend">Attachment status: matched · omitted · missing · ambiguous · unsupported. Media embedded: ${embeddedMedia}. Skipped: ${skippedMedia.length}.</div>`);
   parts.push(`<div class="legend">Diagnostics recorded during import: ${doc.importSummary.diagnostics.length}.</div></footer>`);
   parts.push(`</div></body></html>`);
 

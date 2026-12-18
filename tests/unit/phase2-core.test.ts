@@ -473,7 +473,7 @@ describe("export options", () => {
     expect(txt.split("\n")[0]).toBe("# Custom <b>Title</b>");
     expect(txt).toContain("# Prepared for review");
     const json = JSON.parse(toJson(doc, doc.messages, meta));
-    expect(json.schemaVersion).toBe(2);
+    expect(json.schemaVersion).toBe(3);
     expect(json.export.title).toBe("Custom <b>Title</b>");
     expect(json.export.header).toBe("Prepared for review");
     expect(json.export.recordCount).toBe(doc.messages.length);

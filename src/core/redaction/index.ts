@@ -94,7 +94,7 @@ export const REDACTED_TITLE = "Redacted transcript";
 
 /** String fields that carry structure, not user content. Everything else is scrubbed. */
 const STRUCTURAL_KEYS = new Set([
-  "type", "kind", "status", "category", "source", "platform", "sourcePlatform", "dateOrder", "clock", "encoding",
+  "type", "kind", "status", "category", "linkMethod", "preview", "referenceCategory", "referenceMessageType", "source", "platform", "sourcePlatform", "dateOrder", "clock", "encoding",
   "boundaryPatternId", "timestampPrecision", "timestampIso", "rawTimestamp", "parsedAt", "dateConvention",
   "firstTimestampIso", "lastTimestampIso", "platformConfidence", "dateOrderConfidence", "mimeType", "entryId",
 ]);
@@ -167,7 +167,7 @@ function collectProtected(doc: ChatDocument, rules: RedactionRules, names: { nee
     const texts: string[] = [doc.title, doc.importSummary.sourceFileName];
     for (const m of doc.messages) {
       texts.push(m.body, m.senderName ?? "", m.systemActor ?? "");
-      for (const a of m.attachments) texts.push(a.filename ?? "");
+      for (const a of m.attachments) texts.push(a.filename ?? "",a.linkedFilename ?? "",a.originalPath ?? "");
     }
     for (const p of doc.participants) texts.push(p.displayName, p.sourceName);
     for (const t of texts) {
@@ -246,6 +246,7 @@ export function redactDocument(doc: ChatDocument, rules: RedactionRules): Redact
       if (remove) {
         attachmentsRemoved += 1;
         if (a.filename) removedFiles.push(a.filename);
+        if (a.linkedFilename) removedFiles.push(a.linkedFilename);
         if (a.originalPath) removedFiles.push(a.originalPath);
         return {
           id,

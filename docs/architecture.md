@@ -24,7 +24,7 @@ engine to be unit-tested in plain Node.
 
 ## Domain model
 
-`ChatDocument` (schema v2) is the single normalized shape read by the UI and by
+`ChatDocument` (schema v3) is the single normalized shape read by the UI and by
 every export format:
 
 - `participants[]` — id, display name, source name, first-seen sequence, count
@@ -60,7 +60,7 @@ parser. The viewing device, file name and clock never establish export origin. O
 
 The parser retains decoded lines, unparsed blocks and separators in a session-only weak map keyed by the original document. A redacted copy has no access to these lines. Corrections rebuild just the affected entry from those lines and check each message ID and source range before replacing the document and its index. No second ZIP inspection is needed. An unexpected boundary change keeps the previous document intact.
 
-Saved sources retain their original file. Applied review settings are stored in the same IndexedDB transaction on save, scoped to the source ID and entry path. A later correction updates only the matching saved slot. Each saved mark has its source range checked on restore. Older marks without anchors or with changed boundaries are held for explicit review. The normalized v1 migration and v2 fields are documented in [the schema reference](export-schema.md).
+Saved sources retain their original file. Applied review settings are stored in the same IndexedDB transaction on save, scoped to the source ID and entry path. A later correction updates only the matching saved slot. Each saved mark has its source range checked on restore. Older marks without anchors or with changed boundaries are held for explicit review. The migration of normalized v1 and v2 documents and the v3 fields are documented in [the schema reference](export-schema.md).
 
 ### Integrity and health
 
@@ -100,21 +100,13 @@ Opening, selecting and re-parsing never write a new file to the saved slot. A sa
 
 ## Media lifecycle
 
-Message objects hold attachment metadata and an `entryId` only — never a buffer.
+The matching index belongs to a single inventory. Nested ZIPs have independent path and name maps. Matching starts after parsing identifies the actual transcript folders. See the [association rules](parser-specification.md#7-association).
 
-```
-ResourceRegistry (core/resources.ts)
-  zips:        containerPath -> JSZip instance
-  urls:        entryId -> { objectUrl, size }
-  dataUrls:    entryId -> base64 (export embedding, size-capped)
-  getBlob / getObjectUrl / getDataUrl / revokeEntry / revokeAll
-```
+Messages hold identifiers and metadata. `ResourceRegistry` owns the ZIPs and loose files. The reader and gallery request previews near the viewport with a 180 px margin. Two preview jobs can run at once. Consumers of the same entry and preview mode share a reference-counted URL. Large gallery previews use a canvas with a maximum dimension of 360 pixels when supported. The full viewer and original downloads use the source bytes.
 
-Bytes are decompressed the first time a block scrolls near the viewport
-(`useLazyObjectUrl` uses an IntersectionObserver with a 600px margin), cached,
-and released by `revokeAll()` when the session is cleared. Settings shows live
-counters for object URLs, bytes held and files extracted, so the cost of a
-session is visible rather than hidden.
+Closing a player pauses it, clears its source and releases its preview. Leaving the viewport releases a thumbnail once its last consumer disappears. Work finishing after removal discards its result. Export data URLs are size-capped and have no persistent cache.
+
+`mediaLinks.ts` changes only the selected reference and refreshes its search entry. The original transcript remains accessible from the updated document. Removing a source, clearing the tab or replacing companion files drops session-only files. Health reports aggregate the union of links across conversations. The separate counts-only download uses fixed labels and numeric totals.
 
 Inventory keeps a 32-byte prefix and pauses the stream. JSZip can produce a larger first chunk internally. Each file reserves its expanded size in the shared tree budget, counting nested containers and their contents. Read operations reject chunks beyond the file reservation or the caller’s smaller limit. Later media reads use the same bound. Blocked files stay out of the candidate pools. Browser allocations, ZIP metadata and parser objects need additional memory.
 

@@ -185,7 +185,8 @@ describe("review and saved-source compatibility", () => {
     expect(doc.messages.map(m => m.senderName)).toEqual(["Ana",...(group ? [undefined] : []),"Sam","Ana",...(media==="selected" ? ["Sam"] : [])]);
     expect(doc.messages[0].timestampIso).toBe(iphone ? "2025-03-14T14:00:15" : "2025-03-14T14:00:00");
     expect(doc.importSummary.attachmentsMatched).toBe(media === "none" ? 0 : 1);
-    expect(doc.importSummary.attachmentsMissing).toBe(media === "included" ? 0 : 1);
+    expect(doc.importSummary.attachmentsMissing).toBe(0);
+    expect(doc.importSummary.attachmentsOmitted).toBe(media === "included" ? 0 : 1);
   });
 
   it("keeps a synthetic text-only Web ZIP partial after save, date correction and reload", async () => {
@@ -231,7 +232,7 @@ describe("review and saved-source compatibility", () => {
     const old = { ...state().conversations[0], schemaVersion:1, messages:state().conversations[0].messages.map(m =>
       ({...m,timestampIso:"2025-03-04T21:03:00",timestampMs:123})) };
     const next = migrateChatDocument(old);
-    expect(next.schemaVersion).toBe(2);
+    expect(next.schemaVersion).toBe(3);
     expect(next.messages[0]).toMatchObject({dateState:"uncertain",timestampIso:undefined,timestampMs:undefined});
     expect(old.messages[0].timestampMs).toBe(123);
   });

@@ -37,7 +37,7 @@ system-event rules, timestamp resolution, attachment recognition.
 
 ## Normalization mapping
 
-| Parsed record | `ChatDocument` schema v2 |
+| Parsed record | `ChatDocument` schema v3 |
 | --- | --- |
 | header timestamp text | `rawTimestamp` (unchanged), `timestampIso` (wall clock, no timezone), `timestampPrecision` |
 | sender token | `senderName`, `senderId` (local id), participant list |
@@ -50,8 +50,7 @@ system-event rules, timestamp resolution, attachment recognition.
 
 - A line that matches no boundary pattern and has no open record is counted in
   `skippedLines` with a diagnostic; it is never dropped silently.
-- An attachment whose file is absent is `missing`; two candidates are `ambiguous`;
-  an unrecognized type is `unsupported`. Nothing is substituted or guessed.
+- Unnamed omissions are `omitted`. Named files absent from the current source are `missing`. Multiple candidates remain `ambiguous`. A linked file can be `unsupported` for preview. A user can explicitly choose or undo a link.
 - Explicit edit and deletion markers keep their wording. Reactions, quoted replies and polls are not represented as structure: they
   appear as ordinary text exactly as the export wrote them.
 - Time zones are not recorded by the export and are never invented.

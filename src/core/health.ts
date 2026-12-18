@@ -1,3 +1,4 @@
+import { archiveUsage } from "./associate";
 /**
  * Archive Health Report.
  *
@@ -62,6 +63,11 @@ export interface ArchiveHealthReport {
     candidateFiles: number;
     byCategory: Record<string, number>;
     referencedMatched: number;
+    referencedOmitted: number;
+    linked: number;
+    linkedByUser: number;
+    pendingFiles: number;
+    usedFiles: number;
     referencedMissing: number;
     referencedAmbiguous: number;
     referencedUnsupported: number;
@@ -112,9 +118,12 @@ export function buildHealthReport(result: ImportResult, now: Date = new Date()):
   const corruption = inventory.violations.filter((v) => /could not be opened|central directory/i.test(v));
   for (const c of corruption) problems.push(c);
 
-  let matched = 0, missing = 0, ambiguous = 0, unsupported = 0;
+  const usage = archiveUsage(inventory,result.conversations);
+  let matched = 0, missing = 0, ambiguous = 0, unsupported = 0, omitted = 0, manual = 0;
   for (const doc of result.conversations) {
     matched += doc.importSummary.attachmentsMatched;
+    omitted += doc.importSummary.attachmentsOmitted;
+    manual += doc.importSummary.attachmentsManual;
     missing += doc.importSummary.attachmentsMissing;
     ambiguous += doc.importSummary.attachmentsAmbiguous;
     unsupported += doc.importSummary.attachmentsUnsupported;
@@ -124,7 +133,7 @@ export function buildHealthReport(result: ImportResult, now: Date = new Date()):
   }
   if (missing > 0) warnings.push(`${missing} referenced attachment(s) are missing from the archive`);
   if (ambiguous > 0) warnings.push(`${ambiguous} attachment reference(s) are ambiguous`);
-  if (unsupported > 0) warnings.push(`${unsupported} attachment(s) are unsupported`);
+  if (unsupported > 0) warnings.push(`${unsupported} linked attachment(s) have no preview`);
   if (result.unmatchedMedia.length > 0) warnings.push(`${result.unmatchedMedia.length} media file(s) are not referenced by any conversation`);
   if (inventory.flags.includes("signature-mismatch")) warnings.push("File signature disagrees with the extension for at least one entry");
   if (inventory.flags.includes("active-content")) warnings.push("Active content (HTML/script/SVG) is present; it is never rendered");
@@ -186,6 +195,8 @@ export function buildHealthReport(result: ImportResult, now: Date = new Date()):
       candidateFiles: inventory.mediaEntries.length,
       byCategory,
       referencedMatched: matched,
+      referencedOmitted: omitted, linked: matched+unsupported, linkedByUser: manual,
+      pendingFiles: usage.candidates.length, usedFiles: usage.used,
       referencedMissing: missing,
       referencedAmbiguous: ambiguous,
       referencedUnsupported: unsupported,
@@ -224,7 +235,7 @@ export function buildFailureReport(
     statusReasons: [`${failure.title}: ${failure.message}`],
     archive: { name: file.name, sizeBytes: file.size, sha256: integrity.sha256, sha256Unavailable: integrity.unavailableReason },
     conversations: [],
-    media: { candidateFiles: 0, byCategory: {}, referencedMatched: 0, referencedMissing: 0, referencedAmbiguous: 0, referencedUnsupported: 0, unreferenced: 0 },
+    media: { candidateFiles: 0, byCategory: {}, referencedMatched: 0, referencedOmitted: 0, linked: 0, linkedByUser: 0, pendingFiles: 0, usedFiles: 0, referencedMissing: 0, referencedAmbiguous: 0, referencedUnsupported: 0, unreferenced: 0 },
     duplicates: { probableDuplicateContentGroups: [], duplicateNameCount: 0, identityRule: "not evaluated" },
     safety: { flags: [], violations: [], limits: {}, corruptionIndicators: failure.code === "corrupt-archive" || failure.code === "not-a-zip" ? [failure.message] : [] },
     files: [],
@@ -253,6 +264,7 @@ export function healthReportToText(report: ArchiveHealthReport): string {
     lines.push(`Conversation: ${c.title} [${c.sourceFile}]`, `  platform ${c.platform} (${c.platformConfidence}), date ${c.dateConvention} (${c.dateConventionConfidence}${c.dateConventionAmbiguous ? ", AMBIGUOUS" : ""}), encoding ${c.encoding}`, `  records ${c.recordCount}, system events ${c.systemEventCount}, skipped lines ${c.skippedLines}`);
   }
   const m = report.media;
+  lines.push("", `Linked references: ${m.linked}, including ${m.linkedByUser} user links. Omitted: ${m.referencedOmitted}. Distinct files used: ${m.usedFiles}, pending: ${m.pendingFiles}.`);
   lines.push("", `Media files: ${m.candidateFiles}; matched ${m.referencedMatched}, missing ${m.referencedMissing}, ambiguous ${m.referencedAmbiguous}, unsupported ${m.referencedUnsupported}, unreferenced ${m.unreferenced}`);
   lines.push(`Probable duplicate groups: ${report.duplicates.probableDuplicateContentGroups.length}`);
   lines.push(`Safety flags: ${report.safety.flags.join(", ") || "none"}`);

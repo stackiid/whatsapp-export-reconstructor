@@ -122,7 +122,7 @@ test.describe("import to export workflow", () => {
     await expect(page.getByText("Morning").first()).toBeVisible();
   });
 
-  test("filters by participant and by missing media", async ({ page }) => {
+  test("filters by participant and by omitted media", async ({ page }) => {
     await importFixture(page);
     await page.getByRole("button", { name: /^Trip group/ }).click();
     await page.getByRole("button", { name: /Search this conversation/i }).click();
@@ -133,7 +133,7 @@ test.describe("import to export workflow", () => {
     await expect(page.getByText(/2 result/)).toBeVisible();
     await page.getByRole("button", { name: /Search filters/i }).click();
     await filters.getByRole("button", { name: "Reset" }).click();
-    await filters.getByRole("button", { name: "Media missing" }).click();
+    await filters.getByRole("button", { name: "Media omitted" }).click();
     await filters.getByRole("button", { name: "Show results" }).click();
     await expect(page.getByText(/1 result/)).toBeVisible();
   });
@@ -170,7 +170,7 @@ test.describe("import to export workflow", () => {
     expect(json.suggestedFilename()).toMatch(/\.json$/);
     const data = JSON.parse(await readFile(await json.path(), "utf8"));
     expect(data.messages).toHaveLength(9);
-    expect(data.conversation.importSummary).toMatchObject({ attachmentsMatched: 4, attachmentsMissing: 1 });
+    expect(data.conversation.importSummary).toMatchObject({ attachmentsMatched: 4, attachmentsMissing: 0, attachmentsOmitted: 1 });
   });
 
   test("exports the conversation ZIP and the documented image-based PDF", async ({ page }) => {

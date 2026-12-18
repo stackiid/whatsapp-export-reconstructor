@@ -291,6 +291,7 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
               <tr className="text-[var(--text-3)]">
                 <th scope="col" className="py-1 pr-3 font-semibold">Category</th>
                 <th scope="col" className="py-1 text-right font-semibold">Matched</th>
+                <th scope="col" className="py-1 text-right font-semibold">Omitted</th>
                 <th scope="col" className="py-1 text-right font-semibold">Missing</th>
                 <th scope="col" className="py-1 text-right font-semibold">Ambiguous</th>
                 <th scope="col" className="py-1 text-right font-semibold">Unsupported</th>
@@ -301,6 +302,7 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
                 <tr key={r.category} className="border-t border-[var(--line)]">
                   <th scope="row" className="py-1.5 pr-3 font-normal capitalize">{r.category}</th>
                   <td className="py-1.5 text-right tabular-nums">{nf.format(r.matched)}</td>
+                  <td className="py-1.5 text-right tabular-nums">{nf.format(r.omitted)}</td>
                   <td className={cn("py-1.5 text-right tabular-nums", r.missing > 0 && "text-[var(--warn)]")}>{nf.format(r.missing)}</td>
                   <td className="py-1.5 text-right tabular-nums">{nf.format(r.ambiguous)}</td>
                   <td className="py-1.5 text-right tabular-nums">{nf.format(r.unsupported)}</td>
@@ -309,7 +311,7 @@ export function AnalyticsReport({ result, showGroup }: { result: AnalyticsResult
             </tbody>
           </table>
           <p className="mt-2 text-[12px] text-[var(--text-3)]">
-            Known size of matched files: {formatBytes(result.media.knownBytes)} across {nf.format(result.media.knownBytesFileCount)} file(s) whose size is recorded in the archive.
+            Known size of linked files: {formatBytes(result.media.knownBytes)} across {nf.format(result.media.knownBytesFileCount)} file(s) whose size is known.
           </p>
         </div>
       </section>

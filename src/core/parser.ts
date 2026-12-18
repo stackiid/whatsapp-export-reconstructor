@@ -39,13 +39,13 @@ const MEDIA_EXT =
 
 // Every pattern below is bounded so a hostile or accidental very long line cannot cause quadratic backtracking.
 const ATTACHED_RE = /<attached:[ \t]{0,8}([^>\n]{1,255}?)[ \t]{0,8}>/gi;
-const NAME_CHARS = String.raw`[\p{L}\p{N}_\-.()\[\]{}+&%$#@!~^ ]`;
+const NAME_CHARS = String.raw`[\p{L}\p{N}_\-.()\[\]{}+&%$#@!~^/\\ ]`;
 const FILE_ATTACHED_RE = new RegExp(
   // Start only at the beginning of a word and allow at most 255 characters, which keeps matching linear in the line length.
-  String.raw`(?<![\p{L}\p{N}_\-.()\[\]{}+&%$#@!~^])(${NAME_CHARS}{1,255}?\.(?:${MEDIA_EXT}))[ \t]{0,8}\(file attached\)`,
+  String.raw`(?<![\p{L}\p{N}_\-.()\[\]{}+&%$#@!~^/\\])(${NAME_CHARS}{1,255}?\.(?:${MEDIA_EXT}))[ \t]{0,8}\(file attached\)`,
   "giu",
 );
-const BARE_FILE_RE = new RegExp(String.raw`^([A-Za-z0-9_\-.()\[\]+ ]{1,160}\.(?:${MEDIA_EXT}))$`, "i");
+const BARE_FILE_RE = new RegExp(String.raw`^([A-Za-z0-9_\-.()\[\]+/\\ ]{1,160}\.(?:${MEDIA_EXT}))$`, "i");
 const OMITTED_RE = /^(<\s*)?(media|image|video|audio|voice note|voice message|sticker|gif|document|contact card|contact|live location|location)\s+omitted(?:\s*>)?\.?(?=$|\s)/i;
 
 interface SystemRule {
@@ -163,7 +163,7 @@ export function extractAttachments(rawBody: string): AttachmentExtraction {
       markers.push(omitted[0].trim());
       attachments.push({
         category,
-        status: "missing",
+        status: "omitted",
         statusReason: `Export says "${word} omitted": the file is not named, so no archive file can be matched without guessing`,
         source: "omitted-marker",
         impliedType: type,
@@ -222,6 +222,14 @@ export interface SourceReview {
 // Original source stays outside serializable documents, exports and redacted copies.
 const sources = new WeakMap<ChatDocument, SourceReview>();
 export function sourceReview(doc: ChatDocument) { return sources.get(doc); }
+
+/** Only a local link change carries over access to original lines. Export copies never do. */
+export function withMediaUpdate(doc: ChatDocument, messages: ChatMessage[]): ChatDocument {
+  const next = { ...doc, messages, importSummary: { ...doc.importSummary } };
+  const review = sources.get(doc);
+  if (review) sources.set(next,review);
+  return next;
+}
 
 export interface ParseResult {
   review: SourceReview;
@@ -588,6 +596,9 @@ export function buildChatDocument(
     firstTimestampIso: parse.firstTimestampIso,
     lastTimestampIso: parse.lastTimestampIso,
     importSummary: {
+      attachmentsLinked: summaryFields.attachmentsMatched + summaryFields.attachmentsUnsupported,
+      attachmentsOmitted: parse.messages.reduce((n,m) => n + m.attachments.filter(a => a.status === "omitted").length, 0),
+      attachmentsManual: 0, pendingCandidateCount: 0,
       ...summaryFields,
       skippedLines: parse.unparsed.reduce((n,r) => n + r.sourceLineEnd - r.sourceLineStart + 1, 0),
       separatorLines: parse.review.separators.reduce((n,r) => n + r.sourceLineEnd - r.sourceLineStart + 1, 0),

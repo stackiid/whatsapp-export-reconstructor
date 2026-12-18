@@ -171,7 +171,7 @@ export default function Conversation() {
     const items: ViewerItem[] = [];
     for (const message of doc.messages) {
       for (const attachment of message.attachments) {
-        if (attachment.status === "missing") continue;
+        if (!attachment.entryId) continue;
         items.push({ attachment, entry: attachment.entryId ? entriesById.get(attachment.entryId) : undefined, messageId: message.id });
       }
     }
@@ -230,7 +230,7 @@ export default function Conversation() {
               <span className="block truncate text-[14px] font-semibold leading-tight">{doc.title}</span>
               <span className="block truncate text-[12px] text-[var(--text-3)]">
                 {doc.kind === "group" ? `${doc.participants.length} participants` : doc.participants.map((p) => p.displayName).join(", ").slice(0, 46) || "participants unknown"}
-                {doc.importSummary.attachmentsMatched > 0 ? ` · ${doc.importSummary.attachmentsMatched} media` : ""}
+                {doc.importSummary.attachmentsLinked > 0 ? ` · ${doc.importSummary.attachmentsLinked} media` : ""}
               </span>
             </span>
           </button>
@@ -390,22 +390,21 @@ export default function Conversation() {
               </Callout>
             </div>
           ) : null}
-          <div className="h-24" />
         </div>
       </div>
 
       {/* ------------------------------------------------------- jump / select */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-end px-4">
-        <div className="pointer-events-auto flex flex-col items-end gap-2">
+      <div className="flex-none border-t border-[var(--line)] bg-[var(--surface)]" role="group" aria-label="Conversation controls">
+        <div className="mx-auto flex max-w-[1120px] items-center justify-evenly sm:justify-end sm:gap-3 sm:px-3">
           {markedCount > 0 ? (
-            <button type="button" className="btn btn-sm btn-outline shadow-[var(--shadow-2)]" onClick={() => setMarkedSheet(true)}>
+            <button type="button" className="min-h-11 px-1 text-[12px] font-semibold text-[var(--brand)] sm:px-3 sm:text-[14px]" onClick={() => setMarkedSheet(true)}>
               Marked ({markedCount})
             </button>
           ) : null}
-          <div className="flex gap-2">
+          <div className="contents">
             <button
               type="button"
-              className="btn btn-sm btn-outline shadow-[var(--shadow-2)]"
+              className="min-h-11 px-1 text-[12px] font-semibold text-[var(--brand)] sm:px-3 sm:text-[14px]"
               onClick={() => {
                 setLimit(CHUNK);
                 scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -415,7 +414,7 @@ export default function Conversation() {
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-outline shadow-[var(--shadow-2)]"
+              className="min-h-11 px-1 text-[12px] font-semibold text-[var(--brand)] sm:px-3 sm:text-[14px]"
               onClick={() => {
                 setLimit(messages.length);
                 requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }));
@@ -425,7 +424,7 @@ export default function Conversation() {
             </button>
           </div>
           {!selectMode ? (
-            <button type="button" className="btn btn-sm btn-outline shadow-[var(--shadow-2)]" onClick={toggleSelectMode}>
+            <button type="button" className="min-h-11 px-1 text-[12px] font-semibold text-[var(--brand)] sm:px-3 sm:text-[14px]" onClick={toggleSelectMode}>
               Select messages
             </button>
           ) : null}
@@ -595,7 +594,8 @@ export default function Conversation() {
             <Tile label="Records" value={messages.length.toLocaleString()} />
             <Tile label="System events" value={doc.importSummary.systemEventCount.toLocaleString()} />
             <Tile label="Multiline" value={doc.importSummary.multilineCount.toLocaleString()} />
-            <Tile label="Media matched" value={doc.importSummary.attachmentsMatched.toLocaleString()} tone="ok" />
+            <Tile label="Media linked" value={doc.importSummary.attachmentsLinked.toLocaleString()} tone="ok" />
+            <Tile label="Omitted by export" value={doc.importSummary.attachmentsOmitted.toLocaleString()} tone="muted" />
             <Tile label="Media missing" value={doc.importSummary.attachmentsMissing.toLocaleString()} tone={doc.importSummary.attachmentsMissing ? "warn" : "muted"} />
             <Tile label="Ambiguous" value={doc.importSummary.attachmentsAmbiguous.toLocaleString()} tone={doc.importSummary.attachmentsAmbiguous ? "warn" : "muted"} />
             <Tile label="Unsupported" value={doc.importSummary.attachmentsUnsupported.toLocaleString()} tone={doc.importSummary.attachmentsUnsupported ? "warn" : "muted"} />

@@ -1,3 +1,4 @@
+import { linkLabel } from "../associate";
 /**
  * CSV export.
  *
@@ -63,7 +64,7 @@ export function toCsv(doc: ChatDocument, messages: ChatMessage[], options: CsvOp
         text(m.body),
         csvField(atts.length),
         text(atts.map((a) => a.filename).filter(Boolean).join(" | ")),
-        csvField(atts.map((a) => `${a.category}:${a.status}${a.status === "ambiguous" && a.candidateEntryIds?.length ? ` (${a.candidateEntryIds.length} candidates)` : ""}`).join(" | ")),
+        csvField(atts.map((a) => `${a.category}:${a.status}${linkLabel(a) ? ` · ${linkLabel(a)} · ${a.linkedFilename ?? ""}` : ""}${a.status === "ambiguous" && a.candidateEntryIds?.length ? ` (${a.candidateEntryIds.length} candidates)` : ""}`).join(" | ")),
         csvField(m.sourceLineStart),
         csvField(m.sourceLineEnd),
       ].join(","),

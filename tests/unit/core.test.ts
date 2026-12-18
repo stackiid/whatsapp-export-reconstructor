@@ -272,10 +272,10 @@ describe("attachment reference extraction", () => {
     expect(extractAttachments("\u200eSTI-20240513-WA0005.webp (file attached)").attachments[0].category).toBe("sticker");
   });
 
-  it("reports omitted media as missing without guessing a file", () => {
+  it("identifies omitted media without guessing a file", () => {
     const result = extractAttachments("\u200e<Media omitted>");
     expect(result.attachments).toHaveLength(1);
-    expect(result.attachments[0].status).toBe("missing");
+    expect(result.attachments[0].status).toBe("omitted");
     expect(result.attachments[0].source).toBe("omitted-marker");
     expect(result.attachments[0].filename).toBeUndefined();
   });
@@ -380,7 +380,7 @@ describe("conversation reconstruction (iOS direct sample)", () => {
   it("resolves <attached:> references and omitted markers", () => {
     expect(result.messages[1].attachments[0].filename).toBe("report-final.pdf");
     expect(result.messages[1].type).toBe("document");
-    expect(result.messages[2].attachments[0].status).toBe("missing");
+    expect(result.messages[2].attachments[0].status).toBe("omitted");
     expect(result.messages[2].type).toBe("image");
   });
 
@@ -404,7 +404,7 @@ describe("conversation reconstruction (dash format, no media)", () => {
   it("parses the dash variant and flags deleted-message markers as events", () => {
     expect(result.stats.messageCount).toBe(3);
     expect(result.messages[2].isSystemEvent).toBe(true);
-    expect(result.messages[1].attachments[0].status).toBe("missing");
+    expect(result.messages[1].attachments[0].status).toBe("omitted");
   });
 });
 
@@ -534,7 +534,7 @@ describe("archive inspection and safety limits", () => {
 /* ----------------------------------------------------------- association */
 
 describe("media association", () => {
-  it("matches named files by evidence and leaves omitted media missing", async () => {
+  it("matches named files by evidence and counts omitted media separately", async () => {
     const { zipBytes } = await buildTestArchive();
     const { inventory } = await inspectArchive(asFile(zipBytes, "Chats-sample.zip"));
     const parsed = parse(ANDROID_GROUP_SAMPLE, "Trip _chat.txt");
@@ -552,7 +552,8 @@ describe("media association", () => {
 
     const result = associateMedia(doc, inventory);
     expect(result.matched).toBe(4);
-    expect(result.missing).toBe(1);
+    expect(result.missing).toBe(0);
+    expect(result.omitted).toBe(1);
     expect(result.ambiguous).toBe(0);
 
     const photo = doc.messages[1].attachments[0];
@@ -561,7 +562,7 @@ describe("media association", () => {
     expect(photo.size).toBeGreaterThan(0);
 
     const omitted = doc.messages[3].attachments[0];
-    expect(omitted.status).toBe("missing");
+    expect(omitted.status).toBe("omitted");
     expect(omitted.entryId).toBeUndefined();
   });
 
@@ -663,7 +664,8 @@ describe("search index", () => {
     expect(searchIndex(index, parsed.messages, { ...EMPTY_FILTERS, participantIds: [bob.id] }).hits).toHaveLength(3);
     expect(searchIndex(index, parsed.messages, { ...EMPTY_FILTERS, types: ["sticker"] }).hits).toHaveLength(1);
     // No association pass has run here, so every referenced file is still "missing".
-    expect(searchIndex(index, parsed.messages, { ...EMPTY_FILTERS, mediaState: "missing-media" }).hits).toHaveLength(5);
+    expect(searchIndex(index, parsed.messages, { ...EMPTY_FILTERS, mediaState: "missing-media" }).hits).toHaveLength(4);
+    expect(searchIndex(index, parsed.messages, { ...EMPTY_FILTERS, mediaState: "omitted-media" }).hits).toHaveLength(1);
     expect(searchIndex(index, parsed.messages, { ...EMPTY_FILTERS, mediaState: "with-media" }).hits).toHaveLength(0);
   });
 
@@ -713,7 +715,7 @@ describe("export serializers", () => {
     expect(text).toContain("[12/05/2024, 09:41:22]");
     expect(text).toContain("Alice Nakamura:");
     expect(text).toContain("[image:missing IMG-20240512-WA0001.jpg]");
-    expect(text).toContain("[other:missing]");
+    expect(text).toContain("[other:omitted]");
     expect(text.indexOf("Morning")).toBeLessThan(text.indexOf("Meet at 12:30 tomorrow"));
     expect(text).not.toContain("]]");
   });
@@ -724,7 +726,7 @@ describe("export serializers", () => {
       conversation: { detection: { platformEvidence: string[] } };
       messages: { sourceLines: number[] }[];
     };
-    expect(json.schemaVersion).toBe(2);
+    expect(json.schemaVersion).toBe(3);
     expect(json.messages).toHaveLength(9);
     expect(json.messages[2].sourceLines).toEqual([3, 5]);
     expect(json.conversation.detection.platformEvidence.length).toBeGreaterThan(0);

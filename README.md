@@ -6,7 +6,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Phase 3 is ready for review.** See the [transcript fidelity report](docs/reports/phase-03-transcript.md). The parser and browser tests use synthetic exports. Real-device verification and public deployment are pending.
+**Phase 4 is ready for review.** See the [attachment review report](docs/reports/phase-04-media.md). The parser and browser tests use synthetic exports. Real-device verification and public deployment are pending.
 
 ---
 
@@ -19,11 +19,11 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | Detection | Clock, calendar order, encoding, media and format evidence. Export origin stays unknown until you identify Android, iPhone or Web. |
 | Overrides | Apply export origin, date order and partial-history status to one source entry. Uncertain dates stay out of date filters and totals. |
 | Reconstruction | Multiline bodies, sender names, system events, group events with actors, attachment references |
-| Media | Images, GIF, video, audio/voice notes, stickers, documents — matched only when the export names the file |
-| Missing media | Reported as `missing`, `ambiguous` or `unsupported`; never guessed or substituted |
+| Media | Photos, GIFs, stickers, voice notes, audio, video and documents. Automatic matching uses a path or a unique filename within the source. |
+| Missing media | Omitted, missing and ambiguous items have separate states. A file can remain linked even when its preview is unsupported. |
 | Search | Unicode- and case-insensitive, quoted phrases, filters by participant / date range / type / media state |
 | Views | WhatsApp-faithful and Modern presentations, light and dark themes, same normalized data |
-| Gallery | Category tabs with real counts, plus separate missing and unreferenced sections |
+| Gallery | Compare candidates, link or undo a file, inspect unused files, download originals or save a counts-only summary. |
 | Export | SVG, PNG, PDF, self-contained HTML, JSON, TXT, CSV, a ZIP bundle with the original media bytes, and a documentation bundle (numbered transcript, processing record, SHA-256 manifest) |
 | Redaction | Optional, applied to a copy: participant names, phone numbers, emails, chosen records, a date range, chosen attachments, source file names; output is re-scanned before download |
 | Analytics | Deterministic counts with stated limits; every chart has a table alternative |
@@ -72,8 +72,10 @@ See [testing](docs/testing.md) for paths, environment options and what each chec
 2. Choose **Import WhatsApp Chat** or drop ZIP or TXT files onto the landing page. A renamed TXT needs recognizable timestamp headers. Use **Choose companion files** in the reader to select photos, voice notes and documents together for one transcript. New selections replace its companion set.
 3. **Cancel this file** stops just the current input in a batch. Use **Retry** on that row or **Try again** on a single failure. Successful chats stay open.
 4. Read in source order. Open **Message actions → Original text** to inspect the lines behind a message. **Review transcript** or **Detection & inventory** opens date comparisons and unparsed blocks. Choose a date convention only if known. Mark partial exports and choose **Apply to this transcript**. Use **Settings → Open another ZIP or TXT** to add another source.
-5. **Save on this device** stores one source in this browser. A ZIP includes its media. A saved TXT reopens by itself, so select its files again after reload. **Replace saved copy** asks for confirmation. **Open saved copy** restores it.
-6. **Remove** closes a source and removes its saved copy if it owns the slot. **Delete saved copy** leaves the open conversation in memory. **Settings → Clear all data** closes all chats and deletes local app data. Original files and previous downloads remain untouched.
+5. In **Media → Review**, compare the paths and thumbnails of files with the same name. You can also open **Compare files** from a message. **Choose from device** links a separately saved file. **Your links → Undo link** restores automatic matching. These choices stay in the tab until removal, a reload or replacement of the companion files.
+6. **Media → Counts → Download counts only** saves anonymous totals for the current archive. The full health report includes filenames, paths and conversation titles. Check it before sharing.
+7. **Save on this device** stores one source in this browser. A ZIP includes its media. A saved TXT reopens by itself, so select its files again after reload. **Replace saved copy** asks for confirmation. **Open saved copy** restores it.
+8. **Remove** closes a source and removes its saved copy if it owns the slot. **Delete saved copy** leaves the open conversation in memory. **Settings → Clear all data** closes all chats and deletes local app data. Original files and previous downloads remain untouched.
 
 ---
 
@@ -91,7 +93,8 @@ src/
     review.ts      scoped reparse, saved settings and mark reconciliation
     parser.ts      staged WhatsApp reconstruction, system events, attachments, diagnostics
     whatsapp.ts    WhatsApp-only filename recognition and parsing entry point
-    associate.ts   evidence-based media association
+    associate.ts   source-scoped matching and archive counts
+    mediaLinks.ts  session links, undo and counts-only diagnostics
     resources.ts   lazy Blob/object-URL registry with revocation
     search.ts      index, phrase search, filters, day buckets
     source.ts      size preflight, shared source bytes and companion inventory
@@ -112,6 +115,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
+- [Phase 4 media matching and preview tests](docs/reports/phase-04-media.md)
 - [Phase 3 transcript verification](docs/reports/phase-03-transcript.md) and [private comparison guide](docs/private-comparison.md)
 - [Phase 2 import and storage report](docs/reports/phase-02-import.md)
 - [Phase 1 report and regression table](docs/reports/phase-01-baseline.md)

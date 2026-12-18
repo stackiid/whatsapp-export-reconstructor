@@ -1,6 +1,6 @@
 # Export schema reference
 
-## JSON (`schemaVersion` 2)
+## JSON (`schemaVersion` 3)
 
 Top level: `schemaVersion`, `generator`, `export`, `conversation`, `messages`.
 
@@ -11,10 +11,24 @@ Top level: `schemaVersion`, `generator`, `export`, `conversation`, `messages`.
 | `export` | `title`, `header`, `recordCount`, `schemaNote` for this export |
 | `conversation` | `id`, `title`, `kind`, `sourcePlatform`, `historyScope`, `dateConvention`, first/last timestamp, `participants`, `detection` (with evidence strings) and `importSummary` (counts, encoding, diagnostics, source path) |
 | `messages[]` | `id`, `sequence`, `rawTimestamp` (written clock without boundary brackets, dash or directional controls), `dateState`, `marker`, `timestampIso` (wall clock, no timezone), `timestampPrecision`, `senderId`, `senderName`, `systemActor`, `type`, `body`, `isSystemEvent`, `sourceLines`, `diagnostics`, `attachments[]` |
-| `attachments[]` | `id`, `filename`, `originalPath`, `mimeType`, `category`, `status` (matched, missing, ambiguous, unsupported), `statusReason`, `size` |
+| `attachments[]` | `id`, `filename`, `source`, `linked`, `linkedFilename`, `linkMethod`, `preview`, `userLinked`, `originalPath`, `mimeType`, `category`, `status`, `statusReason`, `candidateEntryIds`, `size` |
 
 Provenance is `conversation.importSummary` and `conversation.detection`. Per-record
 problems are in `messages[].diagnostics`. JSON is never filtered by media category.
+
+### Changes in schema 3
+
+| Question | How to read the fields |
+| --- | --- |
+| What was written? | `filename` keeps the reference as written, or null for an omission. `source` is `explicit`, `inferred` or `omitted-marker`. |
+| Which file was used? | `linked` is independent of playback. `linkedFilename` gives the selected file name. `originalPath` gives its logical path, or the selected basename for a device file. |
+| Who chose it? | `linkMethod` can be `path`, `filename`, `manual`, `external` or null. `userLinked` is true for manual and external choices. |
+| Is a preview possible? | `preview` is `on-demand`, `unsupported` or null. On-demand decoding can still fail. |
+| Why is nothing displayed? | `omitted` means the export gave an omission marker. `missing` means a named file was absent. `ambiguous` means multiple eligible candidates remain. `unsupported` with a link retains the original file. A removed attachment in a redacted copy has no link and a removal reason. |
+
+`attachmentsLinked` includes linked items without a preview. `attachmentsManual` counts user choices. `attachmentsOmitted` separates omissions from `attachmentsMissing`. `pendingCandidateCount` counts distinct unresolved files in that chat. Import summary counts describe the source chat even when an export is filtered or redacted.
+
+The internal migration accepts normalized versions 1 and 2. It preserves known associations and identifies omission markers without guessing a replacement. Saved source files are reparsed. Session links are excluded from saved sources.
 
 ### Changes in schema 2
 
@@ -29,7 +43,7 @@ problems are in `messages[].diagnostics`. JSON is never filtered by media catego
 `conversation_local_id`, `message_local_id`, `sequence` (1-based), `timestamp_as_written`,
 `timestamp_wallclock_iso`, `sender`, `message_type`, `is_system_event`, `body`,
 `attachment_count`, `attachment_filenames` (joined with ` | `), `attachment_statuses`
-(`category:status`, joined with ` | `), `source_line_start`, `source_line_end`.
+(`category:status` with a user label and chosen name where applicable, joined with ` | `), `source_line_start`, `source_line_end`.
 
 Rules: UTF-8 with BOM, CRLF row terminators, fields containing `"`, `,`, CR or LF are
 quoted and quotes doubled. Text columns (`timestamp_as_written`, `sender`, `body`,

@@ -52,6 +52,7 @@ export async function reparseSource(doc: ChatDocument, change: PerSourceOverride
       throw new Error(`Record ${i+1} changed from ${range(a)} to ${range(b)}. Kept the original records and marks. Review the source before reimporting.`);
     }
     b.attachments = a.attachments;
+    b.type = a.type;
   }
   return next;
 }

@@ -32,6 +32,7 @@ export interface ParticipantRow {
 export interface MediaRow {
   category: AttachmentCategory;
   matched: number;
+  omitted: number;
   missing: number;
   ambiguous: number;
   unsupported: number;
@@ -73,10 +74,11 @@ export interface AnalyticsResult {
   media: {
     byCategory: MediaRow[];
     totalMissing: number;
+    totalOmitted: number;
     totalUnsupported: number;
     totalAmbiguous: number;
     knownBytes: number;
-    /** Number of matched attachments whose size is known and included in knownBytes. */
+    /** Number of linked attachments whose size is known and included in knownBytes. */
     knownBytesFileCount: number;
   };
   group: {
@@ -112,7 +114,7 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
   const monthCounts = new Map<string, number>();
   const weekdayCounts = Array.from({ length: 7 }, () => 0);
   const hourCounts = Array.from({ length: 24 }, () => 0);
-  const media = new Map<AttachmentCategory, MediaRow>(CATEGORIES.map((c) => [c, { category: c, matched: 0, missing: 0, ambiguous: 0, unsupported: 0, total: 0 }]));
+  const media = new Map<AttachmentCategory, MediaRow>(CATEGORIES.map((c) => [c, { category: c, matched: 0, omitted: 0, missing: 0, ambiguous: 0, unsupported: 0, total: 0 }]));
   const people = new Map<string, { name: string; messages: number; first?: string; last?: string; days: Set<string>; months: Map<string, number> }>();
 
   let totalRecords = 0;
@@ -141,13 +143,15 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
         attachments += 1;
         const row = media.get(a.category) ?? media.get("other")!;
         row.total += 1;
-        if (a.status === "matched") {
-          row.matched += 1;
+        if (a.status === "matched" || a.entryId) {
+          if (a.status === "matched") row.matched += 1;
+          else row.unsupported += 1;
           if (typeof a.size === "number" && a.size >= 0) {
             knownBytes += a.size;
             knownBytesFiles += 1;
           }
-        } else if (a.status === "missing") row.missing += 1;
+        } else if (a.status === "omitted") row.omitted += 1;
+        else if (a.status === "missing") row.missing += 1;
         else if (a.status === "ambiguous") row.ambiguous += 1;
         else row.unsupported += 1;
       }
@@ -220,7 +224,7 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
   if (dated > 0 && lowPrecision === dated) caveats.push("Timestamps in this export have minute precision only, so ordering within a minute follows file order.");
   const missing = mediaRows.reduce((s, r) => s + r.missing, 0);
   if (missing > 0) caveats.push(`${missing.toLocaleString("en-US")} referenced attachment(s) are missing from the archive, so media counts understate what was originally shared.`);
-  if (knownBytesFiles < mediaRows.reduce((s, r) => s + r.matched, 0)) caveats.push("Media byte totals include only matched files whose size is known.");
+  if (knownBytesFiles < mediaRows.reduce((s, r) => s + r.matched + r.unsupported, 0)) caveats.push("Media byte totals include only linked files whose size is known.");
 
   return {
     scope: { conversations: docs.length, sourceFiles: docs.map((d) => d.importSummary.sourceFileName) },
@@ -249,6 +253,7 @@ export function computeAnalytics(docs: ChatDocument[]): AnalyticsResult {
     media: {
       byCategory: mediaRows,
       totalMissing: missing,
+      totalOmitted: mediaRows.reduce((n,r) => n+r.omitted,0),
       totalUnsupported: mediaRows.reduce((s, r) => s + r.unsupported, 0),
       totalAmbiguous: mediaRows.reduce((s, r) => s + r.ambiguous, 0),
       knownBytes,
@@ -271,7 +276,7 @@ export function analyticsToText(result: AnalyticsResult): string {
   lines.push("", "By weekday:", ...result.time.byWeekday.map((r) => `  ${r.key}: ${r.count}`));
   lines.push("", "By hour:", ...result.time.byHour.map((r) => `  ${r.key}:00 ${r.count}`));
   lines.push("", "By month:", ...result.time.byMonth.map((r) => `  ${r.key}: ${r.count}`));
-  lines.push("", "Media (matched / missing / ambiguous / unsupported):", ...result.media.byCategory.map((r) => `  ${r.category}: ${r.matched} / ${r.missing} / ${r.ambiguous} / ${r.unsupported}`));
+  lines.push("", "Media (matched / omitted / missing / ambiguous / unsupported):", ...result.media.byCategory.map((r) => `  ${r.category}: ${r.matched} / ${r.omitted} / ${r.missing} / ${r.ambiguous} / ${r.unsupported}`));
   lines.push("", "Notes:", ...result.caveats.map((c) => `  - ${c}`));
   return lines.join("\n");
 }

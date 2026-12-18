@@ -13,12 +13,11 @@ import { isRecognizedWhatsAppFilename, whatsAppSteps, recognizeWhatsAppHeaders, 
 import { inspectTranscript, readSource, validateSource, type SourceRead } from "./source";
 import { runSteps } from "./importWork";
 import { decodeTextBytes } from "./decoding";
-import { associateMediaSteps } from "./associate";
+import { archiveUsage, associateMediaSteps } from "./associate";
 import { buildChatDocument } from "./parser";
 import { registry } from "./resources";
 import {
   DEFAULT_LIMITS,
-  type ArchiveEntry,
   type ArchiveIntegrity,
   type ChatDocument,
   type DateOrder,
@@ -234,7 +233,6 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
   const conversations: ChatDocument[] = [];
   let recognizedText = false;
   const detectionBySource: Record<string, DetectionResult> = {};
-  const allUnreferenced = new Map<string, ArchiveEntry>();
   const parseStart = Date.now();
 
   for (let i = 0; i < candidates.length; i += 1) {
@@ -314,26 +312,25 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
     });
     doc.importSummary.parseDurationMs = Date.now() - docStart;
 
-    emit(ctx.onStage, "matching", "active", candidates.length > 1 ? i / candidates.length : null, `Matching attachments for ${truncateMiddle(doc.title, 36)}`);
-    const associationStart = Date.now();
-    const association = await runSteps(associateMediaSteps(doc, inventory), cancel);
-    timings.associateMs += Date.now() - associationStart;
-
-    const counts = countAttachments(doc);
-    doc.importSummary.attachmentsMatched = counts.matched;
-    doc.importSummary.attachmentsMissing = counts.missing;
-    doc.importSummary.attachmentsAmbiguous = counts.ambiguous;
-    doc.importSummary.attachmentsUnsupported = counts.unsupported;
-    doc.importSummary.unreferencedMediaCount = association.unreferenced.length;
-    doc.importSummary.diagnostics = [...parse.diagnostics, ...association.diagnostics.slice(0, 40)];
-    diagnostics.push(...association.diagnostics.slice(0, 40).map((message) => `${doc.title}: ${message}`));
-
-    for (const entry2 of association.unreferenced) allUnreferenced.set(entry2.id, entry2);
+    doc.importSummary.diagnostics = parse.diagnostics.slice();
     conversations.push(doc);
     await nextFrame();
   }
 
-  timings.parseMs = Math.max(0, Date.now() - parseStart - timings.associateMs);
+  timings.parseMs = Date.now() - parseStart;
+  // Only accepted chats may claim a folder. A stray text document in a
+  // nested media folder is not evidence that a second chat lives there.
+  inventory.transcriptPaths = conversations.map(doc => doc.importSummary.sourceFilePath);
+  const associationStart = Date.now();
+  for (const [i,doc] of conversations.entries()) {
+    cancel();
+    emit(ctx.onStage,"matching","active",i/conversations.length,`Matching attachments for ${truncateMiddle(doc.title,36)}`);
+    const association = await runSteps(associateMediaSteps(doc,inventory), cancel);
+    const notes=association.diagnostics.slice(0,40);
+    doc.importSummary.diagnostics.push(...notes);
+    diagnostics.push(...notes.map(message=>`${doc.title}: ${message}`));
+  }
+  timings.associateMs = Date.now()-associationStart;
 
   if (conversations.length === 0) {
     emit(ctx.onStage, "parsing", "failed", null, "No conversation could be reconstructed");
@@ -364,28 +361,12 @@ export async function runImport(ctx: ImportContext): Promise<ImportResult> {
   return {
     archiveId,
     integrity,
-    parser: { id: "whatsapp", version: "2.0.0" },
+    parser: { id: "whatsapp", version: "2.1.0" },
     inventory,
     conversations,
     detectionBySource,
-    unmatchedMedia: [...allUnreferenced.values()],
+    unmatchedMedia: archiveUsage(inventory, conversations).unreferenced,
     timings,
     diagnostics,
   };
-}
-
-function countAttachments(doc: ChatDocument) {
-  let matched = 0;
-  let missing = 0;
-  let ambiguous = 0;
-  let unsupported = 0;
-  for (const m of doc.messages) {
-    for (const a of m.attachments) {
-      if (a.status === "matched") matched += 1;
-      else if (a.status === "missing") missing += 1;
-      else if (a.status === "ambiguous") ambiguous += 1;
-      else unsupported += 1;
-    }
-  }
-  return { matched, missing, ambiguous, unsupported };
 }

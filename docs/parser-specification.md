@@ -101,7 +101,7 @@ The line model splits CRLF, LF or CR. Ranges are one-based and inclusive. Blank 
 | `<attached: FILE.ext>` (iOS) | `source: explicit`, filename kept, status resolved by association |
 | `FILE.ext (file attached)` (Android/iOS) | `source: explicit` |
 | body is exactly `FILE.ext` with a media extension | `source: inferred` + diagnostic |
-| `<Media omitted>`, `image omitted`, `video omitted`, `sticker omitted`, `GIF omitted`, `audio omitted`, `voice note omitted`, `document omitted`, `contact card omitted`, `location omitted` | `source: omitted-marker`, `status: missing`, category from the word, never matched to a file |
+| `<Media omitted>`, `image omitted`, `video omitted`, `sticker omitted`, `GIF omitted`, `audio omitted`, `voice note omitted`, `document omitted`, `contact card omitted`, `location omitted` | `source: omitted-marker`, `status: omitted`, category from the marker, no automatic match |
 
 Categories come from the extension and are corrected by the file signature
 during association. `STI-*.webp` and `*sticker*.webp` are classified as
@@ -109,21 +109,13 @@ stickers. Remaining caption text is preserved as the message body.
 
 ## 7. Association
 
-`core/associate.ts` builds an index of usable media entries by Unicode-folded
-basename, then for each named reference:
+1. After parsing, group confirmed transcripts and eligible files by source archive and nested ZIP. If several folders hold transcripts in a container, assign a file to the closest enclosing transcript folder. Transcripts in one folder share that pool. An unrelated text note creates no new boundary.
+2. Preserve the written reference. For comparison, normalize Unicode to NFC and treat slash and backslash as separators. Case and accents matter. A path must match the container-relative or transcript-relative path. Conflicting paths remain ambiguous. A bare name must be unique in the scoped pool.
+3. An unnamed omission stays `omitted`. A named file without a match is `missing`. Two or more matches are `ambiguous`, even if sizes or checksums coincide. Exactly one match records the path, category, MIME type, size and link method. A signature can correct the category inferred from the transcript.
+4. A linked file is `matched` when a preview can be attempted. A format without a renderer or a failed decode produces `unsupported` while retaining the original bytes. Active content is never rendered.
+5. Manual links select an eligible file from the same scope or a separately supplied file. Undo re-evaluates the original reference. The reader retains the original lines and caption. Local choices are session-only.
 
-1. exact normalized basename match
-2. otherwise a path-suffix match (media stored in subfolders)
-3. no candidate → `missing` with the reason "no file with this name exists in the archive"
-4. one candidate → `matched`, `originalPath`, size and mime copied from the entry
-5. several candidates, equal size → first occurrence used, diagnostic recorded
-6. several candidates, different sizes → `ambiguous`, still shown, never hidden
-7. signature category disagrees with the reference → signature wins + diagnostic
-8. active content or a mime with no browser renderer → `unsupported` (download still offered)
-
-Files never referenced by any message are returned as `unreferenced` and listed
-in the gallery and import review rather than being attached to a plausible
-message.
+Archive usage counts unique eligible source files. A file linked anywhere has priority over an unresolved candidate. A candidate still awaiting a choice has priority over an unused file. Device additions count as linked references and stay outside the original inventory.
 
 ## 8. Compatibility matrix
 

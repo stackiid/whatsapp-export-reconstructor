@@ -1,3 +1,4 @@
+import { attachmentSearchName } from "@/core/search";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useActiveDoc, useActiveIndex, useApp } from "@/store";
@@ -279,7 +280,7 @@ export default function SearchScreen() {
                                   )}
                                 >
                                   <CategoryGlyph category={attachment.category} size={12} />
-                                  <Highlight text={attachment.filename || attachment.status} ranges={hit.filenameRanges[attachmentIndex] ?? []} />
+                                  <Highlight text={attachmentSearchName(attachment) || attachment.status} ranges={hit.filenameRanges[attachmentIndex] ?? []} />
                                 </span>
                               ))}
                             </div>
@@ -413,16 +414,17 @@ export default function SearchScreen() {
           <div>
             <span className="label">Media state</span>
             <div className="flex flex-wrap gap-2">
-              {(["any", "with-media", "without-media", "missing-media", "ambiguous-media", "unsupported-media"] as const).map((state) => (
+              {(["any", "with-media", "without-media", "missing-media", "omitted-media", "ambiguous-media", "unsupported-media"] as const).map((state) => (
                 <button key={state} type="button" className="chip" aria-pressed={filters.mediaState === state} onClick={() => setFilters({ mediaState: state })}>
                   {state === "any"
                     ? "Any"
                     : state === "with-media"
-                      ? "Has matched media"
+                      ? "Has linked media"
                       : state === "without-media"
                         ? "No media"
                         : state === "missing-media"
                           ? "Media missing"
+                          : state === "omitted-media" ? "Media omitted"
                           : state === "ambiguous-media"
                             ? "Media ambiguous"
                             : "Media unsupported"}

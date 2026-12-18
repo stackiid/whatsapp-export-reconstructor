@@ -27,6 +27,10 @@ export interface SearchIndex {
   totalMessages: number;
 }
 
+export function attachmentSearchName(a: ChatMessage["attachments"][number]) {
+  return a.linkedFilename && a.linkedFilename !== a.filename ? [a.filename,a.linkedFilename].filter(Boolean).join(" · ") : a.filename;
+}
+
 export function buildIndex(messages: ChatMessage[]): SearchIndex {
   return finish(buildIndexSteps(messages));
 }
@@ -43,12 +47,12 @@ export function* buildIndexSteps(messages: ChatMessage[]): Steps<SearchIndex> {
       sequence: m.sequence,
       foldedBody: normalizeForKey(m.body),
       foldedSender: m.senderName ? normalizeForKey(m.senderName) : "",
-      foldedFilenames: normalizeForKey(m.attachments.map((a) => a.filename).filter(Boolean).join(" ")),
+      foldedFilenames: normalizeForKey(m.attachments.map(attachmentSearchName).filter(Boolean).join(" ")),
       senderId: m.senderId,
       timestampMs: m.timestampMs,
       type: m.type,
       isSystemEvent: m.isSystemEvent,
-      hasMatchedMedia: m.attachments.some((a) => a.status === "matched"),
+      hasMatchedMedia: m.attachments.some((a) => Boolean(a.entryId) || a.status === "matched"),
     };
     entries[i] = entry;
     byId.set(entry.messageId, entry);
@@ -62,7 +66,7 @@ export interface SearchFilters {
   dateFrom?: number;
   dateTo?: number;
   types: MessageType[];
-  mediaState: "any" | "with-media" | "without-media" | "missing-media" | "ambiguous-media" | "unsupported-media";
+  mediaState: "any" | "with-media" | "without-media" | "missing-media" | "omitted-media" | "ambiguous-media" | "unsupported-media";
   includeSystemEvents: boolean;
   searchFilenames: boolean;
 }
@@ -218,6 +222,7 @@ export function searchIndex(index: SearchIndex, messages: ChatMessage[], filters
     const message = messages[entry.sequence];
     if (filters.mediaState === "with-media" && !entry.hasMatchedMedia) continue;
     if (filters.mediaState === "without-media" && entry.hasMatchedMedia) continue;
+    if (filters.mediaState === "omitted-media" && !message.attachments.some(a => a.status === "omitted")) continue;
     if (filters.mediaState === "missing-media" && !message.attachments.some((a) => a.status === "missing")) continue;
     if (filters.mediaState === "ambiguous-media" && !message.attachments.some((a) => a.status === "ambiguous")) continue;
     if (filters.mediaState === "unsupported-media" && !message.attachments.some((a) => a.status === "unsupported")) continue;
@@ -240,7 +245,7 @@ export function searchIndex(index: SearchIndex, messages: ChatMessage[], filters
       for (const term of terms) ranges = ranges.concat(findOriginalRanges(message.body, term));
       ranges.sort((a, b) => a[0] - b[0]);
       if (filters.searchFilenames) {
-        filenameRanges = message.attachments.map((att) => terms.flatMap((term) => findOriginalRanges(att.filename ?? "", term)));
+        filenameRanges = message.attachments.map((att) => terms.flatMap((term) => findOriginalRanges(attachmentSearchName(att), term)));
       }
     }
 
