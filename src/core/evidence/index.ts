@@ -12,7 +12,7 @@ import { linkLabel } from "../associate";
  */
 
 import JSZip from "jszip";
-import { sha256OfBlob } from "../integrity";
+import { digest, reviewMedia } from "../export/review";
 import { toCsv } from "../export/csv";
 import { buildExportSummary, describeSelection, EXPORT_SUMMARY_DISCLAIMER } from "../export/serialize";
 import { exportHeader, exportTitle, mediaAllowed, type ExportOptions } from "../export/options";
@@ -93,18 +93,29 @@ function parsedLabel(m: ChatMessage): string {
 export function buildTranscriptText(doc: ChatDocument, messages: ChatMessage[], options: ExportOptions): string {
   const lines: string[] = [];
   lines.push(`Reconstructed transcript: ${exportTitle(doc, options)}`);
+  lines.push("Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.");
   const header = exportHeader(options);
   if (header) for (const h of header.split("\n").filter(Boolean)) lines.push(h);
-  lines.push(`Records in this file: ${messages.length}`, "Each record shows the text as written in the source file and the value this application derived from it.", "");
+  lines.push(
+    `Records in this file: ${messages.length}`,
+    "Each record includes the timestamp as written, the parsed value when available and the selected transcript text.",
+    "",
+  );
   messages.forEach((m, i) => {
     lines.push(`Record ${pad(i + 1)} of ${pad(messages.length)}`);
     lines.push(`  Source record number: ${m.sequence + 1}`);
     lines.push(`  Timestamp as written: ${m.rawTimestamp || "(none)"}`);
     lines.push(`  Timestamp parsed: ${parsedLabel(m)}`);
-    lines.push(`  Participant: ${m.senderName ?? (m.systemActor ? `${m.systemActor} (named in a system event)` : "(none stated)")}`);
+    lines.push(
+      `  Participant: ${m.senderName ?? (m.systemActor ? `${m.systemActor} (named in a system event)` : "(none stated)")}`,
+    );
     lines.push(`  Record type: ${m.type}${m.isSystemEvent ? " (system event)" : ""}`);
-    lines.push(`  Source data reference: ${doc.importSummary.sourceFilePath}, lines ${m.sourceLineStart}-${m.sourceLineEnd}`);
-    lines.push(`  Attachment references: ${m.attachments.length === 0 ? "none" : m.attachments.map(describeAttachment).join("; ")}`);
+    lines.push(
+      `  Source data reference: ${doc.importSummary.sourceFilePath}, lines ${m.sourceLineStart}-${m.sourceLineEnd}`,
+    );
+    lines.push(
+      `  Attachment references: ${m.attachments.length === 0 ? "none" : m.attachments.map(describeAttachment).join("; ")}`,
+    );
     if (m.diagnostics.length > 0) lines.push(`  Processing notes: ${m.diagnostics.join(" | ")}`);
     lines.push("  Text:");
     for (const t of (m.body || "(empty)").split("\n")) lines.push(`    ${t}`);
@@ -113,7 +124,12 @@ export function buildTranscriptText(doc: ChatDocument, messages: ChatMessage[], 
   return lines.join("\n");
 }
 
-export function buildTranscriptJson(doc: ChatDocument, messages: ChatMessage[], options: ExportOptions, provenance: Provenance): string {
+export function buildTranscriptJson(
+  doc: ChatDocument,
+  messages: ChatMessage[],
+  options: ExportOptions,
+  provenance: Provenance,
+): string {
   return JSON.stringify(
     {
       documentationFormatVersion: DOCUMENTATION_FORMAT_VERSION,
@@ -121,7 +137,11 @@ export function buildTranscriptJson(doc: ChatDocument, messages: ChatMessage[], 
       historyScope: doc.historyScope,
       title: exportTitle(doc, options),
       header: exportHeader(options) || null,
-      sourceArchive: { name: provenance.archiveName, sha256: provenance.archiveSha256 ?? null, sha256Unavailable: provenance.archiveSha256Unavailable ?? null },
+      sourceArchive: {
+        name: provenance.archiveName,
+        sha256: provenance.archiveSha256 ?? null,
+        sha256Unavailable: provenance.archiveSha256Unavailable ?? null,
+      },
       sourceDataReference: doc.importSummary.sourceFilePath,
       recordCount: messages.length,
       records: messages.map((m, i) => ({
@@ -138,7 +158,18 @@ export function buildTranscriptJson(doc: ChatDocument, messages: ChatMessage[], 
         isSystemEvent: m.isSystemEvent,
         sourceLines: { start: m.sourceLineStart, end: m.sourceLineEnd },
         text: m.body,
-        attachments: m.attachments.map((a) => ({ fileName: a.filename, linked: Boolean(a.entryId), linkedFileName: a.linkedFilename, linkMethod: a.linkMethod, preview: a.preview, category: a.category, status: a.status, statusReason: a.statusReason, candidateEntryIds: a.candidateEntryIds ?? [], removedByRedaction: a.redacted === true })),
+        attachments: m.attachments.map((a) => ({
+          fileName: a.filename,
+          linked: Boolean(a.entryId),
+          linkedFileName: a.linkedFilename,
+          linkMethod: a.linkMethod,
+          preview: a.preview,
+          category: a.category,
+          status: a.status,
+          statusReason: a.statusReason,
+          candidateEntryIds: a.candidateEntryIds ?? [],
+          removedByRedaction: a.redacted === true,
+        })),
         processingNotes: m.diagnostics,
       })),
     },
@@ -161,14 +192,18 @@ function buildHistory(input: DocumentationInput, now: Date): TransformationStep[
       at: provenance.importedAt ?? at,
       detail: `Parsed with WhatsApp parser ${provenance.parser.id} ${provenance.parser.version}: ${doc.importSummary.messageCount} records, platform ${doc.sourcePlatform}, date order ${doc.detection.dateOrder}, ${doc.importSummary.skippedLines} skipped line(s).`,
     },
-    { step: "Selected", at, detail: `${describeSelection(doc, options)}; ${messages.length} of ${doc.messages.length} records.` },
+    {
+      step: "Selected",
+      at,
+      detail: `${describeSelection(doc, options)}; ${messages.length} of ${doc.importSummary.messageCount} records.`,
+    },
   ];
   if (redaction) {
     const r = redaction.summary;
     steps.push({
       step: "Redacted",
       at,
-      detail: `Applied by the user: ${redaction.rules.join("; ") || "no rules"}. ${r.nameReplacements} name replacement(s), ${r.phoneReplacements} phone number(s), ${r.emailReplacements} email address(es), ${r.bodiesRemoved} text removal(s), ${r.attachmentsRemoved} attachment removal(s). Internal ids were replaced by sequence numbers. Redaction cannot be reversed from this bundle.`,
+      detail: `Applied by the user: ${redaction.rules.join("; ") || "no rules"}. ${r.nameReplacements} name replacement(s), ${r.phoneReplacements} phone number(s), ${r.emailReplacements} email address(es), ${r.bodiesRemoved} text removal(s), ${r.attachmentsRemoved} attachment removal(s). Internal ids were replaced by sequence numbers. Original media and surrounding context can still identify people.`,
     });
   } else {
     steps.push({ step: "Redaction", at, detail: "None applied." });
@@ -177,7 +212,12 @@ function buildHistory(input: DocumentationInput, now: Date): TransformationStep[
   return steps;
 }
 
-function buildProcessingRecord(input: DocumentationInput, history: TransformationStep[], files: FileHash[], now: Date): string {
+function buildProcessingRecord(
+  input: DocumentationInput,
+  history: TransformationStep[],
+  files: FileHash[],
+  now: Date,
+): string {
   const { doc, messages, options, provenance, redaction } = input;
   const out: string[] = [];
   out.push("EXPORTED ARCHIVE RECORD: PROCESSING MANIFEST", "");
@@ -188,11 +228,14 @@ function buildProcessingRecord(input: DocumentationInput, history: Transformatio
   out.push(`Parser: WhatsApp parser ${provenance.parser.id} ${provenance.parser.version}`, "");
   out.push("Source archive");
   out.push(`  Name: ${provenance.archiveName}`);
-  out.push(`  File integrity hash (SHA-256): ${provenance.archiveSha256 ?? `not calculated (${provenance.archiveSha256Unavailable ?? "reason not recorded"})`}`);
+  out.push(
+    `  File integrity hash (SHA-256): ${provenance.archiveSha256 ?? `not calculated (${provenance.archiveSha256Unavailable ?? "reason not recorded"})`}`,
+  );
   out.push(`  Source data reference: ${provenance.sourceFilePath}`, "");
   out.push("Selection");
   // The bundle states its limits once, in the Notes section below.
-  for (const line of buildExportSummary(doc, messages, options, now)) if (line !== EXPORT_SUMMARY_DISCLAIMER) out.push(`  ${line}`);
+  for (const line of buildExportSummary(doc, messages, options, now))
+    if (line !== EXPORT_SUMMARY_DISCLAIMER) out.push(`  ${line}`);
   out.push("");
   if (redaction) {
     out.push("Redaction (chosen by the user)");
@@ -207,7 +250,10 @@ function buildProcessingRecord(input: DocumentationInput, history: Transformatio
   for (const d of diag.slice(0, 200)) out.push(`  - ${d}`);
   if (diag.length > 200) out.push(`  ... ${diag.length - 200} more not listed`);
   out.push("", "File integrity hashes (SHA-256)");
-  for (const f of files) out.push(`  ${f.sha256 ?? `not calculated (${f.sha256Unavailable ?? "unknown reason"})`}  ${f.sizeBytes} bytes  ${f.path}`);
+  for (const f of files)
+    out.push(
+      `  ${f.sha256 ?? `not calculated (${f.sha256Unavailable ?? "unknown reason"})`}  ${f.sizeBytes} bytes  ${f.path}`,
+    );
   out.push("", "Notes");
   for (const n of DOCUMENTATION_NOTES) out.push(`  - ${n}`);
   return out.join("\n");
@@ -215,7 +261,7 @@ function buildProcessingRecord(input: DocumentationInput, history: Transformatio
 
 async function hashText(path: string, text: string): Promise<FileHash> {
   const blob = new Blob([text], { type: "text/plain" });
-  const h = await sha256OfBlob(blob);
+  const h = { sha256: await digest(blob), unavailableReason: undefined };
   return { path, sizeBytes: blob.size, sha256: h.sha256 ?? null, sha256Unavailable: h.unavailableReason };
 }
 
@@ -241,6 +287,7 @@ export async function buildDocumentationBundle(input: DocumentationInput): Promi
   const hashes: FileHash[] = [];
   for (const [name, text] of textFiles) hashes.push(await hashText(name, text));
 
+  const paths = new Map<string, string>();
   const mediaSkipped: string[] = [];
   const mediaFiles: { path: string; sizeBytes: number; sha256: string | null }[] = [];
   let mediaIncluded = 0;
@@ -261,15 +308,19 @@ export async function buildDocumentationBundle(input: DocumentationInput): Promi
       input.onProgress?.(done, wanted.size, anonymous ? `Copying attachment ${done}` : `Copying ${entry.name}`);
       const blob = await registry.getBlob(entry);
       if (!blob) {
-        mediaSkipped.push(anonymous ? `attachment ${done} (could not be extracted)` : `${entry.name} (could not be extracted)`);
+        mediaSkipped.push(
+          anonymous ? `attachment ${done} (could not be extracted)` : `${entry.name} (could not be extracted)`,
+        );
         continue;
       }
       const ext = entry.extension ? `.${entry.extension.replace(/[^a-z0-9]/gi, "").slice(0, 8)}` : "";
       const base = anonymous ? `attachment-${pad(done)}${ext}` : safeDownloadName(entry.name, `attachment-${pad(done)}`);
       let path = `media/${base}`;
-      if (zip.file(path)) path = `media/${pad(done)}-${base}`;
-      zip.file(path, blob);
-      const h = await sha256OfBlob(blob);
+      let suffix = done;
+      while (zip.file(path)) path = "media/" + pad(suffix++) + "-" + base;
+      paths.set(entry.id, path);
+      zip.file(path, new Uint8Array(await blob.arrayBuffer()));
+      const h = { sha256: await digest(blob), unavailableReason: undefined };
       mediaFiles.push({ path, sizeBytes: blob.size, sha256: h.sha256 ?? null });
       hashes.push({ path, sizeBytes: blob.size, sha256: h.sha256 ?? null, sha256Unavailable: h.unavailableReason });
       mediaIncluded += 1;
@@ -281,6 +332,7 @@ export async function buildDocumentationBundle(input: DocumentationInput): Promi
   zip.file("processing-record.txt", record, { compression: "DEFLATE" });
   const recordHash = await hashText("processing-record.txt", record);
   // The record lists the other files' hashes; its own hash is in the manifest, which cannot list itself.
+  const mediaReview = reviewMedia(messages, options, entriesById, "documentation");
   const manifest = {
     manifestVersion: DOCUMENTATION_FORMAT_VERSION,
     processedAt: now.toISOString(),
@@ -294,11 +346,26 @@ export async function buildDocumentationBundle(input: DocumentationInput): Promi
       importedAt: input.provenance.importedAt ?? null,
       sourceDataReference: input.provenance.sourceFilePath,
     },
-    selection: { description: describeSelection(doc, options), recordsExported: messages.length, recordsInConversation: doc.messages.length },
-    redaction: input.redaction ? { applied: true, rules: input.redaction.rules, counts: input.redaction.summary } : { applied: false },
+    selection: {
+      description: describeSelection(doc, options),
+      recordsExported: messages.length,
+      recordsInConversation: doc.importSummary.messageCount,
+    },
+    redaction: input.redaction
+      ? { applied: true, rules: input.redaction.rules, counts: input.redaction.summary }
+      : { applied: false },
     transformationHistory: history,
     importDiagnostics: input.provenance.importDiagnostics.slice(0, 500),
     files: [...hashes, recordHash],
+    references: messages.flatMap((m) =>
+      m.attachments.map((a, i) => ({
+        record: m.sequence + 1,
+        attachment: i + 1,
+        path: paths.get(a.entryId ?? "") ?? null,
+      })),
+    ),
+    omitted: mediaReview.omitted,
+    omittedCount: mediaReview.omitted.length + mediaSkipped.length,
     media: mediaFiles,
     mediaSkipped,
     notes: DOCUMENTATION_NOTES,
@@ -309,12 +376,17 @@ export async function buildDocumentationBundle(input: DocumentationInput): Promi
 
   let leaks: LeakFinding[] = [];
   if (input.protectedStrings) {
-    const texts = [...textFiles.map(([name, text]) => ({ name, text })), { name: "processing-record.txt", text: record }, { name: "processing-manifest.json", text: manifestText }];
+    const texts = [
+      ...textFiles.map(([name, text]) => ({ name, text })),
+      { name: "processing-record.txt", text: record },
+      { name: "processing-manifest.json", text: manifestText },
+    ];
     const names = [...texts, ...mediaFiles.map((f) => ({ name: f.path, text: "" }))];
     leaks = scanForLeaks(names, input.protectedStrings);
   }
 
   const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+  cancel();
   const fileName = `documentation-bundle-${now.toISOString().slice(0, 10)}.zip`;
   return {
     blob,

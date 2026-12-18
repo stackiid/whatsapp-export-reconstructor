@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Phase 6 · 15 December 2026
+
+- Review the full selection and every layout page. Save marked records, full search results, a chosen month or separate per-chat transcripts in one ZIP.
+- Add a sharing preset with media off, custom phrase removal and before-and-after review. Block detected protected values in generated text, file names and archive entries.
+- Show attachment omissions in advance, list each oversized HTML file, map ZIP attachments to records and offer a downloadable SHA-256 file report.
+- Add a text print view with local Arabic and Latin fonts. Label the direct PDF as Image PDF and keep HTML and TXT available for reliable text selection.
+- Keep long text across page breaks, cancel before download and count only selected removals in documentation.
+
 ### Phase 5 · 15 December 2026
 
 - Jump directly to a record, a mark or an active day. Keep the same row and offset as the reader window moves, the viewport changes or nearby images load.

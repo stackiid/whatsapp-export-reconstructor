@@ -13,7 +13,7 @@ import { exportTitle, mediaAllowed, type ExportOptions } from "./options";
 import { buildExportSummary, toJson, toTxt, toHtml } from "./serialize";
 import { toCsv } from "./csv";
 import { safeDownloadName } from "./filenames";
-import { sha256OfBlob } from "../integrity";
+import { check, digest, reviewMedia, hashNote, pause } from "./review";
 
 const enc = new TextEncoder();
 
@@ -57,7 +57,13 @@ async function svgToImage(svg: string, width: number, height: number): Promise<H
   }
 }
 
-export async function svgToPng(svg: string, width: number, height: number, scale: number, index: number): Promise<RasterPage> {
+export async function svgToPng(
+  svg: string,
+  width: number,
+  height: number,
+  scale: number,
+  index: number,
+): Promise<RasterPage> {
   const img = await svgToImage(svg, width, height);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
@@ -71,7 +77,12 @@ export async function svgToPng(svg: string, width: number, height: number, scale
   return { blob, width: canvas.width, height: canvas.height, index };
 }
 
-async function svgToJpegBytes(svg: string, width: number, height: number, scale: number): Promise<{ bytes: Uint8Array; width: number; height: number }> {
+async function svgToJpegBytes(
+  svg: string,
+  width: number,
+  height: number,
+  scale: number,
+): Promise<{ bytes: Uint8Array; width: number; height: number }> {
   const img = await svgToImage(svg, width, height);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
@@ -89,13 +100,18 @@ async function svgToJpegBytes(svg: string, width: number, height: number, scale:
   return { bytes, width: canvas.width, height: canvas.height };
 }
 
-export async function renderPdf(pages: { svg: string; width: number; height: number }[], scale: number): Promise<Blob> {
+export async function renderPdf(
+  pages: { svg: string; width: number; height: number }[],
+  scale: number,
+  stop?: () => boolean,
+): Promise<Blob> {
   const images: { bytes: Uint8Array; w: number; h: number }[] = [];
   for (const page of pages) {
+    await pause(stop);
     const { bytes, width, height } = await svgToJpegBytes(page.svg, page.width, page.height, scale);
     images.push({ bytes, w: width, h: height });
   }
-  const pdf = buildPdf(images.map((im) => ({ jpeg: im.bytes, widthPx: im.w, heightPx: im.h })));
+  const pdf = buildPdf(images.map((im) => ({ jpeg: im.bytes, widthPx: im.w / scale, heightPx: im.h / scale })));
   return new Blob([pdf as unknown as BlobPart], { type: "application/pdf" });
 }
 
@@ -205,7 +221,7 @@ export interface ZipBundleResult {
 export async function buildZipBundle(input: ZipBundleInput): Promise<ZipBundleResult> {
   const { doc, messages, options, entriesById } = input;
   const zip = new JSZip();
-  const html = await toHtml(doc, messages, { ...options, includeMedia: false });
+  const html = await toHtml(doc, messages, { ...options, includeMedia: false }, undefined, input.shouldCancel);
 
   const outputs: { name: string; blob: Blob | string }[] = [
     { name: "conversation.txt", blob: toTxt(doc, messages, options) },
@@ -244,6 +260,7 @@ export async function buildZipBundle(input: ZipBundleInput): Promise<ZipBundleRe
     "  media/             original attachment bytes, unmodified",
   ];
 
+  const paths = new Map<string, string>();
   let mediaIncluded = 0;
   const mediaSkipped: string[] = [];
   const mediaFiles: { path: string; sizeBytes: number; sha256: string | null; originalPath: string | null }[] = [];
@@ -270,31 +287,68 @@ export async function buildZipBundle(input: ZipBundleInput): Promise<ZipBundleRe
         continue;
       }
       const ext = anonymous ? (entry.extension ? `.${entry.extension.replace(/[^a-z0-9]/gi, "").slice(0, 8)}` : "") : "";
-      const baseName = anonymous ? `attachment-${String(done).padStart(4, "0")}${ext}` : safeDownloadName(entry.name, `attachment-${done}`);
+      const baseName = anonymous
+        ? `attachment-${String(done).padStart(4, "0")}${ext}`
+        : safeDownloadName(entry.name, `attachment-${done}`);
       const uniqueName = uniquePath(zip, `media/${baseName}`, done);
-      zip.file(uniqueName, blob);
+      paths.set(entry.id, uniqueName);
+      zip.file(uniqueName, new Uint8Array(await blob.arrayBuffer()));
       mediaIncluded += 1;
-      const hashed = await sha256OfBlob(blob);
-      mediaFiles.push({ path: uniqueName, sizeBytes: blob.size, sha256: hashed.sha256 ?? null, originalPath: anonymous ? null : entry.path });
+      const hashed = await digest(blob, input.shouldCancel);
+      mediaFiles.push({
+        path: uniqueName,
+        sizeBytes: blob.size,
+        sha256: hashed,
+        originalPath: anonymous ? null : entry.path,
+      });
     }
   }
 
   manifest.push("", `Media files copied unchanged: ${mediaIncluded}`, `Media skipped: ${mediaSkipped.length}`);
   mediaSkipped.forEach((s) => manifest.push(`  - ${s}`));
-  zip.file("manifest.txt", manifest.join("\n"), { compression: "DEFLATE" });
+  const mediaReview = reviewMedia(messages, options, entriesById, "zip");
+  manifest.push(
+    "",
+    "Omitted attachment references: " + mediaReview.omitted.length,
+    ...mediaReview.omitted.map((row) => "#" + row.record + " " + row.file + " — " + row.reason),
+    hashNote,
+  );
+  const report = manifest.join("\n");
+  zip.file("manifest.txt", report, { compression: "DEFLATE" });
+  outputs.push({ name: "manifest.txt", blob: report });
 
   const files: { path: string; sizeBytes: number; sha256: string | null }[] = [];
   for (const out of outputs) {
     const blob = typeof out.blob === "string" ? new Blob([out.blob], { type: "text/plain" }) : out.blob;
-    files.push({ path: out.name, sizeBytes: blob.size, sha256: (await sha256OfBlob(blob)).sha256 ?? null });
+    files.push({ path: out.name, sizeBytes: blob.size, sha256: await digest(blob, input.shouldCancel) });
   }
   const manifestJson = {
     manifestVersion: 1,
     generatedAt: new Date().toISOString(),
     generator: "WhatsApp Export Reconstructor (browser-only)",
-    conversation: { localId: doc.id, title: exportTitle(doc, options), note: "Local ids are generated by this application and are not WhatsApp identifiers." },
+    conversation: {
+      localId: doc.id,
+      title: exportTitle(doc, options),
+      note: "Local ids are generated by this application and are not WhatsApp identifiers.",
+    },
     summary: buildExportSummary(doc, messages, options),
-    files,
+    files: [...files, ...mediaFiles],
+    history: [
+      "Selected in source order",
+      options.anonymizeMediaNames ? "Redaction applied to a copy" : "No redaction",
+      "Wrote transcripts",
+      "Copied allowed originals",
+      "Computed SHA-256",
+    ],
+    references: messages.flatMap((m) =>
+      m.attachments.map((a, i) => ({
+        record: m.sequence + 1,
+        attachment: i + 1,
+        path: paths.get(a.entryId ?? "") ?? null,
+      })),
+    ),
+    omitted: mediaReview.omitted,
+    omittedCount: mediaReview.omitted.length + mediaSkipped.length,
     media: mediaFiles,
     mediaSkipped,
     note: "SHA-256 values identify exact bytes. They do not prove who created a file or that its content is authentic.",
@@ -304,6 +358,7 @@ export async function buildZipBundle(input: ZipBundleInput): Promise<ZipBundleRe
   const blob = await zip.generateAsync({ type: "blob", compression: "STORE" }, (meta) => {
     if (meta.percent) input.onProgress?.(0, 0, `Compressing bundle ${Math.round(meta.percent)}%`);
   });
+  check(input.shouldCancel);
   return { blob, mediaIncluded, mediaSkipped };
 }
 
@@ -312,5 +367,7 @@ function uniquePath(zip: JSZip, path: string, fallbackIndex: number): string {
   const dot = path.lastIndexOf(".");
   const base = dot > 0 ? path.slice(0, dot) : path;
   const ext = dot > 0 ? path.slice(dot) : "";
-  return `${base}-${fallbackIndex}${ext}`;
+  let index = fallbackIndex;
+  while (zip.file(base + "-" + index + ext)) index++;
+  return base + "-" + index + ext;
 }

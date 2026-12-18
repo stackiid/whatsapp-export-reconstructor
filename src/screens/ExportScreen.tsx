@@ -1,37 +1,47 @@
+import type { PrintData } from "@/core/export/print";
 import { useEffect, useMemo, useRef, useState } from "react";
-import JSZip from "jszip";
+import { ExportReview, PrintReview, RecordReview, type ExportPart } from "./ExportReview";
+import { generateOutput } from "@/core/export/output";
+import { marksFor } from "@/core/marks";
+import { byConversation } from "@/core/workspace";
+import type { SvgRenderResult } from "@/core/export/svg";
 import { cn } from "@/utils/cn";
 import { useActiveDoc, useApp } from "@/store";
 import { formatBytes } from "@/core/archive";
-import { DEFAULT_EXPORT_OPTIONS, FORMAT_INFO, MEDIA_CATEGORIES, PAGE_PRESETS, exportFeasibility, type ExportFormat, type ExportOptions, type SelectionMode } from "@/core/export/options";
-import { toCsv } from "@/core/export/csv";
+import {
+  DEFAULT_EXPORT_OPTIONS,
+  FORMAT_INFO,
+  MEDIA_CATEGORIES,
+  PAGE_PRESETS,
+  exportFeasibility,
+  type ExportFormat,
+  type ExportOptions,
+  type SelectionMode,
+} from "@/core/export/options";
+
 import type { AttachmentCategory } from "@/core/types";
-import { buildExportSummary, exportFileName, registerEntryLookup, toJson, toTxt, toHtml } from "@/core/export/serialize";
-import { prepareFromRedaction, redactForExport } from "@/core/export/prepare";
-import { EMPTY_RULES, previewRedaction, rulesActive, scanForLeaks, REDACTED_SOURCE, type LeakFinding, type ProtectedStrings, type RedactionRules } from "@/core/redaction";
-import { buildDocumentationBundle } from "@/core/evidence";
+import { buildExportSummary, registerEntryLookup } from "@/core/export/serialize";
+import { prepareExport } from "@/core/export/prepare";
+import { EMPTY_RULES, rulesActive, REDACTED_SOURCE, type RedactionRules } from "@/core/redaction";
 import { renderSvgPages } from "@/core/export/svg";
-import { buildZipBundle, downloadBlob, renderPdf, svgToPng } from "@/core/export/raster";
+import { downloadBlob } from "@/core/export/raster";
 import { IconAlert, IconArrowLeft, IconCheck, IconClose, IconDownload, IconDoc, IconLayers } from "@/components/icons";
 import { Callout, Divider, Progress, Segmented, Sheet, Switch } from "@/components/ui";
 
-const PREVIEW_CAP = 400;
-
-class DisclosureError extends Error {
-  constructor(public readonly findings: LeakFinding[]) {
-    super("Disclosure check failed");
-  }
-}
-
 function describeRules(r: RedactionRules, participantTotal: number): string[] {
   const out: string[] = [];
-  if (r.participantIds.length > 0) out.push(`participant names replaced (${r.participantIds.length} of ${participantTotal} participants${r.includeNameParts ? ", including name parts" : ""})`);
+  if (r.participantIds.length > 0)
+    out.push(
+      `participant names replaced (${r.participantIds.length} of ${participantTotal} participants${r.includeNameParts ? ", including name parts" : ""})`,
+    );
   if (r.phoneNumbers) out.push("phone numbers removed");
   if (r.emailAddresses) out.push("email addresses removed");
-  if (r.messageIds.length > 0) out.push(`text removed from ${r.messageIds.length} selected record(s)`);
+  if (r.messageIds.length > 0) out.push(`text removal enabled for ${r.messageIds.length} marked record(s)`);
   if (r.dateRange) out.push("text removed from records inside a chosen date range");
-  if (r.attachmentIds.length > 0) out.push(`${r.attachmentIds.length} attachment(s) removed`);
+  if (r.attachmentIds.length > 0) out.push(`${r.attachmentIds.length} attachment(s) marked for removal`);
   if (r.sourceFileNames) out.push("source file names removed");
+  if (r.customPhrases?.length) out.push(r.customPhrases.length + " custom phrase rule(s)");
+  if (r.hideAttachmentNames) out.push("attachment names replaced");
   return out;
 }
 
@@ -53,7 +63,13 @@ function SvgPreview({ page }: { page: { svg: string; width: number; height: numb
       className="mx-auto flex overflow-hidden rounded-[var(--radius-sm)] border border-[var(--line)] bg-white shadow-[var(--shadow-2)]"
       style={{ aspectRatio: `${page.width} / ${page.height}`, maxHeight: "68vh" }}
     >
-      {url ? <img src={url} alt={`Export layout preview, page showing ${page.width} by ${page.height} units`} className="h-full w-full object-contain" /> : null}
+      {url ? (
+        <img
+          src={url}
+          alt={`Export layout preview, page showing ${page.width} by ${page.height} units`}
+          className="h-full w-full object-contain"
+        />
+      ) : null}
     </div>
   );
 }
@@ -66,27 +82,62 @@ export default function ExportScreen() {
   const appAppearance = useApp((s) => s.appearance);
   const meId = useApp((s) => s.meId);
   const selectedIds = useApp((s) => s.selectedIds);
-  const setToast = useApp((s) => s.setToast);
+  const conversations = useApp((s) => s.conversations);
+  const choices = useApp((s) => s.choices);
+  const marks = useApp((s) => s.marks);
+  const hits = useApp((s) => s.searchView.result?.hits);
+  const matchIds = useMemo(() => byConversation(hits ?? []), [hits]);
+  const [additional, addChats] = useState<string[]>([]);
+  const multi = additional.length > 0;
+  const [month, setMonth] = useState("");
+  const chats = useMemo(
+    () => (doc ? [doc, ...conversations.filter((c) => additional.includes(c.id) && c.id !== doc.id)] : []),
+    [doc, conversations, additional],
+  );
+  const months = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const chat of chats)
+      for (const m of chat.messages) {
+        const key = m.timestampIso?.slice(0, 7) ?? "undated";
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [chats]);
+  const activeMonth = months.some(([k]) => k === month) ? month : months[0]?.[0];
   const archives = useApp((s) => s.archives);
   const redactMessageIds = useApp((s) => s.redactMessageIds);
   const clearRedactMessages = useApp((s) => s.clearRedactMessages);
 
   const [format, setFormat] = useState<ExportFormat>("svg");
-  const [rangeMode, setRangeMode] = useState<SelectionMode>(useApp.getState().selectedIds.length > 0 && useApp.getState().screen === "export" ? "selected" : "all");
+  const [rangeMode, setRangeMode] = useState<SelectionMode>(
+    useApp.getState().selectedIds.length > 0 && useApp.getState().screen === "export" ? "selected" : "all",
+  );
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [participantIds, setParticipantIds] = useState<string[]>([]);
-  const [includeMedia, setIncludeMedia] = useState(true);
+  const [includeMedia, setIncludeMedia] = useState(() => !useApp.getState().redaction.sharing);
   const [includeSystem, setIncludeSystem] = useState(true);
   const [title, setTitle] = useState("");
   const [header, setHeader] = useState("");
   const [pageNumbers, setPageNumbers] = useState(true);
   const [categories, setCategories] = useState<AttachmentCategory[]>([]);
-  const { redactParticipants, nameParts, redactPhones, redactEmails, redactSource, redactFrom, redactTo, redactAttachments } = useApp(s=>s.redaction);
-  const setRedaction = useApp(s=>s.setRedaction);
+  const {
+    phrases,
+    sharing,
+    redactParticipants,
+    nameParts,
+    redactPhones,
+    redactEmails,
+    redactSource,
+    redactFrom,
+    redactTo,
+    redactAttachments,
+  } = useApp((s) => s.redaction);
+  const setRedaction = useApp((s) => s.setRedaction);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [attachmentFilter, setAttachmentFilter] = useState("");
+  const [visibleAttachments, setVisibleAttachments] = useState(100);
   const [scale, setScale] = useState(2);
   const [preset, setPreset] = useState("a4");
   const [appearance, setAppearance] = useState<"faithful" | "modern">(appAppearance);
@@ -94,14 +145,36 @@ export default function ExportScreen() {
 
   const [busy, setBusy] = useState<"preview" | "generate" | null>(null);
   const [progress, setProgress] = useState<{ label: string; value: number | null } | null>(null);
-  const [pages, setPages] = useState<{ svg: string; width: number; height: number; index: number }[] | null>(null);
+  const reviewRef = useRef<HTMLDivElement>(null);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cancelRef = useRef(false);
+  const [printable, setPrintable] = useState<PrintData | null>(null);
+  const [fileReport, setReport] = useState("");
+  const [layout, setLayout] = useState<SvgRenderResult | null>(null);
+  const pages = layout?.pages;
+  const supportsMedia = !multi && ["zip", "documentation", "svg", "png", "pdf", "html"].includes(format);
+  function share() {
+    if (!doc) return;
+    setIncludeMedia(false);
+    setTitle("");
+    setHeader("");
+    setCategories([]);
+    setRedaction({
+      sharing: true,
+      redactParticipants: doc.participants.map((p) => p.id),
+      nameParts: true,
+      redactEmails: true,
+      redactPhones: true,
+      redactSource: true,
+    });
+    if (!multi) setFormat("html");
+  }
 
   useEffect(() => {
     registerEntryLookup((id) => entriesById.get(id) ?? null);
+    return () => registerEntryLookup(() => null);
   }, [entriesById]);
 
   useEffect(() => setAppearance(appAppearance), [appAppearance]);
@@ -114,12 +187,13 @@ export default function ExportScreen() {
       ...DEFAULT_EXPORT_OPTIONS,
       selection: {
         mode: rangeMode,
+        month: activeMonth,
         dateFrom: dateFrom ? Date.parse(`${dateFrom}T00:00:00Z`) : undefined,
         dateTo: dateTo ? Date.parse(`${dateTo}T23:59:59Z`) : undefined,
         participantIds,
         messageIds: selectedIds,
       },
-      includeMedia,
+      includeMedia: supportsMedia && includeMedia,
       mediaCategories: categories,
       includeSystemEvents: includeSystem,
       title,
@@ -132,250 +206,252 @@ export default function ExportScreen() {
       pageHeight: pagePreset.height,
       meId,
     }),
-    [rangeMode, dateFrom, dateTo, participantIds, includeMedia, categories, includeSystem, title, header, pageNumbers, appearance, theme, scale, pagePreset, selectedIds, meId],
+    [
+      supportsMedia,
+      activeMonth,
+      rangeMode,
+      dateFrom,
+      dateTo,
+      participantIds,
+      includeMedia,
+      categories,
+      includeSystem,
+      title,
+      header,
+      pageNumbers,
+      appearance,
+      theme,
+      scale,
+      pagePreset,
+      selectedIds,
+      meId,
+    ],
   );
 
   const rules = useMemo<RedactionRules>(
     () => ({
       ...EMPTY_RULES,
+      hideAttachmentNames: sharing,
+      customPhrases: phrases
+        .split("\n")
+        .map((p) => p.trim())
+        .filter(Boolean),
       participantIds: redactParticipants,
       includeNameParts: nameParts,
       phoneNumbers: redactPhones,
       emailAddresses: redactEmails,
       messageIds: redactMessageIds,
-      dateRange: redactFrom || redactTo ? { fromMs: redactFrom ? Date.parse(`${redactFrom}T00:00:00Z`) : undefined, toMs: redactTo ? Date.parse(`${redactTo}T23:59:59Z`) : undefined } : undefined,
+      dateRange:
+        redactFrom || redactTo
+          ? {
+              fromMs: redactFrom ? Date.parse(`${redactFrom}T00:00:00Z`) : undefined,
+              toMs: redactTo ? Date.parse(`${redactTo}T23:59:59Z`) : undefined,
+            }
+          : undefined,
       attachmentIds: redactAttachments,
       sourceFileNames: redactSource,
     }),
-    [redactParticipants, nameParts, redactPhones, redactEmails, redactMessageIds, redactFrom, redactTo, redactAttachments, redactSource],
+    [
+      sharing,
+      phrases,
+      redactParticipants,
+      nameParts,
+      redactPhones,
+      redactEmails,
+      redactMessageIds,
+      redactFrom,
+      redactTo,
+      redactAttachments,
+      redactSource,
+    ],
   );
   const redacting = rulesActive(rules);
-  // Redaction is the expensive step and does not depend on title, header or layout options, so it is cached separately.
-  const redactionResult = useMemo(() => (doc ? redactForExport(doc, rules) : undefined), [doc, rules]);
-  const prepared = useMemo(() => (doc ? prepareFromRedaction(doc, options, redactionResult) : null), [doc, options, redactionResult]);
+  const parts = useMemo<ExportPart[]>(
+    () =>
+      chats.map((source, i) => {
+        const local = choices[source.id];
+        const saved = local?.redaction;
+        const tagged = marksFor(marks, source.id);
+        const ids =
+          rangeMode === "matches"
+            ? (matchIds.get(source.id) ?? [])
+            : rangeMode === "marked"
+              ? [...new Set([...tagged.pins, ...tagged.favorites, ...tagged.bookmarks])]
+              : i === 0
+                ? selectedIds
+                : (local?.selectedIds ?? []);
+        const common = sharing || saved?.sharing;
+        const other: RedactionRules = {
+          ...EMPTY_RULES,
+          participantIds: common ? source.participants.map((p) => p.id) : (saved?.redactParticipants ?? []),
+          includeNameParts: common || saved?.nameParts !== false,
+          phoneNumbers: common || !!saved?.redactPhones,
+          emailAddresses: common || !!saved?.redactEmails,
+          sourceFileNames: common || !!saved?.redactSource,
+          messageIds: local?.redactMessageIds ?? [],
+          attachmentIds: saved?.redactAttachments ?? [],
+          dateRange:
+            saved?.redactFrom || saved?.redactTo
+              ? {
+                  fromMs: saved.redactFrom ? Date.parse(saved.redactFrom + "T00:00:00Z") : undefined,
+                  toMs: saved.redactTo ? Date.parse(saved.redactTo + "T23:59:59Z") : undefined,
+                }
+              : undefined,
+          hideAttachmentNames: common,
+          customPhrases: [...(saved?.phrases ?? "").split("\n"), ...(rules.customPhrases ?? [])]
+            .map((x) => x.trim())
+            .filter(Boolean),
+        };
+        const opt = {
+          ...options,
+          selection: { ...options.selection, messageIds: ids },
+          meId: i === 0 ? meId : local?.meId,
+          title: multi || format === "csv" ? "" : options.title,
+          header: multi || format === "csv" ? "" : options.header,
+        };
+        return { ...prepareExport(source, opt, i === 0 ? rules : other), source };
+      }),
+    [chats, choices, marks, rangeMode, matchIds, selectedIds, sharing, rules, options, meId, multi, format],
+  );
+  const prepared = parts[0];
   const outDoc = prepared?.doc ?? doc;
   const outOptions = prepared?.options ?? options;
-  const messages = useMemo(() => prepared?.messages ?? [], [prepared]);
-  const previewMessages = useMemo(() => messages.slice(0, PREVIEW_CAP), [messages]);
+  const messages = prepared?.messages ?? [];
+  const count = parts.reduce((sum, p) => sum + p.messages.length, 0);
+  const summary = useMemo(
+    () => (prepared ? buildExportSummary(prepared.doc, prepared.messages, prepared.options) : []),
+    [prepared],
+  );
   const isRaster = format === "png" || format === "pdf";
-  const summary = useMemo(() => (outDoc ? buildExportSummary(outDoc, messages, outOptions) : []), [outDoc, messages, outOptions]);
-  const feasibility = exportFeasibility(format, messages.length);
-  const redactionPreview = useMemo(() => (previewOpen && doc && redacting ? previewRedaction(doc, rules, 40) : null), [previewOpen, doc, rules, redacting]);
+  const feasibility = exportFeasibility(format, count);
+  const empty = parts.some((p) => !p.messages.length);
+  const invalidDates = chats.some((c, i) => {
+    const state = i === 0 ? { redactFrom, redactTo } : choices[c.id]?.redaction;
+    return state?.redactFrom && state.redactTo && state.redactFrom > state.redactTo;
+  });
+  const disabled = busy !== null || !feasibility.ok || empty || invalidDates;
+  useEffect(() => {
+    setLayout(null);
+    setResult(null);
+    setError(null);
+    setReport("");
+    setPrintable(null);
+    setPreviewIndex(0);
+    return () => {
+      cancelRef.current = true;
+    };
+  }, [parts, format]);
   const attachmentChoices = useMemo(() => {
     if (!attachmentsOpen || !doc) return [];
     const needle = attachmentFilter.trim().toLowerCase();
     const out: { id: string; name: string; category: string; sequence: number }[] = [];
-    for (const m of doc.messages) for (const a of m.attachments) {
-      const name = a.filename ?? "(unnamed)";
-      if (needle && !name.toLowerCase().includes(needle)) continue;
-      out.push({ id: a.id, name, category: a.category, sequence: m.sequence + 1 });
-      if (out.length >= 300) return out;
-    }
+    for (const m of doc.messages)
+      for (const a of m.attachments) {
+        const name = a.filename ?? "(unnamed)";
+        if (needle && !name.toLowerCase().includes(needle)) continue;
+        out.push({ id: a.id, name, category: a.category, sequence: m.sequence + 1 });
+      }
     return out;
   }, [attachmentsOpen, doc, attachmentFilter]);
 
-  const buildPages = async (list = messages) =>
-    renderSvgPages({
+  const buildPages = async () => {
+    if (layout) return layout;
+    const built = await renderSvgPages({
       doc: outDoc!,
-      messages: list,
+      messages,
       options: outOptions,
       entriesById,
       shouldCancel: () => cancelRef.current,
-      onProgress: (page, done, total) => setProgress({ label: `Laying out page ${page} · record ${done.toLocaleString()} of ${total.toLocaleString()}`, value: total > 0 ? done / total : null }),
+      onProgress: (page, done, total) => {
+        if (done % 25 === 0)
+          setProgress({
+            label: "Laying out page " + page + " · record " + done.toLocaleString() + " of " + total.toLocaleString(),
+            value: done / total,
+          });
+      },
     });
-
-  const runPreview = async () => {
-    if (!doc) return;
+    if (cancelRef.current) throw new Error("Export cancelled");
+    setLayout(built);
+    setPreviewIndex(0);
+    return built;
+  };
+  const run = async (mode: "preview" | "generate") => {
+    if (!doc || !prepared || !outDoc || disabled) return;
     cancelRef.current = false;
-    setBusy("preview");
+    setBusy(mode);
     setError(null);
     setResult(null);
+    setReport("");
+    setPrintable(null);
+    setProgress({ label: "Preparing the selection", value: null });
     try {
-      setProgress({ label: "Laying out preview", value: null });
-      const rendered = await buildPages(previewMessages);
-      setPages(rendered.pages);
-      setPreviewIndex(0);
-      const note =
-        messages.length > PREVIEW_CAP
-          ? ` Preview covers the first ${PREVIEW_CAP.toLocaleString()} of ${messages.length.toLocaleString()} selected records; generating the file renders all of them.`
-          : "";
+      if (mode === "preview") {
+        const rendered = await buildPages();
+        setResult(
+          rendered.pages.length.toLocaleString() +
+            " pages · " +
+            count.toLocaleString() +
+            " records · " +
+            rendered.embeddedMedia.toLocaleString() +
+            " images embedded.",
+        );
+        return;
+      }
+      const record = archives.find((a) => a.conversationIds.includes(doc.id));
+      const file = await generateOutput({
+        format,
+        parts,
+        entries: entriesById,
+        provenance: {
+          archiveName: redactSource
+            ? REDACTED_SOURCE
+            : redacting
+              ? outDoc.importSummary.sourceFileName
+              : (record?.fileName ?? outDoc.importSummary.sourceFileName),
+          archiveSha256: sharing ? undefined : record?.sha256,
+          archiveSha256Unavailable: sharing
+            ? "Source checksum withheld for sharing."
+            : record?.sha256
+              ? undefined
+              : "The archive hash was not calculated for this session.",
+          importedAt: record?.importedAt,
+          sourceFilePath: outDoc.importSummary.sourceFilePath,
+          parser: record?.report?.inspection?.parser ?? { id: "whatsapp", version: "unknown" },
+          importDiagnostics: outDoc.importSummary.diagnostics,
+        },
+        ruleLabels: describeRules(rules, doc.participants.length),
+        layout: buildPages,
+        progress: (label, value) => setProgress({ label, value: value ?? null }),
+        stop: () => cancelRef.current || useApp.getState().screen !== "export",
+      });
+      if (cancelRef.current || useApp.getState().screen !== "export") throw new Error("Export cancelled");
+      if ("print" in file) {
+        setPrintable(file.print);
+        return;
+      }
+      downloadBlob(file.blob, file.name);
+      setReport(file.report);
       setResult(
-        `${rendered.pages.length.toLocaleString()} page(s) laid out. ${rendered.embeddedMedia.toLocaleString()} media embedded, ${rendered.skippedMedia.length.toLocaleString()} skipped.${note}`,
+        file.name +
+          " · " +
+          formatBytes(file.blob.size) +
+          " · " +
+          file.summary +
+          (file.manifestHash ? " Manifest SHA-256 " + file.manifestHash : ""),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(
+        cancelRef.current
+          ? "Export cancelled. Nothing was downloaded."
+          : err instanceof Error
+            ? err.message
+            : "Export failed. Try a smaller range.",
+      );
     } finally {
       setBusy(null);
       setProgress(null);
     }
   };
-
-  /** Refuses to hand out a redacted file that still contains a protected value. Findings carry no values. */
-  const guardText = (files: { name: string; text: string }[], protectedStrings: ProtectedStrings | undefined): LeakFinding[] => {
-    if (!protectedStrings) return [];
-    const findings = scanForLeaks(files, protectedStrings);
-    if (findings.length > 0) throw new DisclosureError(findings);
-    return findings;
-  };
-
-  const generate = async () => {
-    if (!doc || !prepared || !outDoc) return;
-    cancelRef.current = false;
-    setBusy("generate");
-    setError(null);
-    setResult(null);
-    const protectedStrings = prepared.protectedStrings;
-    const checked = redacting ? " Disclosure check passed: the generated output was re-read and no protected value was found." : "";
-    try {
-      if (messages.length === 0) throw new Error("The current selection contains no records. Widen the range or clear the participant filter.");
-      const feasible = exportFeasibility(format, messages.length);
-      if (!feasible.ok) throw new Error(feasible.reason);
-      const fileNameFor = (ext: string) => exportFileName(outDoc, ext, outOptions);
-
-      if (format === "txt") {
-        setProgress({ label: "Serializing transcript", value: 0.5 });
-        const text = toTxt(outDoc, messages, outOptions);
-        guardText([{ name: fileNameFor("txt"), text }], protectedStrings);
-        downloadBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), fileNameFor("txt"));
-        setResult(`TXT written: ${messages.length.toLocaleString()} records, ${formatBytes(new Blob([text]).size)}.${checked}`);
-      } else if (format === "json") {
-        setProgress({ label: "Serializing normalized data", value: 0.5 });
-        const text = toJson(outDoc, messages, outOptions);
-        guardText([{ name: fileNameFor("json"), text }], protectedStrings);
-        downloadBlob(new Blob([text], { type: "application/json;charset=utf-8" }), fileNameFor("json"));
-        setResult(`JSON written with schema v3: ${messages.length.toLocaleString()} records, ${formatBytes(new Blob([text]).size)}.${checked}`);
-      } else if (format === "csv") {
-        setProgress({ label: "Serializing table", value: 0.5 });
-        const text = toCsv(outDoc, messages, { mediaCategories: categories });
-        guardText([{ name: fileNameFor("csv"), text }], protectedStrings);
-        downloadBlob(new Blob([text], { type: "text/csv;charset=utf-8" }), fileNameFor("csv"));
-        setResult(`CSV written: ${messages.length.toLocaleString()} rows, ${formatBytes(new Blob([text]).size)}. UTF-8 with BOM. Cells that start with = + - or @ are prefixed with ' so spreadsheets read them as text.${checked}`);
-      } else if (format === "html") {
-        setProgress({ label: "Rendering self-contained HTML", value: null });
-        const rendered = await toHtml(outDoc, messages, outOptions, (done, total) =>
-          setProgress({ label: `Rendering record ${done.toLocaleString()} of ${total.toLocaleString()}`, value: total > 0 ? done / total : null }),
-        );
-        guardText([{ name: fileNameFor("html"), text: rendered.html }], protectedStrings);
-        const blob = new Blob([rendered.html], { type: "text/html;charset=utf-8" });
-        downloadBlob(blob, fileNameFor("html"));
-        setResult(
-          `HTML written (${formatBytes(blob.size)}): ${rendered.embeddedMedia.toLocaleString()} media embedded as data URIs, ${rendered.skippedMedia.length.toLocaleString()} skipped.${checked}`,
-        );
-      } else if (format === "svg" || format === "png" || format === "pdf") {
-        const rendered = await buildPages();
-        setPages(rendered.pages);
-        // Raster and PDF pages are drawn from these same SVG pages, so scanning them covers every output text.
-        guardText([...rendered.pages.map((p, i) => ({ name: `page-${i + 1}.svg`, text: p.svg })), { name: fileNameFor(format), text: "" }], protectedStrings);
-        if (format === "svg") {
-          if (rendered.pages.length === 1) {
-            const blob = new Blob([rendered.pages[0].svg], { type: "image/svg+xml;charset=utf-8" });
-            downloadBlob(blob, fileNameFor("svg"));
-            setResult(`SVG written: 1 page, ${formatBytes(blob.size)}. Text stays vector; photos remain raster.${checked}`);
-          } else {
-            const zip = new JSZip();
-            rendered.pages.forEach((page, i) => zip.file(`${fileNameFor("svg").replace(/\.svg$/, "")}-page-${String(i + 1).padStart(3, "0")}.svg`, page.svg));
-            const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
-            downloadBlob(blob, fileNameFor("zip").replace(/\.zip$/, "-svg-pages.zip"));
-            setResult(`SVG written: ${rendered.pages.length.toLocaleString()} pages bundled into a ZIP (${formatBytes(blob.size)}).${checked}`);
-          }
-        } else if (format === "png") {
-          const zip = new JSZip();
-          let single: Blob | null = null;
-          for (let i = 0; i < rendered.pages.length; i += 1) {
-            if (cancelRef.current) throw new Error("Export cancelled");
-            setProgress({ label: `Rasterizing page ${i + 1} of ${rendered.pages.length}`, value: (i + 1) / rendered.pages.length });
-            const page = rendered.pages[i];
-            const raster = await svgToPng(page.svg, page.width, page.height, scale, i);
-            if (rendered.pages.length === 1) single = raster.blob;
-            else zip.file(`page-${String(i + 1).padStart(3, "0")}.png`, raster.blob);
-            await new Promise((resolve) => setTimeout(resolve, 0));
-          }
-          if (single) {
-            downloadBlob(single, fileNameFor("png"));
-            setResult(`PNG written at ${scale}× scale: ${formatBytes(single.size)}. Raster output cannot be zoomed infinitely; use SVG for vector text.${checked}`);
-          } else {
-            const blob = await zip.generateAsync({ type: "blob" });
-            downloadBlob(blob, fileNameFor("zip").replace(/\.zip$/, "-png-pages.zip"));
-            setResult(`PNG written: ${rendered.pages.length.toLocaleString()} pages at ${scale}× scale, bundled into a ZIP (${formatBytes(blob.size)}).${checked}`);
-          }
-        } else {
-          setProgress({ label: "Encoding PDF pages", value: 0.1 });
-          const blob = await renderPdf(rendered.pages, Math.min(scale, 2));
-          downloadBlob(blob, fileNameFor("pdf"));
-          setResult(
-            `PDF written: ${rendered.pages.length.toLocaleString()} page(s), ${formatBytes(blob.size)}. Pages are rasterized from the SVG layout, so text is not selectable in this build.${checked}`,
-          );
-        }
-      } else if (format === "documentation") {
-        setProgress({ label: "Building documentation bundle", value: null });
-        const record = archives.find((a) => a.conversationIds.includes(doc.id));
-        const parser = record?.report?.inspection?.parser ?? { id: "whatsapp", version: "unknown" };
-        const bundle = await buildDocumentationBundle({
-          doc: outDoc,
-          messages,
-          options: outOptions,
-          provenance: {
-            archiveName: redactSource ? REDACTED_SOURCE : record?.fileName ?? doc.importSummary.sourceFileName,
-            archiveSha256: record?.sha256,
-            archiveSha256Unavailable: record?.sha256 ? undefined : "The archive hash was not calculated for this session.",
-            importedAt: record?.importedAt,
-            sourceFilePath: outDoc.importSummary.sourceFilePath,
-            parser,
-            importDiagnostics: outDoc.importSummary.diagnostics,
-          },
-          entriesById,
-          redaction: prepared.redaction ? { summary: prepared.redaction.summary, rules: describeRules(rules, doc.participants.length) } : undefined,
-          protectedStrings,
-          shouldCancel: () => cancelRef.current,
-          onProgress: (done, total, label) => setProgress({ label, value: total > 0 ? done / total : null }),
-        });
-        if (bundle.leaks.length > 0) throw new DisclosureError(bundle.leaks);
-        downloadBlob(bundle.blob, bundle.fileName);
-        setResult(
-          `Documentation bundle written (${formatBytes(bundle.blob.size)}): numbered transcript, processing record, manifest and ${bundle.mediaIncluded.toLocaleString()} media file(s). Manifest SHA-256: ${bundle.manifestSha256 ?? "not calculated"}. Record this value separately, because the bundle cannot contain its own hash.${checked}`,
-        );
-      } else {
-        setProgress({ label: "Collecting original media", value: null });
-        const bundle = await buildZipBundle({
-          doc: outDoc,
-          messages,
-          options: outOptions,
-          entriesById,
-          shouldCancel: () => cancelRef.current,
-          onProgress: (done, total, label) => setProgress({ label, value: total > 0 ? done / total : null }),
-        });
-        if (protectedStrings) {
-          const zip = await JSZip.loadAsync(await bundle.blob.arrayBuffer());
-          const files: { name: string; text: string }[] = [];
-          for (const [name, entry] of Object.entries(zip.files)) {
-            if (entry.dir) continue;
-            files.push({ name, text: /\.(txt|json|csv|html|svg|md)$/i.test(name) ? await entry.async("string") : "" });
-          }
-          guardText([...files, { name: fileNameFor("zip"), text: "" }], protectedStrings);
-        }
-        downloadBlob(bundle.blob, fileNameFor("zip"));
-        setResult(
-          `ZIP bundle written (${formatBytes(bundle.blob.size)}): transcript, JSON, CSV, HTML, manifests and ${bundle.mediaIncluded.toLocaleString()} original media file(s) copied unmodified. ${bundle.mediaSkipped.length.toLocaleString()} skipped.${checked}`,
-        );
-      }
-      setToast({ text: "Export downloaded to this device", tone: "ok" });
-    } catch (err) {
-      if (err instanceof DisclosureError) {
-        const files = [...new Set(err.findings.map((f) => f.file))];
-        const kinds = [...new Set(err.findings.map((f) => f.kind))].join(", ");
-        setError(
-          `Nothing was downloaded. The disclosure check found ${err.findings.reduce((n, f) => n + f.count, 0)} protected value(s) (${kinds}) in ${files.length} output file(s). Adjust the redaction rules, the title or the header, and try again.`,
-        );
-      } else {
-        const message = err instanceof Error ? err.message : String(err);
-        setError(/cancel/i.test(message) ? "Export cancelled. Nothing was downloaded and no temporary file was kept." : message);
-      }
-    } finally {
-      setBusy(null);
-      setProgress(null);
-    }
-  };
-
   if (!doc) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
@@ -395,7 +471,12 @@ export default function ExportScreen() {
     <div className="flex h-full min-h-0 flex-col">
       <header className="z-20 flex-none border-b border-[var(--line)] bg-[var(--surface)] safe-top">
         <div className="mx-auto flex max-w-[1120px] items-center gap-2 px-3 py-2.5">
-          <button type="button" className="icon-btn" onClick={() => setScreen("conversation")} aria-label="Back to conversation">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setScreen("conversation")}
+            aria-label="Back to conversation"
+          >
             <IconArrowLeft />
           </button>
           <div className="min-w-0 flex-1">
@@ -403,291 +484,574 @@ export default function ExportScreen() {
               Export
             </h1>
             <p className="truncate text-[12px] text-[var(--text-3)]">
-              {messages.length.toLocaleString()} of {doc.messages.length.toLocaleString()} records selected · generated on this device
+              {count.toLocaleString()} of {chats.reduce((n, c) => n + c.messages.length, 0).toLocaleString()} records
+              selected · generated on this device
             </p>
           </div>
+          <button
+            className="btn btn-sm btn-outline"
+            onClick={() => {
+              reviewRef.current?.scrollIntoView({ block: "start" });
+              reviewRef.current?.focus({ preventScroll: true });
+            }}
+          >
+            Review
+          </button>
         </div>
       </header>
 
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid max-w-[1120px] gap-5 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           {/* ------------------------------------------------------ controls */}
-          <div className="space-y-4">
-            <section className="card p-4">
-              <span className="label">Format</span>
-              <div className="grid gap-1.5 sm:grid-cols-2">
-                {FORMAT_INFO.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setFormat(item.id)}
-                    aria-pressed={format === item.id}
-                    className={cn(
-                      "rounded-[var(--radius)] border px-3 py-2.5 text-left transition-all",
-                      format === item.id
-                        ? "border-[var(--brand)] bg-[var(--brand-soft)] shadow-[var(--shadow-1)]"
-                        : "border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]",
-                    )}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-[14px] font-semibold">{item.label}</span>
-                      <span className="tag tag-muted">{item.kind}</span>
-                    </span>
-                    <span className="mt-1 block text-[12px] leading-snug text-[var(--text-3)]">{item.note}</span>
+          <div className="min-w-0 space-y-4">
+            <fieldset className="min-w-0 space-y-4" disabled={!!busy}>
+              <section className="card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-base">Sharing options</strong>
+                  <button className="btn btn-primary" type="button" onClick={share}>
+                    Share a redacted copy
                   </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="card p-4">
-              <Segmented
-                label="Range"
-                value={rangeMode}
-                options={[
-                  { value: "all", label: "All records" },
-                  { value: "date-range", label: "Dates" },
-                  { value: "participants", label: "People" },
-                  { value: "selected", label: `Selected (${selectedIds.length})` },
-                ]}
-                onChange={(value) => setRangeMode(value)}
-              />
-              {doc.historyScope === "partial" ? <p className="hint">Partial history · only imported records are available.</p> : null}
-              {rangeMode === "date-range" && doc.importSummary.unresolvedDates > 0 ? <p className="hint">{doc.importSummary.unresolvedDates} unresolved timestamp(s) excluded from this date range.</p> : null}
-              {rangeMode === "date-range" ? (
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="hint mb-1 block" htmlFor="exp-from">
-                      From
-                    </label>
-                    <input id="exp-from" type="date" className="input" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="hint mb-1 block" htmlFor="exp-to">
-                      To
-                    </label>
-                    <input id="exp-to" type="date" className="input" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
-                  </div>
                 </div>
-              ) : null}
-              {rangeMode === "participants" ? (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {doc.participants.map((p) => {
-                    const on = participantIds.includes(p.id);
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className="chip"
-                        aria-pressed={on}
-                        onClick={() => setParticipantIds(on ? participantIds.filter((id) => id !== p.id) : [...participantIds, p.id])}
-                      >
-                        {p.displayName}
-                      </button>
-                    );
-                  })}
-                  {doc.participants.length === 0 ? <span className="hint">No senders were identified in this export.</span> : null}
-                </div>
-              ) : null}
-              {rangeMode === "selected" && selectedIds.length === 0 ? (
-                <Callout tone="warn" title="No messages selected">
-                  Open the conversation, tap <span className="font-semibold">Select messages</span>, choose records, then come back here.
-                </Callout>
-              ) : null}
-
-              <Divider />
-              <div className="divide-y divide-[var(--line)]">
-                <Switch
-                  checked={includeMedia}
-                  onChange={setIncludeMedia}
-                  label="Include media"
-                  description="Embeds matched files. Originals are never recompressed or altered."
-                />
-                <Switch
-                  checked={includeSystem}
-                  onChange={setIncludeSystem}
-                  label="Include system and group events"
-                  description="Encryption notices, membership changes, deleted-message markers"
-                />
-                {(format === "svg" || isRaster) && (
-                  <Switch checked={pageNumbers} onChange={setPageNumbers} label="Print page numbers" description="Adds “page X of N” to each page of paged layouts" />
-                )}
-              </div>
-
-              {includeMedia ? (
-                <div className="mt-3" role="group" aria-label="Media categories to include">
-                  <span className="label">Media categories</span>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className="chip" aria-pressed={categories.length === 0} onClick={() => setCategories([])}>
-                      All
-                    </button>
-                    {MEDIA_CATEGORIES.map((c) => {
-                      const on = categories.includes(c.id);
-                      return (
-                        <button key={c.id} type="button" className="chip" aria-pressed={on} onClick={() => setCategories(on ? categories.filter((x) => x !== c.id) : [...categories, c.id])}>
-                          {c.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="hint mt-1">Applies to embedded and copied media and to attachment columns in CSV. JSON always keeps every attachment reference.</p>
-                </div>
-              ) : null}
-
-              <Divider />
-              <div className="grid gap-3">
-                <div>
-                  <label className="label" htmlFor="exp-title">
-                    Custom title
-                  </label>
-                  <input id="exp-title" className="input" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={doc.title} />
-                </div>
-                <div>
-                  <label className="label" htmlFor="exp-header">
-                    Report header (plain text)
-                  </label>
-                  <textarea id="exp-header" className="input min-h-[64px]" maxLength={600} value={header} onChange={(e) => setHeader(e.target.value)} placeholder="Optional text printed under the title, for example a case or reference note" />
-                </div>
-              </div>
-
-              <Divider />
-              <fieldset className="space-y-3">
-                <legend className="label">Redaction (optional, applied to a copy)</legend>
                 <p className="hint">
-                  You choose every rule. Redaction replaces or removes only what you select and what the patterns find. It will not catch nicknames, misspellings, addresses, text inside images or the
-                  content of media files. Review the preview, and keep the original archive private.
+                  Start with names, phone numbers, email addresses and file names hidden. Original media stays out by
+                  default. Check your copy before sharing.
                 </p>
-                <div>
-                  <span className="label">Replace participant names with “Participant N”</span>
-                  <div className="flex flex-wrap gap-2" role="group" aria-label="Participants to redact">
+                {sharing && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-sm text-[var(--brand-ink)]">Sharing preset applied</strong>
+                    <button
+                      className="btn btn-sm btn-outline"
+                      onClick={() => {
+                        setRedaction({
+                          sharing: false,
+                          redactParticipants: [],
+                          redactEmails: false,
+                          redactPhones: false,
+                          redactSource: false,
+                        });
+                      }}
+                    >
+                      Turn off preset
+                    </button>
+                  </div>
+                )}
+                {conversations.length > 1 && (
+                  <fieldset className="min-w-0">
+                    <legend className="label">Include other chats in a ZIP</legend>
+                    <p className="hint wrap-anywhere">Current chat · {doc.title}</p>
+                    {conversations
+                      .filter((c) => c.id !== doc.id)
+                      .map((c) => (
+                        <label className="flex min-h-11 items-center gap-3 text-sm wrap-anywhere" key={c.id}>
+                          <input
+                            type="checkbox"
+                            className="h-5 w-5 shrink-0"
+                            checked={additional.includes(c.id)}
+                            onChange={(e) => {
+                              addChats(
+                                e.target.checked ? [...additional, c.id] : additional.filter((id) => id !== c.id),
+                              );
+                              setFormat("zip");
+                              if (rangeMode === "participants") setRangeMode("all");
+                            }}
+                          />{" "}
+                          {c.title} · {c.messages.length.toLocaleString()} records
+                        </label>
+                      ))}
+                    {multi && (
+                      <p className="hint">
+                        Each chat keeps its own redaction rules. The sharing preset and custom phrases also apply to the
+                        other chats. Review each chat before saving.
+                      </p>
+                    )}
+                  </fieldset>
+                )}
+              </section>
+              <section className="card p-4">
+                <span className="label">Format</span>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {FORMAT_INFO.filter((f) => !multi || f.id === "zip").map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setFormat(item.id)}
+                      aria-pressed={format === item.id}
+                      className={cn(
+                        "rounded-[var(--radius)] border px-3 py-2.5 text-left transition-all",
+                        format === item.id
+                          ? "border-[var(--brand)] bg-[var(--brand-soft)] shadow-[var(--shadow-1)]"
+                          : "border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]",
+                      )}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-[14px] font-semibold">{item.label}</span>
+                        <span className="tag tag-muted">{item.kind}</span>
+                      </span>
+                      <span className="mt-1 block text-[12px] leading-snug text-[var(--text-3)]">
+                        {multi ? "Separate TXT and JSON transcripts, file list and checksums. No media." : item.note}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="card p-4">
+                <fieldset className="min-w-0">
+                  <legend className="label">Range</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["all", "All records"],
+                        ["date-range", "Dates"],
+                        ["month", "By month"],
+                        ["participants", "People"],
+                        ["marked", "Marked"],
+                        [
+                          "selected",
+                          "Selected (" + chats.reduce((n, c) => n + (choices[c.id]?.selectedIds.length ?? 0), 0) + ")",
+                        ],
+                        ["matches", "All search results"],
+                      ] as const
+                    ).map(([mode, label]) =>
+                      mode === "participants" && multi ? null : (
+                        <button
+                          key={mode}
+                          type="button"
+                          className="chip"
+                          aria-pressed={mode === rangeMode}
+                          onClick={() => setRangeMode(mode)}
+                        >
+                          {label}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </fieldset>
+                {rangeMode === "participants" && (
+                  <p className="hint mt-2">Only records attributed to the selected people are included.</p>
+                )}
+                {rangeMode === "marked" && (
+                  <p className="hint mt-2">Includes pins, favorites and bookmarks once each, in the original order.</p>
+                )}
+                {rangeMode === "matches" && (
+                  <p className="hint mt-2">
+                    {hits
+                      ? "All matches from the last completed search in the chosen chats."
+                      : "Complete a search first to include the results."}
+                  </p>
+                )}
+                {rangeMode === "month" && (
+                  <label className="mt-3 block text-sm">
+                    Month to download
+                    <select className="input mt-1" value={activeMonth} onChange={(e) => setMonth(e.target.value)}>
+                      {months.map(([key, n]) => (
+                        <option key={key} value={key}>
+                          {key === "undated" ? "Undated or uncertain" : key} · {n.toLocaleString()} records
+                        </option>
+                      ))}
+                    </select>
+                    <span className="hint mt-1 block">
+                      Download one month at a time to reduce memory use. Uncertain and undated records have their own
+                      group. Counts here precede the system event filter.
+                    </span>
+                  </label>
+                )}
+                {doc.historyScope === "partial" ? (
+                  <p className="hint">Partial history · only imported records are available.</p>
+                ) : null}
+                {rangeMode === "date-range" && doc.importSummary.unresolvedDates > 0 ? (
+                  <p className="hint">
+                    {doc.importSummary.unresolvedDates} unresolved timestamp(s) excluded from this date range.
+                  </p>
+                ) : null}
+                {rangeMode === "date-range" ? (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="hint mb-1 block" htmlFor="exp-from">
+                        From
+                      </label>
+                      <input
+                        id="exp-from"
+                        type="date"
+                        className="input"
+                        value={dateFrom}
+                        onChange={(e) => setDateFrom(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="hint mb-1 block" htmlFor="exp-to">
+                        To
+                      </label>
+                      <input
+                        id="exp-to"
+                        type="date"
+                        className="input"
+                        value={dateTo}
+                        onChange={(e) => setDateTo(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+                {rangeMode === "participants" ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {doc.participants.map((p) => {
-                      const on = redactParticipants.includes(p.id);
+                      const on = participantIds.includes(p.id);
                       return (
-                        <button key={p.id} type="button" className="chip" aria-pressed={on} onClick={() => setRedaction({redactParticipants:on ? redactParticipants.filter((x) => x !== p.id) : [...redactParticipants, p.id]})}>
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="chip"
+                          aria-pressed={on}
+                          onClick={() =>
+                            setParticipantIds(
+                              on ? participantIds.filter((id) => id !== p.id) : [...participantIds, p.id],
+                            )
+                          }
+                        >
                           {p.displayName}
                         </button>
                       );
                     })}
-                  </div>
-                  {redactParticipants.length > 0 ? (
-                    <div className="mt-2">
-                      <Switch checked={nameParts} onChange={value => setRedaction({nameParts:value})} label="Also replace first and last names on their own" description="Catches “Alice” when the participant is “Alice Nakamura”. Short common words that equal a name part are replaced too, so check the preview." />
-                    </div>
-                  ) : null}
-                </div>
-                {doc.importSummary.unresolvedDates > 0 && (redactFrom || redactTo) ?
-                  <Callout tone="warn" title="Unresolved dates need a separate check">
-                    Date-based redaction leaves {doc.importSummary.unresolvedDates} undated or uncertain record(s) unchanged. Review their dates or select those records individually before sharing.
-                  </Callout> : null}
-                <Switch checked={redactPhones} onChange={value => setRedaction({redactPhones:value})} label="Remove phone numbers" description="Digit patterns of 7 to 15 digits. Dates, times and file-name dates are left alone; long order numbers may be caught." />
-                <Switch checked={redactEmails} onChange={value => setRedaction({redactEmails:value})} label="Remove email addresses" />
-                <Switch checked={redactSource} onChange={value => setRedaction({redactSource:value})} label="Remove source file names and the title" description="Replaces the archive and chat file names in provenance fields." />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="label" htmlFor="red-from">
-                      Remove text from records on or after
-                    </label>
-                    <input id="red-from" type="date" className="input" value={redactFrom} onChange={(e) => setRedaction({redactFrom:e.target.value})} />
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="red-to">
-                      …and on or before
-                    </label>
-                    <input id="red-to" type="date" className="input" value={redactTo} onChange={(e) => setRedaction({redactTo:e.target.value})} />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                  <span>
-                    {redactMessageIds.length} record(s) marked in the reader, {redactAttachments.length} attachment(s) chosen.
-                  </span>
-                  <button type="button" className="btn btn-sm btn-outline" onClick={() => setAttachmentsOpen(true)}>
-                    Choose attachments to remove
-                  </button>
-                  {redactMessageIds.length > 0 ? (
-                    <button type="button" className="btn btn-sm btn-ghost" onClick={clearRedactMessages}>
-                      Clear marked records
-                    </button>
-                  ) : null}
-                </div>
-                {redacting ? (
-                  <div className="space-y-2">
-                    <Callout tone="brand" title="Redaction is active">
-                      Outputs are generated from a redacted copy. Internal ids are replaced by sequence numbers and the result cannot be reversed from the files. Before anything is downloaded, the generated output is
-                      re-read and the download is refused if a protected value is still present.
-                    </Callout>
-                    <button type="button" className="btn btn-sm btn-outline" onClick={() => setPreviewOpen(true)}>
-                      Preview what changes
-                    </button>
+                    {doc.participants.length === 0 ? (
+                      <span className="hint">No senders were identified in this export.</span>
+                    ) : null}
                   </div>
                 ) : null}
-              </fieldset>
+                {rangeMode === "selected" && selectedIds.length === 0 ? (
+                  <Callout tone="warn" title="No messages selected">
+                    Open the conversation, tap <span className="font-semibold">Select messages</span>, choose records,
+                    then come back here.
+                  </Callout>
+                ) : null}
 
-              <Divider />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Segmented
-                  label="Appearance"
-                  size="sm"
-                  value={appearance}
-                  options={[
-                    { value: "faithful", label: "WhatsApp-faithful" },
-                    { value: "modern", label: "Modern" },
-                  ]}
-                  onChange={setAppearance}
-                />
-                <Segmented
-                  label="Theme"
-                  size="sm"
-                  value={theme}
-                  options={[
-                    { value: "light", label: "Light" },
-                    { value: "dark", label: "Dark" },
-                  ]}
-                  onChange={setTheme}
-                />
-              </div>
-
-              {(format === "svg" || isRaster) && (
-                <>
-                  <Divider />
-                  <label className="label" htmlFor="preset">
-                    Page size
-                  </label>
-                  <select id="preset" className="select" value={preset} onChange={(e) => setPreset(e.target.value)}>
-                    {PAGE_PRESETS.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label} — {p.width}×{p.height}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
-
-              {isRaster && (
-                <div className="mt-3">
-                  <label className="label" htmlFor="scale">
-                    Output scale — {scale}× ({Math.round(pagePreset.width * scale)}×{Math.round(pagePreset.height * scale)} px per page)
-                  </label>
-                  <input
-                    id="scale"
-                    type="range"
-                    min={1}
-                    max={4}
-                    step={1}
-                    value={scale}
-                    onChange={(e) => setScale(Number(e.target.value))}
-                    className="w-full accent-[var(--brand)]"
+                <Divider />
+                <div className="divide-y divide-[var(--line)]">
+                  {supportsMedia && (
+                    <Switch
+                      checked={includeMedia}
+                      onChange={setIncludeMedia}
+                      label="Include media"
+                      description="Include allowed attachments. ZIPs copy original bytes. Page layouts draw supported images."
+                    />
+                  )}
+                  <Switch
+                    checked={includeSystem}
+                    onChange={setIncludeSystem}
+                    label="Include system and group events"
+                    description="Encryption notices, membership changes, deleted-message markers"
                   />
-                  <p className="hint mt-1">Higher scale means sharper text and much larger files. PDF uses at most 2× to stay openable.</p>
+                  {(format === "svg" || isRaster) && (
+                    <Switch
+                      checked={pageNumbers}
+                      onChange={setPageNumbers}
+                      label="Print page numbers"
+                      description="Adds “page X of N” to each page of paged layouts"
+                    />
+                  )}
                 </div>
-              )}
-            </section>
 
+                {includeMedia && supportsMedia ? (
+                  <div className="mt-3" role="group" aria-label="Media categories to include">
+                    <span className="label">Media categories</span>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="chip"
+                        aria-pressed={categories.length === 0}
+                        onClick={() => setCategories([])}
+                      >
+                        All
+                      </button>
+                      {MEDIA_CATEGORIES.map((c) => {
+                        const on = categories.includes(c.id);
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            className="chip"
+                            aria-pressed={on}
+                            onClick={() =>
+                              setCategories(on ? categories.filter((x) => x !== c.id) : [...categories, c.id])
+                            }
+                          >
+                            {c.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="hint mt-1">
+                      Applies to embedded and copied media and to attachment columns in CSV. JSON always keeps every
+                      attachment reference.
+                    </p>
+                  </div>
+                ) : null}
+
+                <Divider />
+                <div hidden={multi || format === "csv"} className="grid gap-3">
+                  <div>
+                    <label className="label" htmlFor="exp-title">
+                      Custom title
+                    </label>
+                    <input
+                      id="exp-title"
+                      className="input"
+                      maxLength={120}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder={doc.title}
+                    />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="exp-header">
+                      Report header (plain text)
+                    </label>
+                    <textarea
+                      id="exp-header"
+                      className="input min-h-[64px]"
+                      maxLength={600}
+                      value={header}
+                      onChange={(e) => setHeader(e.target.value)}
+                      placeholder="Optional text printed under the title, for example a case or reference note"
+                    />
+                  </div>
+                </div>
+
+                <Divider />
+                <fieldset className="space-y-3">
+                  <legend className="label">Redaction (optional, applied to a copy)</legend>
+                  <p className="hint">
+                    You choose every rule. Redaction replaces or removes only what you select and what the patterns
+                    find. It will not catch nicknames, misspellings, addresses, text inside images or the content of
+                    media files. Review the preview, and keep the original archive private.
+                  </p>
+                  <label className="block text-sm font-semibold" htmlFor="phrases">
+                    Custom phrases to remove
+                  </label>
+                  <textarea
+                    className="input min-h-20"
+                    id="phrases"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="One phrase per line"
+                    value={phrases}
+                    onChange={(e) => setRedaction({ phrases: e.target.value })}
+                  />
+                  <p className="hint">
+                    Matches ignore case and accents. Pictures, voice recordings, file metadata and context can still
+                    identify people. The privacy check covers generated text and file names only.
+                  </p>
+                  {multi && <p className="hint">The individual switches below apply to the current chat.</p>}
+                  <div>
+                    <span className="label">Replace participant names with “Participant N”</span>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Participants to redact">
+                      {doc.participants.map((p) => {
+                        const on = redactParticipants.includes(p.id);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className="chip"
+                            aria-pressed={on}
+                            onClick={() =>
+                              setRedaction({
+                                redactParticipants: on
+                                  ? redactParticipants.filter((x) => x !== p.id)
+                                  : [...redactParticipants, p.id],
+                              })
+                            }
+                          >
+                            {p.displayName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {redactParticipants.length > 0 ? (
+                      <div className="mt-2">
+                        <Switch
+                          checked={nameParts}
+                          onChange={(value) => setRedaction({ nameParts: value })}
+                          label="Also replace first and last names on their own"
+                          description="Catches “Alice” when the participant is “Alice Nakamura”. Short common words that equal a name part are replaced too, so check the preview."
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                  {doc.importSummary.unresolvedDates > 0 && (redactFrom || redactTo) ? (
+                    <Callout tone="warn" title="Unresolved dates need a separate check">
+                      Date-based redaction leaves {doc.importSummary.unresolvedDates} undated or uncertain record(s)
+                      unchanged. Review their dates or select those records individually before sharing.
+                    </Callout>
+                  ) : null}
+                  <Switch
+                    checked={redactPhones}
+                    onChange={(value) => setRedaction({ redactPhones: value })}
+                    label="Remove phone numbers"
+                    description="Digit patterns of 7 to 15 digits. Dates, times and file-name dates are left alone; long order numbers may be caught."
+                  />
+                  <Switch
+                    checked={redactEmails}
+                    onChange={(value) => setRedaction({ redactEmails: value })}
+                    label="Remove email addresses"
+                  />
+                  <Switch
+                    checked={redactSource}
+                    onChange={(value) => setRedaction({ redactSource: value })}
+                    label="Remove source file names and the title"
+                    description="Replaces the archive and chat file names in provenance fields."
+                  />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="label" htmlFor="red-from">
+                        Remove text from records on or after
+                      </label>
+                      <input
+                        id="red-from"
+                        type="date"
+                        className="input"
+                        value={redactFrom}
+                        onChange={(e) => setRedaction({ redactFrom: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="red-to">
+                        …and on or before
+                      </label>
+                      <input
+                        id="red-to"
+                        type="date"
+                        className="input"
+                        value={redactTo}
+                        onChange={(e) => setRedaction({ redactTo: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                    <span>
+                      {redactMessageIds.length} record(s) marked in the reader, {redactAttachments.length} attachment(s)
+                      chosen.
+                    </span>
+                    <button type="button" className="btn btn-sm btn-outline" onClick={() => setAttachmentsOpen(true)}>
+                      Choose attachments to remove
+                    </button>
+                    {redactMessageIds.length > 0 ? (
+                      <button type="button" className="btn btn-sm btn-ghost" onClick={clearRedactMessages}>
+                        Clear marked records
+                      </button>
+                    ) : null}
+                  </div>
+                  {redacting ? (
+                    <div className="space-y-2">
+                      <Callout tone="brand" title="Redaction is active">
+                        The original stays unchanged. A protected value found in the text or a file name blocks the
+                        download. Review the result for anything the rules missed.
+                      </Callout>
+                      <button type="button" className="btn btn-sm btn-outline" onClick={() => setPreviewOpen(true)}>
+                        Preview what changes
+                      </button>
+                    </div>
+                  ) : null}
+                </fieldset>
+
+                <Divider />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Segmented
+                    label="Appearance"
+                    size="sm"
+                    value={appearance}
+                    options={[
+                      { value: "faithful", label: "WhatsApp-faithful" },
+                      { value: "modern", label: "Modern" },
+                    ]}
+                    onChange={setAppearance}
+                  />
+                  <Segmented
+                    label="Theme"
+                    size="sm"
+                    value={theme}
+                    options={[
+                      { value: "light", label: "Light" },
+                      { value: "dark", label: "Dark" },
+                    ]}
+                    onChange={setTheme}
+                  />
+                </div>
+
+                {(format === "svg" || isRaster) && (
+                  <>
+                    <Divider />
+                    <label className="label" htmlFor="preset">
+                      Page size
+                    </label>
+                    <select id="preset" className="select" value={preset} onChange={(e) => setPreset(e.target.value)}>
+                      {PAGE_PRESETS.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label} — {p.width}×{p.height}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+
+                {isRaster && (
+                  <div className="mt-3">
+                    <label className="label" htmlFor="scale">
+                      Output scale — {scale}× ({Math.round(pagePreset.width * scale)}×
+                      {Math.round(pagePreset.height * scale)} px per page)
+                    </label>
+                    <input
+                      id="scale"
+                      type="range"
+                      min={1}
+                      max={4}
+                      step={1}
+                      value={scale}
+                      onChange={(e) => setScale(Number(e.target.value))}
+                      className="w-full accent-[var(--brand)]"
+                    />
+                    <p className="hint mt-1">
+                      Higher scale means sharper text and much larger files. PDF uses at most 2× to stay openable.
+                    </p>
+                  </div>
+                )}
+              </section>
+            </fieldset>
+            <div tabIndex={-1} ref={reviewRef} className="scroll-mt-3 rounded-xl">
+              <ExportReview parts={parts} entries={entriesById} format={format} />
+            </div>
             <section className="card p-4">
+              {empty && (
+                <p role="status" className="mb-2 text-sm text-[var(--warn)]">
+                  At least one chat has no selected records. Widen the range or remove the empty chat.
+                </p>
+              )}
+              {invalidDates && (
+                <p role="alert" className="text-sm">
+                  The redaction start date must come before the end date.
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-primary" disabled={busy !== null || !feasibility.ok} onClick={() => void generate()}>
-                  <IconDownload size={16} /> {busy === "generate" ? "Generating…" : `Generate ${format.toUpperCase()}`}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={disabled}
+                  onClick={() => void run("generate")}
+                >
+                  <IconDownload size={16} />{" "}
+                  {busy === "generate"
+                    ? "Generating…"
+                    : format === "print"
+                      ? "Prepare print preview"
+                      : format === "pdf"
+                        ? "Generate PDF · Image PDF"
+                        : `Generate ${format.toUpperCase()}`}
                 </button>
                 {(format === "svg" || isRaster) && (
-                  <button type="button" className="btn btn-outline" disabled={busy !== null} onClick={() => void runPreview()}>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={disabled}
+                    onClick={() => void run("preview")}
+                  >
                     <IconLayers size={16} /> {busy === "preview" ? "Rendering…" : "Preview layout"}
                   </button>
                 )}
@@ -715,67 +1079,109 @@ export default function ExportScreen() {
                   </Callout>
                 </div>
               ) : null}
+              {printable && <PrintReview data={printable} />}
+              {fileReport && (
+                <div className="mt-2">
+                  <button
+                    className="btn btn-outline btn-sm"
+                    onClick={() =>
+                      downloadBlob(new Blob([fileReport], { type: "application/json" }), "file-report.json")
+                    }
+                  >
+                    Download file report
+                  </button>
+                  <p className="hint mt-2">
+                    Includes the file name, omissions, processing history and SHA-256. A checksum identifies file bytes.
+                    It cannot establish who wrote the conversation.
+                  </p>
+                </div>
+              )}
               {result ? (
                 <div className="mt-3">
                   <Callout tone="ok" icon={<IconCheck size={20} />} title="Done">
-                    {result}
+                    <span className="wrap-anywhere">{result}</span>
                   </Callout>
                 </div>
               ) : null}
-              <p className="mt-3 text-[12px] leading-snug text-[var(--text-3)]">
-                Output is built by a dedicated layout renderer, not a screenshot of the visible screen. Long conversations are paginated; messages
-                taller than a page are split with a “continued” marker instead of being dropped.
+              <p className="hint mt-3">
+                For large downloads choose By month above. Each download keeps the original record order.
               </p>
             </section>
           </div>
 
           {/* ------------------------------------------------------- preview */}
           <div className="space-y-3 lg:sticky lg:top-3 lg:self-start">
-            <div className="card overflow-hidden">
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-2.5">
-                <span className="text-[14px] font-semibold">Layout preview</span>
-                {pages ? (
-                  <span className="flex items-center gap-2 text-[12px] tabular-nums text-[var(--text-3)]">
-                    <button type="button" className="btn btn-sm btn-ghost" disabled={previewIndex === 0} onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))}>
-                      Prev
-                    </button>
-                    page {previewIndex + 1}/{pages.length}
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost"
-                      disabled={previewIndex >= pages.length - 1}
-                      onClick={() => setPreviewIndex((i) => Math.min(pages.length - 1, i + 1))}
-                    >
-                      Next
-                    </button>
-                  </span>
-                ) : (
-                  <span className="text-[12px] text-[var(--text-3)]">not rendered yet</span>
-                )}
+            {(isRaster || format === "svg") && (
+              <div className="card overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-2.5">
+                  <span className="text-[14px] font-semibold">Layout preview</span>
+                  {pages ? (
+                    <span className="flex items-center gap-2 text-[12px] tabular-nums text-[var(--text-3)]">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        disabled={previewIndex === 0}
+                        onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))}
+                      >
+                        Prev
+                      </button>
+                      page {previewIndex + 1}/{pages.length}
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="Last layout page"
+                        disabled={previewIndex === pages.length - 1}
+                        onClick={() => setPreviewIndex(pages.length - 1)}
+                      >
+                        »
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        disabled={previewIndex >= pages.length - 1}
+                        onClick={() => setPreviewIndex((i) => Math.min(pages.length - 1, i + 1))}
+                      >
+                        Next
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="text-[12px] text-[var(--text-3)]">not rendered yet</span>
+                  )}
+                </div>
+                <div className="bg-[var(--bg-tint)] p-3">
+                  {previewPage ? (
+                    <SvgPreview page={previewPage} />
+                  ) : (
+                    <div className="flex h-56 flex-col items-center justify-center gap-2 rounded-[var(--radius)] border border-dashed border-[var(--line-strong)] px-4 text-center">
+                      <IconLayers size={20} />
+                      <p className="text-[14px] font-semibold">Render a preview</p>
+                      <p className="max-w-[38ch] text-[12px] leading-snug text-[var(--text-3)]">
+                        The preview is produced by the same renderer that writes the file, so what you see is what gets
+                        exported.
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="bg-[var(--bg-tint)] p-3">
-                {previewPage ? (
-                  <SvgPreview page={previewPage} />
-                ) : (
-                  <div className="flex h-56 flex-col items-center justify-center gap-2 rounded-[var(--radius)] border border-dashed border-[var(--line-strong)] px-4 text-center">
-                    <IconLayers size={20} />
-                    <p className="text-[14px] font-semibold">Render a preview</p>
-                    <p className="max-w-[38ch] text-[12px] leading-snug text-[var(--text-3)]">
-                      The preview is produced by the same renderer that writes the file, so what you see is what gets exported.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
+            )}
 
-            <div className="card p-4">
+            <div className="card p-4 wrap-anywhere">
               <span className="label">What will be written</span>
               <ul className="space-y-1.5 text-[12px] leading-snug text-[var(--text-2)]">
-                {summary.map((line) => (
+                {(multi
+                  ? [
+                      "ZIP · separate TXT and JSON transcripts",
+                      count.toLocaleString() + " records across " + parts.length + " chats",
+                      "Original media excluded.",
+                    ]
+                  : summary
+                ).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
                 <li>
-                  Format: {FORMAT_INFO.find((f) => f.id === format)?.label} — {FORMAT_INFO.find((f) => f.id === format)?.note}
+                  {multi
+                    ? "Files are grouped by chat in numbered folders."
+                    : FORMAT_INFO.find((f) => f.id === format)?.note}
                 </li>
                 <li>
                   Appearance: {appearance} · theme: {theme}
@@ -792,7 +1198,7 @@ export default function ExportScreen() {
               ) : null}
               {format === "pdf" ? (
                 <p className="hint mt-3">
-                  PDF pages are images rasterized from the SVG layout, so the text is not selectable or searchable in this build. For selectable text use TXT, HTML or CSV; SVG keeps vector text.
+                  Image PDF uses page images. For selectable text choose Print / Save as PDF, TXT or HTML.
                 </p>
               ) : null}
             </div>
@@ -800,59 +1206,53 @@ export default function ExportScreen() {
         </div>
       </div>
 
-      <Sheet open={previewOpen} onClose={() => setPreviewOpen(false)} title="Redaction preview" description="Shown only on this screen. The Before column is never written to any export." size="lg">
-        {redactionPreview ? (
-          <div className="space-y-3">
-            <p className="text-[12px] text-[var(--text-2)]">
-              {redactionPreview.changedRecords.toLocaleString()} of {doc.messages.length.toLocaleString()} records change. {redactionPreview.summary.nameReplacements} name, {redactionPreview.summary.phoneReplacements} phone, {redactionPreview.summary.emailReplacements} email
-              replacement(s) across all fields, {redactionPreview.summary.bodiesRemoved} text removal(s), {redactionPreview.summary.attachmentsRemoved} attachment removal(s). Showing the first {redactionPreview.items.length}.
-            </p>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-[12px]">
-                <caption className="sr-only">Records that change, before and after redaction</caption>
-                <thead>
-                  <tr className="text-[var(--text-3)]">
-                    <th scope="col" className="py-1 pr-2 font-semibold">#</th>
-                    <th scope="col" className="py-1 pr-2 font-semibold">Before</th>
-                    <th scope="col" className="py-1 font-semibold">After</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {redactionPreview.items.map((item) => (
-                    <tr key={item.sequence} className="border-t border-[var(--line)] align-top">
-                      <th scope="row" className="py-1.5 pr-2 font-normal tabular-nums">{item.sequence}</th>
-                      <td className="py-1.5 pr-2">
-                        <div className="font-semibold">{item.before.sender ?? "system"}</div>
-                        <div className="whitespace-pre-wrap break-words">{item.before.body.slice(0, 240)}</div>
-                        {item.before.attachments.length > 0 ? <div className="text-[var(--text-3)]">{item.before.attachments.join(", ")}</div> : null}
-                      </td>
-                      <td className="py-1.5">
-                        <div className="font-semibold">{item.after.sender ?? "system"}</div>
-                        <div className="whitespace-pre-wrap break-words">{item.after.body.slice(0, 240)}</div>
-                        {item.after.attachments.length > 0 ? <div className="text-[var(--text-3)]">{item.after.attachments.join(", ")}</div> : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : null}
+      <Sheet
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title="Redaction preview"
+        description="Shown only on this screen. The Before column is never written to any export."
+        size="lg"
+      >
+        <RecordReview parts={parts} changes />
       </Sheet>
 
-      <Sheet open={attachmentsOpen} onClose={() => setAttachmentsOpen(false)} title="Attachments to remove" description="Removed attachments lose their name, path and bytes in the output.">
+      <Sheet
+        open={attachmentsOpen}
+        onClose={() => setAttachmentsOpen(false)}
+        title="Attachments to remove"
+        description="Removed attachments lose their name, path and bytes in the output."
+      >
         <div className="space-y-3">
           <label className="label" htmlFor="att-filter">
             Filter by file name
           </label>
-          <input id="att-filter" type="search" className="input" value={attachmentFilter} onChange={(e) => setAttachmentFilter(e.target.value)} />
+          <input
+            id="att-filter"
+            type="search"
+            className="input"
+            value={attachmentFilter}
+            onChange={(e) => {
+              setAttachmentFilter(e.target.value);
+              setVisibleAttachments(100);
+            }}
+          />
           <ul className="max-h-[50vh] space-y-1 overflow-y-auto">
-            {attachmentChoices.map((a) => {
+            {attachmentChoices.slice(0, visibleAttachments).map((a) => {
               const on = redactAttachments.includes(a.id);
               return (
                 <li key={a.id}>
                   <label className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-[12px] hover:bg-[var(--surface-2)]">
-                    <input type="checkbox" checked={on} onChange={() => setRedaction({redactAttachments:on ? redactAttachments.filter((x) => x !== a.id) : [...redactAttachments, a.id]})} />
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() =>
+                        setRedaction({
+                          redactAttachments: on
+                            ? redactAttachments.filter((x) => x !== a.id)
+                            : [...redactAttachments, a.id],
+                        })
+                      }
+                    />
                     <span className="min-w-0 flex-1 truncate">{a.name}</span>
                     <span className="tag tag-muted">{a.category}</span>
                     <span className="tabular-nums text-[var(--text-3)]">#{a.sequence}</span>
@@ -861,7 +1261,11 @@ export default function ExportScreen() {
               );
             })}
           </ul>
-          {attachmentChoices.length >= 300 ? <p className="hint">Showing the first 300 matches. Filter to narrow the list.</p> : null}
+          {attachmentChoices.length > visibleAttachments && (
+            <button className="btn btn-outline" onClick={() => setVisibleAttachments((n) => n + 100)}>
+              Show more attachments ({attachmentChoices.length - visibleAttachments} remaining)
+            </button>
+          )}
         </div>
       </Sheet>
     </div>

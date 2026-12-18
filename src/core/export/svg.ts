@@ -29,8 +29,8 @@ export function stripXmlInvalid(value: string): string {
     .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd");
 }
 
-const BODY_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-const DISPLAY_FONT = 'system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+const BODY_FONT = "system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+const DISPLAY_FONT = "system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
 
 const ACCENTS = ["#0f766e", "#b45309", "#1d4ed8", "#be123c", "#15803d", "#0e7490", "#9a3412", "#4d7c0f"];
 
@@ -49,16 +49,57 @@ function paletteFor(options: ExportOptions): Palette {
   const dark = options.theme === "dark";
   if (options.appearance === "faithful") {
     return dark
-      ? { page: "#0b141a", bubbleIn: "#202c33", bubbleOut: "#005c4b", text: "#e9edef", meta: "#8696a0", chip: "#182229", rule: "#233138", mediaBox: "#0f1a20" }
-      : { page: "#efeae2", bubbleIn: "#ffffff", bubbleOut: "#d9fdd3", text: "#111b21", meta: "#667781", chip: "#ffffff", rule: "#e0dad2", mediaBox: "#f7f4ef" };
+      ? {
+          page: "#0b141a",
+          bubbleIn: "#202c33",
+          bubbleOut: "#005c4b",
+          text: "#e9edef",
+          meta: "#8696a0",
+          chip: "#182229",
+          rule: "#233138",
+          mediaBox: "#0f1a20",
+        }
+      : {
+          page: "#efeae2",
+          bubbleIn: "#ffffff",
+          bubbleOut: "#d9fdd3",
+          text: "#111b21",
+          meta: "#667781",
+          chip: "#ffffff",
+          rule: "#e0dad2",
+          mediaBox: "#f7f4ef",
+        };
   }
   return dark
-    ? { page: "#0e1512", bubbleIn: "#1b2320", bubbleOut: "#123b31", text: "#e8efec", meta: "#8aa39b", chip: "#16211d", rule: "#223029", mediaBox: "#131c19" }
-    : { page: "#f6f8f7", bubbleIn: "#ffffff", bubbleOut: "#e6f4ef", text: "#0b141a", meta: "#5b6b67", chip: "#ffffff", rule: "#e2e8e5", mediaBox: "#f2f6f4" };
+    ? {
+        page: "#0e1512",
+        bubbleIn: "#1b2320",
+        bubbleOut: "#123b31",
+        text: "#e8efec",
+        meta: "#8aa39b",
+        chip: "#16211d",
+        rule: "#223029",
+        mediaBox: "#131c19",
+      }
+    : {
+        page: "#f6f8f7",
+        bubbleIn: "#ffffff",
+        bubbleOut: "#e6f4ef",
+        text: "#0b141a",
+        meta: "#5b6b67",
+        chip: "#ffffff",
+        rule: "#e2e8e5",
+        mediaBox: "#f2f6f4",
+      };
 }
 
 export const escapeXml = (v: string): string =>
-  stripXmlInvalid(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  stripXmlInvalid(v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 function ctx(): CanvasRenderingContext2D {
@@ -89,15 +130,20 @@ function wrapText(text: string, font: string, maxWidth: number): string[] {
       } else {
         line = candidate;
       }
-      if (c.measureText(line).width > safeWidth * 3) {
+      if (c.measureText(line).width > safeWidth) {
         // Very long unbroken token: hard break it so it cannot overflow the page.
         let piece = "";
-        for (const ch of line) {
-          piece += ch;
-          if (c.measureText(piece).width > safeWidth) {
+        const graphemes =
+          typeof Intl.Segmenter === "function"
+            ? new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(line)
+            : line;
+        for (const token of graphemes) {
+          const ch = typeof token === "string" ? token : token.segment;
+          if (piece && c.measureText(piece + ch).width > safeWidth) {
             out.push(piece);
             piece = "";
           }
+          piece += ch;
         }
         line = piece;
       }
@@ -109,28 +155,50 @@ function wrapText(text: string, font: string, maxWidth: number): string[] {
 
 class PageBuilder {
   ops: string[] = [];
-  constructor(public index: number, public w: number, public h: number, public palette: Palette) {
+  constructor(
+    public index: number,
+    public w: number,
+    public h: number,
+    public palette: Palette,
+  ) {
     this.ops.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="${palette.page}"/>`);
   }
   rect(x: number, y: number, w: number, h: number, fill: string, r = 0, stroke?: string, dash?: string) {
     const s = stroke ? ` stroke="${stroke}" stroke-width="1"${dash ? ` stroke-dasharray="${dash}"` : ""}` : "";
-    this.ops.push(`<rect x="${round(x)}" y="${round(y)}" width="${round(Math.max(0, w))}" height="${round(Math.max(0, h))}" rx="${r}" fill="${fill}"${s}/>`);
+    this.ops.push(
+      `<rect x="${round(x)}" y="${round(y)}" width="${round(Math.max(0, w))}" height="${round(Math.max(0, h))}" rx="${r}" fill="${fill}"${s}/>`,
+    );
   }
-  text(x: number, y: number, value: string, size: number, weight: number, fill: string, anchor: "start" | "middle" | "end" = "start", family = BODY_FONT) {
+  text(
+    x: number,
+    y: number,
+    value: string,
+    size: number,
+    weight: number,
+    fill: string,
+    anchor: "start" | "middle" | "end" = "start",
+    family = BODY_FONT,
+  ) {
     this.ops.push(
       `<text x="${round(x)}" y="${round(y)}" font-family='${family}' font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}" xml:space="preserve">${escapeXml(value)}</text>`,
     );
   }
   image(x: number, y: number, w: number, h: number, href: string, radius = 6) {
     const id = `clip-${this.index}-${this.ops.length}`;
-    this.ops.push(`<defs><clipPath id="${id}"><rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" rx="${radius}"/></clipPath></defs>`);
-    this.ops.push(`<image x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" href="${href}" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`);
+    this.ops.push(
+      `<defs><clipPath id="${id}"><rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" rx="${radius}"/></clipPath></defs>`,
+    );
+    this.ops.push(
+      `<image x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" href="${href}" clip-path="url(#${id})" preserveAspectRatio="xMidYMid meet"/>`,
+    );
   }
   path(d: string, fill: string, transform?: string) {
     this.ops.push(`<path d="${d}" fill="${fill}"${transform ? ` transform="${transform}"` : ""}/>`);
   }
   line(x1: number, y1: number, x2: number, y2: number, stroke: string, width = 1) {
-    this.ops.push(`<line x1="${round(x1)}" y1="${round(y1)}" x2="${round(x2)}" y2="${round(y2)}" stroke="${stroke}" stroke-width="${width}"/>`);
+    this.ops.push(
+      `<line x1="${round(x1)}" y1="${round(y1)}" x2="${round(x2)}" y2="${round(y2)}" stroke="${stroke}" stroke-width="${width}"/>`,
+    );
   }
   toSvg(total: number, showNumbers = true): string {
     const footer = [
@@ -181,15 +249,36 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
     page = new PageBuilder(builders.length, w, h, palette);
     builders.push(page);
     page.rect(0, 0, w, RUNNING_HEADER_H + 12, palette.page);
-    page.text(MARGIN, 26, title.slice(0, 72), 11.5, 600, palette.meta, "start", DISPLAY_FONT);
+    page.text(
+      MARGIN,
+      26,
+      wrapText(title, `600 11.5px ${DISPLAY_FONT}`, contentWidth - 75)[0],
+      11.5,
+      600,
+      palette.meta,
+      "start",
+      DISPLAY_FONT,
+    );
     if (options.pageNumbers) page.text(w - MARGIN, 26, `page ${builders.length}`, 10.5, 400, palette.meta, "end");
     page.line(MARGIN, RUNNING_HEADER_H + 8, w - MARGIN, RUNNING_HEADER_H + 8, palette.rule);
     y = MARGIN + RUNNING_HEADER_H + 14;
   };
 
   // ---- Page 1 document header ------------------------------------------
-  page.text(MARGIN, y + 22, title.length > 60 ? `${title.slice(0, 57)}…` : title, 26, 800, palette.text, "start", DISPLAY_FONT);
-  y += 38;
+  for (const line of wrapText(title, `800 24px ${DISPLAY_FONT}`, contentWidth)) {
+    page.text(MARGIN, y + 22, line, 24, 800, palette.text, "start", DISPLAY_FONT);
+    y += 30;
+  }
+  y += 8;
+  for (const line of wrapText(
+    "Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.",
+    `400 10px ${BODY_FONT}`,
+    contentWidth,
+  )) {
+    page.text(MARGIN, y + 11, line, 10, 400, palette.meta);
+    y += 14;
+  }
+  y += 6;
   page.text(
     MARGIN,
     y + 12,
@@ -199,7 +288,14 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
     palette.meta,
   );
   y += 24;
-  page.text(MARGIN, y + 12, `Platform: ${doc.sourcePlatform} · date convention: ${doc.dateConvention} · encoding: ${doc.importSummary.encoding}`, 11, 400, palette.meta);
+  page.text(
+    MARGIN,
+    y + 12,
+    `Platform: ${doc.sourcePlatform} · date convention: ${doc.dateConvention} · encoding: ${doc.importSummary.encoding}`,
+    11,
+    400,
+    palette.meta,
+  );
   y += 20;
   const participantLine = doc.participants.map((p) => p.displayName).join(", ") || "No senders identified";
   const participantLines = wrapText(`Participants: ${participantLine}`, `400 11px ${BODY_FONT}`, contentWidth);
@@ -209,8 +305,9 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
   }
   const customHeader = exportHeader(options);
   if (customHeader) {
-    for (const paragraph of customHeader.split("\n").filter(Boolean).slice(0, 4)) {
-      for (const line of wrapText(paragraph, `500 12px ${BODY_FONT}`, contentWidth).slice(0, 3)) {
+    for (const paragraph of customHeader.split("\n").filter(Boolean)) {
+      for (const line of wrapText(paragraph, `500 12px ${BODY_FONT}`, contentWidth)) {
+        if (y + 36 > h - MARGIN - FOOTER_H) newPage();
         page.text(MARGIN, y + 12, line, 12, 500, palette.text);
         y += 16;
       }
@@ -241,15 +338,24 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
     }
 
     // ---- system event chips -------------------------------------------
-    if (m.isSystemEvent && !m.senderName) {
-      const lines = wrapText(m.body || "System event", `400 11.5px ${BODY_FONT}`, contentWidth * 0.86);
-      const boxH = lines.length * 15 + 14;
-      if (y + boxH > h - MARGIN - FOOTER_H) newPage();
-      const boxW = Math.min(contentWidth * 0.86, Math.max(...lines.map((l) => ctx().measureText(l).width)) + 28);
-      page.rect((w - boxW) / 2, y, boxW, boxH, palette.chip, 8, palette.rule);
-      lines.forEach((line, li) => page.text(w / 2, y + 18 + li * 15, line, 11.5, 400, palette.meta, "middle"));
-      y += boxH + 8;
+    if (m.isSystemEvent && !m.senderName && m.attachments.length === 0) {
+      const lines = wrapText(
+        (m.body || "System event") + " · " + m.rawTimestamp,
+        `400 11.5px ${BODY_FONT}`,
+        contentWidth * 0.86,
+      );
+      const perPage = Math.max(1, Math.floor((h - 2 * MARGIN - FOOTER_H - RUNNING_HEADER_H - 30) / 15));
+      for (let at = 0; at < lines.length; at += perPage) {
+        const chunk = lines.slice(at, at + perPage);
+        const boxH = chunk.length * 15 + 14;
+        if (y + boxH > h - MARGIN - FOOTER_H) newPage();
+        const boxW = Math.min(contentWidth, Math.max(...chunk.map((l) => ctx().measureText(l).width)) + 28);
+        page.rect((w - boxW) / 2, y, boxW, boxH, palette.chip, 8, palette.rule);
+        chunk.forEach((line, li) => page.text(w / 2, y + 18 + li * 15, line, 11.5, 400, palette.meta, "middle"));
+        y += boxH + 8;
+      }
       input.onProgress?.(builders.length, i + 1, messages.length);
+      if (i % 25 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
       continue;
     }
 
@@ -263,15 +369,24 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
         if (a.status !== "unsupported" && mime.startsWith("image/") && !entry.flags.includes("active-content")) {
           const dataUrl = await registry.getDataUrl(entry);
           if (dataUrl) {
-            embeddedMedia += 1;
             const dims = await imageSize(dataUrl);
+            if (!dims)
+              throw new Error("An image could not be decoded. Turn off media or choose ZIP to preserve original bytes.");
+            embeddedMedia += 1;
             const ratio = dims ? dims.width / dims.height : 4 / 3;
             const boxH = Math.min(220, Math.max(90, boxWidth / Math.max(0.4, ratio)));
             mediaBlocks.push({
               height: boxH + 18,
               draw: async (x, by) => {
                 page.image(x, by, boxWidth, boxH, dataUrl);
-                page.text(x, by + boxH + 13, `${linkLabel(a) || a.status} · ${a.linkedFilename || a.filename || "image"}`, 10, 400, palette.meta);
+                page.text(
+                  x,
+                  by + boxH + 13,
+                  `${linkLabel(a) || a.status} · ${a.linkedFilename || a.filename || "image"}`,
+                  10,
+                  400,
+                  palette.meta,
+                );
               },
             });
             continue;
@@ -282,11 +397,25 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
         }
       }
       const label = a.linkedFilename || a.filename || `${a.category} attachment`;
-      const sub = linkLabel(a) || (a.status === "omitted" ? "Omitted by export" : "") || (a.status === "missing" || a.status === "ambiguous" ? `${a.status} — ${a.statusReason}` : `${a.status} · ${a.mimeType ?? "type from extension"}`);
+      const sub =
+        linkLabel(a) ||
+        (a.status === "omitted" ? "Omitted by export" : "") ||
+        (a.status === "missing" || a.status === "ambiguous"
+          ? `${a.status} — ${a.statusReason}`
+          : `${a.status} · ${a.mimeType ?? "type from extension"}`);
       mediaBlocks.push({
         height: 66,
         draw: async (x, by) => {
-          page.rect(x, by, boxWidth, 48, palette.mediaBox, 6, palette.rule, a.status === "missing" || a.status === "ambiguous" ? "4 3" : undefined);
+          page.rect(
+            x,
+            by,
+            boxWidth,
+            48,
+            palette.mediaBox,
+            6,
+            palette.rule,
+            a.status === "missing" || a.status === "ambiguous" ? "4 3" : undefined,
+          );
           drawGlyph(page, a.category, x + 12, by + 14, palette.meta);
           const labelLines = wrapText(label, `600 11.5px ${BODY_FONT}`, boxWidth - 52).slice(0, 2);
           labelLines.forEach((l, li) => page.text(x + 40, by + 19 + li * 14, l, 11.5, 600, palette.text));
@@ -298,26 +427,31 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
 
     // ---- bubble layout -------------------------------------------------
     const mine = options.meId !== undefined && m.senderId === options.meId;
-    const showSender = Boolean(m.senderName) && (doc.kind === "group" || mine || m.isSystemEvent);
+    const showSender = Boolean(m.senderName);
     const bodyFont = `400 13.5px ${BODY_FONT}`;
     const bodyLines = m.body ? wrapText(m.body, bodyFont, maxBubbleWidth - 20) : [];
     const metaText = m.rawTimestamp || m.timestampIso || "no timestamp in source";
     const padTop = 8;
     const padBottom = 18;
-    const senderH = showSender ? 16 : 0;
+    const senderLines = showSender ? wrapText(m.senderName ?? "", `600 11.5px ${BODY_FONT}`, maxBubbleWidth - 24) : [];
+    const senderH = senderLines.length * 16;
     const mediaH = mediaBlocks.reduce((sum, b) => sum + b.height, 0);
     const lineH = 18;
-    const fullBubbleH = padTop + senderH + bodyLines.length * lineH + mediaH + padBottom;
 
     // Split bodies taller than one page instead of dropping content.
-    const available = h - MARGIN - FOOTER_H - y;
+    const maxHeight = h - 2 * MARGIN - FOOTER_H - RUNNING_HEADER_H - 14;
     const chunks: string[][] = [];
-    if (fullBubbleH > available && bodyLines.length > 0) {
-      const perPage = Math.max(3, Math.floor((h - MARGIN * 2 - FOOTER_H - RUNNING_HEADER_H - 40) / lineH));
-      for (let s = 0; s < bodyLines.length; s += perPage) chunks.push(bodyLines.slice(s, s + perPage));
-    } else {
-      chunks.push(bodyLines);
-    }
+    if (mediaH + senderH + padTop + padBottom > maxHeight)
+      throw new Error(
+        "A record has too many attachments or an unusually long sender name for this page. Try HTML or TXT.",
+      );
+    let at = 0;
+    do {
+      const room = maxHeight - padTop - padBottom - (chunks.length ? 0 : mediaH + senderH);
+      const take = Math.max(0, Math.floor(room / lineH));
+      chunks.push(bodyLines.slice(at, at + take));
+      at += take;
+    } while (at < bodyLines.length);
 
     for (let ci = 0; ci < chunks.length; ci += 1) {
       const lines = chunks[ci];
@@ -326,6 +460,7 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
       const bubbleH = padTop + (isFirst ? senderH : 0) + lines.length * lineH + (isFirst ? mediaH : 0) + padBottom;
       if (y + bubbleH > h - MARGIN - FOOTER_H) newPage();
 
+      ctx().font = bodyFont;
       const bubbleW = Math.min(
         maxBubbleWidth,
         Math.max(
@@ -339,13 +474,21 @@ export async function renderSvgPages(input: SvgRenderInput): Promise<SvgRenderRe
       const fill = mine ? palette.bubbleOut : palette.bubbleIn;
       page.rect(x, y, bubbleW, bubbleH, fill, 8, options.appearance === "modern" ? palette.rule : undefined);
       if (options.appearance === "modern") {
-        page.rect(mine ? x + bubbleW - 3 : x, y + 6, 3, bubbleH - 12, mine ? "#00a884" : (m.senderId ? accentFor.get(m.senderId) ?? palette.rule : palette.rule));
+        page.rect(
+          mine ? x + bubbleW - 3 : x,
+          y + 6,
+          3,
+          bubbleH - 12,
+          mine ? "#00a884" : m.senderId ? (accentFor.get(m.senderId) ?? palette.rule) : palette.rule,
+        );
       }
 
       let cy = y + padTop;
       if (isFirst && showSender && m.senderName) {
-        const accent = m.senderId ? accentFor.get(m.senderId) ?? palette.text : palette.text;
-        page.text(x + 12, cy + 11, m.senderName, 11.5, 600, mine ? palette.text : accent);
+        const accent = m.senderId ? (accentFor.get(m.senderId) ?? palette.text) : palette.text;
+        senderLines.forEach((line, index) =>
+          page.text(x + 12, cy + 11 + 16 * index, line, 11.5, 600, mine ? palette.text : accent),
+        );
         cy += senderH;
       }
       if (isFirst) {
@@ -391,7 +534,10 @@ function drawGlyph(page: PageBuilder, category: string, x: number, y: number, co
   }
   if (category === "image" || category === "sticker") {
     page.rect(x, y, 20, 18, "none", 2, color);
-    page.path(`M${x + 3} ${y + 14} L${x + 8} ${y + 8} L${x + 12} ${y + 12} L${x + 15} ${y + 9} L${x + 17} ${y + 14} Z`, color);
+    page.path(
+      `M${x + 3} ${y + 14} L${x + 8} ${y + 8} L${x + 12} ${y + 12} L${x + 15} ${y + 9} L${x + 17} ${y + 14} Z`,
+      color,
+    );
     return;
   }
   page.rect(x + 2, y, 15, 19, "none", 2, color);

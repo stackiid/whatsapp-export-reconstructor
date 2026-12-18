@@ -999,25 +999,6 @@ mark.hit {
   color: var(--action);
 }
 
-/* Keep last: the accessibility test reads everything from this rule on. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
-  }
-  .reveal {
-    opacity: 1;
-    transform: none;
-  }
-  .lift:hover {
-    transform: none;
-  }
-}
-
 /* Reader and results share the same controls at narrow widths. */
 .chat-search::-webkit-search-cancel-button {
   display: none;
@@ -1064,3 +1045,47 @@ mark.hit {
     padding-inline: 6px;
   }
 }
+
+@font-face {
+  font-family: "Noto Naskh Arabic";
+  font-style: normal;
+  font-weight: 400;
+  src: url("@fontsource/noto-naskh-arabic/files/noto-naskh-arabic-arabic-400-normal.woff2") format("woff2");
+}
+.print-only { display:none }
+.print-copy {color:#132d29;background:white;font:11pt/1.55 "Figtree Variable","Noto Naskh Arabic","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;max-width:185mm;overflow-wrap:anywhere}
+.print-copy h1 {font:700 21pt/1.2 "Figtree Variable","Noto Naskh Arabic",sans-serif;margin:0 0 4pt}
+.print-copy header{border-bottom:2pt solid #0d6f5d;padding-bottom:14pt;break-after:avoid}
+.print-copy small{display:block;color:#405d57;font-size:9pt}
+.print-copy article{border-bottom:0.5pt solid #d5dfda;padding:8pt 0;break-inside:avoid}
+.print-copy b{color:#12564c}
+.print-copy p{white-space:pre-wrap;margin:3pt 0;orphans:2;widows:2}
+.print-copy article.long{break-inside:auto}
+.print-copy article div{break-after:avoid}
+@media print {
+  @page { size:A4; margin:16mm }
+  html,body {height:auto!important;overflow:visible!important;background:white!important}
+  body:has(> .print-only)> :not(.print-only){display:none!important}
+  .print-only{display:block!important}
+}
+
+
+/* Keep last: the accessibility test reads everything from this rule on. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  .lift:hover {
+    transform: none;
+  }
+}
+

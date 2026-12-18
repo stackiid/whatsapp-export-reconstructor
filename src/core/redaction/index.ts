@@ -34,6 +34,8 @@ export interface RedactionRules {
   attachmentIds: string[];
   /** Replace the source file name and path in provenance fields. */
   sourceFileNames: boolean;
+  customPhrases?: string[];
+  hideAttachmentNames?: boolean;
 }
 
 export const EMPTY_RULES: RedactionRules = {
@@ -54,6 +56,8 @@ export function rulesActive(r: RedactionRules): boolean {
     r.messageIds.length > 0 ||
     r.attachmentIds.length > 0 ||
     r.sourceFileNames ||
+    r.hideAttachmentNames ||
+    r.customPhrases?.some((s) => s.trim()) === true ||
     Boolean(r.dateRange && (r.dateRange.fromMs !== undefined || r.dateRange.toMs !== undefined))
   );
 }
@@ -94,9 +98,32 @@ export const REDACTED_TITLE = "Redacted transcript";
 
 /** String fields that carry structure, not user content. Everything else is scrubbed. */
 const STRUCTURAL_KEYS = new Set([
-  "type", "kind", "status", "category", "linkMethod", "preview", "referenceCategory", "referenceMessageType", "source", "platform", "sourcePlatform", "dateOrder", "clock", "encoding",
-  "boundaryPatternId", "timestampPrecision", "timestampIso", "rawTimestamp", "parsedAt", "dateConvention",
-  "firstTimestampIso", "lastTimestampIso", "platformConfidence", "dateOrderConfidence", "mimeType", "entryId",
+  "type",
+  "kind",
+  "status",
+  "category",
+  "linkMethod",
+  "preview",
+  "referenceCategory",
+  "referenceMessageType",
+  "source",
+  "platform",
+  "sourcePlatform",
+  "dateOrder",
+  "clock",
+  "encoding",
+  "boundaryPatternId",
+  "timestampPrecision",
+  "timestampIso",
+  "rawTimestamp",
+  "parsedAt",
+  "dateConvention",
+  "firstTimestampIso",
+  "lastTimestampIso",
+  "platformConfidence",
+  "dateOrderConfidence",
+  "mimeType",
+  "entryId",
 ]);
 
 interface Matcher {
@@ -104,7 +131,11 @@ interface Matcher {
   counts: { names: number; phones: number; emails: number };
 }
 
-function buildMatcher(rules: RedactionRules, labelFor: (displayName: string) => string | undefined, names: { needle: string; label: string }[]): Matcher {
+function buildMatcher(
+  rules: RedactionRules,
+  labelFor: (displayName: string) => string | undefined,
+  names: { needle: string; label: string; literal?: boolean }[],
+): Matcher {
   const counts = { names: 0, phones: 0, emails: 0 };
   // Longest first so "Alice Nakamura" wins over "Alice".
   const folded = names
@@ -117,7 +148,7 @@ function buildMatcher(rules: RedactionRules, labelFor: (displayName: string) => 
     counts,
     replace(text: string): string {
       if (!text) return text;
-      const found: { start: number; end: number; label: string; kind: "name" | "phone" | "email" }[] = [];
+      const found: { start: number; end: number; label: string; kind: "name" | "phone" | "email" | "literal" }[] = [];
       // Cheap pre-check: pure-ASCII text that contains none of the needles cannot match, so the position map is skipped.
       const ascii = /^\p{ASCII}*$/u.test(text);
       const lower = ascii ? text.toLowerCase() : "";
@@ -125,34 +156,39 @@ function buildMatcher(rules: RedactionRules, labelFor: (displayName: string) => 
       if (live.length > 0) {
         const map = foldWithMap(text);
         for (const n of live) {
-          const boundary = needsBoundary(n.needle);
+          const boundary = !n.literal && needsBoundary(n.needle);
           let from = 0;
-          for (let guard = 0; guard < 5000; guard += 1) {
+          while (from < map.folded.length) {
             const idx = map.folded.indexOf(n.folded, from);
             if (idx < 0) break;
             const start = map.starts[idx];
             const end = map.ends[idx + n.folded.length - 1];
             from = idx + Math.max(1, n.folded.length);
             if (boundary && !isBoundary(text, start, end)) continue;
-            found.push({ start, end, label: n.label, kind: "name" });
+            found.push({ start, end, label: n.label, kind: n.literal ? "literal" : "name" });
           }
         }
       }
-      if (rules.emailAddresses) for (const [s, e] of findEmails(text)) found.push({ start: s, end: e, label: REDACTED_EMAIL, kind: "email" });
-      if (rules.phoneNumbers) for (const [s, e] of findPhones(text)) found.push({ start: s, end: e, label: REDACTED_PHONE, kind: "phone" });
+      if (rules.emailAddresses)
+        for (const [s, e] of findEmails(text)) found.push({ start: s, end: e, label: REDACTED_EMAIL, kind: "email" });
+      if (rules.phoneNumbers)
+        for (const [s, e] of findPhones(text)) found.push({ start: s, end: e, label: REDACTED_PHONE, kind: "phone" });
       if (found.length === 0) return text;
 
-      // Earliest first; on a tie the longer range wins; overlapping lesser ranges are dropped.
+      // Merge overlapping removals so a name inside an email cannot leave its domain behind.
       found.sort((a, b) => a.start - b.start || b.end - a.end);
       let out = "";
       let cursor = 0;
       for (const f of found) {
-        if (f.start < cursor) continue;
+        if (f.start < cursor) {
+          cursor = Math.max(cursor, f.end);
+          continue;
+        }
         out += text.slice(cursor, f.start) + f.label;
         cursor = f.end;
         if (f.kind === "name") counts.names += 1;
         else if (f.kind === "phone") counts.phones += 1;
-        else counts.emails += 1;
+        else if (f.kind === "email") counts.emails += 1;
       }
       return out + text.slice(cursor);
     },
@@ -160,14 +196,20 @@ function buildMatcher(rules: RedactionRules, labelFor: (displayName: string) => 
 }
 
 /** Collects the strings the leak scan must look for, from the ORIGINAL document. */
-function collectProtected(doc: ChatDocument, rules: RedactionRules, names: { needle: string }[], removedBodies: string[], removedFiles: string[]): ProtectedStrings {
+function collectProtected(
+  doc: ChatDocument,
+  rules: RedactionRules,
+  names: { needle: string }[],
+  removedBodies: string[],
+  removedFiles: string[],
+): ProtectedStrings {
   const phones = new Set<string>();
   const emails = new Set<string>();
   if (rules.phoneNumbers || rules.emailAddresses) {
     const texts: string[] = [doc.title, doc.importSummary.sourceFileName];
     for (const m of doc.messages) {
       texts.push(m.body, m.senderName ?? "", m.systemActor ?? "");
-      for (const a of m.attachments) texts.push(a.filename ?? "",a.linkedFilename ?? "",a.originalPath ?? "");
+      for (const a of m.attachments) texts.push(a.filename ?? "", a.linkedFilename ?? "", a.originalPath ?? "");
     }
     for (const p of doc.participants) texts.push(p.displayName, p.sourceName);
     for (const t of texts) {
@@ -176,13 +218,19 @@ function collectProtected(doc: ChatDocument, rules: RedactionRules, names: { nee
       if (rules.emailAddresses) for (const [s, e] of findEmails(t)) emails.add(t.slice(s, e));
     }
   }
-  const literals = new Set<string>();
+  const literals = new Set<string>((rules.customPhrases ?? []).map((p) => p.trim()).filter(Boolean));
   for (const b of removedBodies) if (normalizeForKey(b).trim().length >= 4) literals.add(b);
   for (const f of removedFiles) if (f && normalizeForKey(f).trim().length >= 3) literals.add(f);
   if (rules.sourceFileNames) {
-    for (const v of [doc.importSummary.sourceFileName, doc.importSummary.sourceFilePath]) if (v && normalizeForKey(v).length >= 3) literals.add(v);
+    for (const v of [doc.importSummary.sourceFileName, doc.importSummary.sourceFilePath])
+      if (v && normalizeForKey(v).length >= 3) literals.add(v);
   }
-  return { names: [...new Set(names.map((n) => n.needle))], phones: [...phones], emails: [...emails], literals: [...literals] };
+  return {
+    names: [...new Set(names.map((n) => n.needle))],
+    phones: [...phones],
+    emails: [...emails],
+    literals: [...literals],
+  };
 }
 
 function inDateRange(m: ChatMessage, range: RedactionRules["dateRange"]): boolean {
@@ -218,11 +266,22 @@ export function redactDocument(doc: ChatDocument, rules: RedactionRules): Redact
   for (const p of selectedParticipants) {
     const label = participantLabel.get(p.id)!;
     const variants = new Set<string>([p.displayName, p.sourceName]);
-    if (rules.includeNameParts) for (const part of [...nameParts(p.displayName), ...nameParts(p.sourceName)]) variants.add(part);
+    if (rules.includeNameParts)
+      for (const part of [...nameParts(p.displayName), ...nameParts(p.sourceName)]) variants.add(part);
     for (const v of variants) if (v && v.trim()) nameNeedles.push({ needle: v.trim(), label });
   }
 
-  const matcher = buildMatcher(rules, () => undefined, nameNeedles);
+  const extra = (rules.customPhrases ?? []).map((needle) => ({
+    needle: needle.trim(),
+    label: "[phrase removed]",
+    literal: true,
+  }));
+  if (rules.sourceFileNames) {
+    for (const needle of [doc.importSummary.sourceFileName, doc.importSummary.sourceFilePath]) {
+      if (needle) extra.push({ needle, label: REDACTED_SOURCE, literal: true });
+    }
+  }
+  const matcher = buildMatcher(rules, () => undefined, [...extra, ...nameNeedles]);
   const removedMessageIds = new Set(rules.messageIds);
   const removedAttachmentIds = new Set(rules.attachmentIds);
   const removedBodies: string[] = [];
@@ -234,9 +293,10 @@ export function redactDocument(doc: ChatDocument, rules: RedactionRules): Redact
   const participantIdMap = new Map<string, string>();
   doc.participants.forEach((p, i) => participantIdMap.set(p.id, `p-r${i + 1}`));
   const messageIdMap = new Map<string, string>();
-  doc.messages.forEach((m, i) => messageIdMap.set(m.id, `m-r${i + 1}`));
+  doc.messages.forEach((m) => messageIdMap.set(m.id, `m-r${m.sequence + 1}`));
 
-  const messages: ChatMessage[] = doc.messages.map((m, mi) => {
+  const messages: ChatMessage[] = doc.messages.map((m) => {
+    const mi = m.sequence;
     const wipe = removedMessageIds.has(m.id) || inDateRange(m, rules.dateRange);
     const isSelectedSender = m.senderId !== undefined && participantLabel.has(m.senderId);
 
@@ -258,7 +318,18 @@ export function redactDocument(doc: ChatDocument, rules: RedactionRules): Redact
           redacted: true,
         };
       }
-      return scrubDeep({ ...a, id, entryId: a.entryId }, undefined, matcher);
+      const clean = scrubDeep({ ...a, id, entryId: a.entryId, candidateEntryIds: undefined }, undefined, matcher);
+      if (rules.hideAttachmentNames) {
+        for (const name of [a.filename, a.linkedFilename, a.originalPath]) if (name) removedFiles.push(name);
+        return {
+          ...clean,
+          filename: "File " + (mi + 1) + "-" + (ai + 1),
+          linkedFilename: undefined,
+          originalPath: undefined,
+          statusReason: clean.status,
+        };
+      }
+      return clean;
     });
 
     let body = m.body;
@@ -268,19 +339,33 @@ export function redactDocument(doc: ChatDocument, rules: RedactionRules): Redact
       body = REDACTED_BODY;
     } else {
       body = matcher.replace(m.body);
+      if (rules.hideAttachmentNames)
+        for (const a of m.attachments)
+          for (const file of [a.originalPath, a.linkedFilename, a.filename]) {
+            if (file) body = body.split(file).join("[file name removed]");
+          }
     }
 
-    const senderName = m.senderName === undefined ? undefined : isSelectedSender ? participantLabel.get(m.senderId!) : matcher.replace(m.senderName);
+    const senderName =
+      m.senderName === undefined
+        ? undefined
+        : isSelectedSender
+          ? participantLabel.get(m.senderId!)
+          : matcher.replace(m.senderName);
     return {
-      ...scrubDeep({ ...m, body: "", attachments: [] as ChatAttachment[], senderName: undefined as string | undefined }, undefined, matcher),
+      ...scrubDeep(
+        { ...m, body: "", attachments: [] as ChatAttachment[], senderName: undefined as string | undefined },
+        undefined,
+        matcher,
+      ),
       id: messageIdMap.get(m.id)!,
-      senderId: m.senderId === undefined ? undefined : participantIdMap.get(m.senderId) ?? "p-r0",
+      senderId: m.senderId === undefined ? undefined : (participantIdMap.get(m.senderId) ?? "p-r0"),
       senderName,
       systemActor: m.systemActor === undefined ? undefined : matcher.replace(m.systemActor),
       body,
       attachments,
       // Diagnostics can quote source text, so they are scrubbed and, for wiped messages, dropped.
-      diagnostics: wipe ? [] : m.diagnostics.map((d) => matcher.replace(d)),
+      diagnostics: wipe || rules.hideAttachmentNames ? [] : m.diagnostics.map((d) => matcher.replace(d)),
     };
   });
 
@@ -306,6 +391,7 @@ export function redactDocument(doc: ChatDocument, rules: RedactionRules): Redact
   );
   const importSummary = {
     ...rest.importSummary,
+    diagnostics: rules.hideAttachmentNames ? [] : rest.importSummary.diagnostics,
     sourceFileName: rules.sourceFileNames ? REDACTED_SOURCE : rest.importSummary.sourceFileName,
     sourceFilePath: rules.sourceFileNames ? REDACTED_SOURCE : rest.importSummary.sourceFilePath,
   };
@@ -361,7 +447,11 @@ export function previewRedaction(doc: ChatDocument, rules: RedactionRules, limit
     const r = result.doc.messages[i];
     const beforeFiles = m.attachments.map((a) => a.filename);
     const afterFiles = r.attachments.map((a) => a.filename);
-    const differs = m.body !== r.body || m.senderName !== r.senderName || (m.systemActor ?? "") !== (r.systemActor ?? "") || beforeFiles.join("|") !== afterFiles.join("|");
+    const differs =
+      m.body !== r.body ||
+      m.senderName !== r.senderName ||
+      (m.systemActor ?? "") !== (r.systemActor ?? "") ||
+      beforeFiles.join("|") !== afterFiles.join("|");
     if (!differs) return;
     changed += 1;
     if (items.length < limit) {
@@ -384,7 +474,7 @@ export interface OutputText {
 
 export interface LeakFinding {
   file: string;
-  kind: "name" | "phone" | "email" | "removed-text" | "file-name";
+  kind: "name" | "phone" | "email" | "literal" | "removed-text" | "file-name";
   count: number;
 }
 
@@ -414,34 +504,78 @@ function countOccurrences(haystack: string, needle: string, boundary: boolean): 
  */
 export function scanForLeaks(files: OutputText[], protectedStrings: ProtectedStrings): LeakFinding[] {
   const findings: LeakFinding[] = [];
-  const names = protectedStrings.names.map((n) => ({ raw: n, folded: normalizeForKey(n), boundary: needsBoundary(n) })).filter((n) => n.folded.length > 0);
+  const names = protectedStrings.names
+    .map((n) => ({ raw: n, folded: normalizeForKey(n), boundary: needsBoundary(n) }))
+    .filter((n) => n.folded.length > 0);
   const emails = protectedStrings.emails.map((e) => normalizeForKey(e));
   const literals = protectedStrings.literals.map((l) => normalizeForKey(l).trim()).filter((l) => l.length > 0);
   const phoneRes = protectedStrings.phones.map(digitsPattern).filter((r): r is RegExp => r !== null);
 
   for (const file of files) {
-    for (const [label, text] of [["name", file.name], ["content", file.text]] as const) {
-      const folded = normalizeForKey(text);
+    for (const [label, text] of [
+      ["name", file.name],
+      ["content", file.text],
+    ] as const) {
+      // Compare decoded text as well as the serialized representation, including attributes.
+      let decoded = text;
+      if (label === "content" && /\.(html|svg)$/i.test(file.name)) {
+        decoded = text
+          .replace(/data:[^"\s]*?;base64,[A-Za-z0-9+/=]+/g, "")
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&amp;/g, "&");
+      } else if (label === "content" && /\.json$/i.test(file.name)) {
+        try {
+          const fields: string[] = [];
+          JSON.parse(text, (_key, value) => {
+            if (typeof value === "string") fields.push(value);
+            return value;
+          });
+          decoded = fields.join("\n");
+        } catch {
+          /* Scan raw output below. */
+        }
+      } else if (label === "content" && /\.csv$/i.test(file.name)) decoded = text.replace(/""/g, '"');
+      const folded = normalizeForKey(decoded === text ? text : text + "\n" + decoded);
       const nameCount = names.reduce((n, p) => n + countOccurrences(folded, p.folded, p.boundary), 0);
-      if (nameCount > 0) findings.push({ file: file.name, kind: label === "name" ? "file-name" : "name", count: nameCount });
+      if (nameCount > 0)
+        findings.push({ file: file.name, kind: label === "name" ? "file-name" : "name", count: nameCount });
       const emailCount = emails.reduce((n, e) => n + countOccurrences(folded, e, false), 0);
       if (emailCount > 0) findings.push({ file: file.name, kind: "email", count: emailCount });
       let phoneCount = 0;
       for (const re of phoneRes) phoneCount += (text.match(re) ?? []).length;
       if (phoneCount > 0) findings.push({ file: file.name, kind: "phone", count: phoneCount });
       const literalCount = literals.reduce((n, l) => n + countOccurrences(folded, l, false), 0);
-      if (literalCount > 0) findings.push({ file: file.name, kind: label === "name" ? "file-name" : "removed-text", count: literalCount });
+      if (literalCount > 0)
+        findings.push({ file: file.name, kind: label === "name" ? "file-name" : "removed-text", count: literalCount });
     }
   }
   return findings;
 }
 
 /** Maps selection options from original ids to the redacted document's ids. */
-export function remapSelection<T extends { messageIds?: string[]; participantIds?: string[] }>(selection: T, result: Pick<RedactionResult, "messageIdMap" | "participantIdMap">): T {
+export function remapSelection<T extends { messageIds?: string[]; participantIds?: string[] }>(
+  selection: T,
+  result: Pick<RedactionResult, "messageIdMap" | "participantIdMap">,
+): T {
   return {
     ...selection,
-    ...(selection.messageIds ? { messageIds: selection.messageIds.map((id) => result.messageIdMap.get(id)).filter((id): id is string => Boolean(id)) } : {}),
-    ...(selection.participantIds ? { participantIds: selection.participantIds.map((id) => result.participantIdMap.get(id)).filter((id): id is string => Boolean(id)) } : {}),
+    ...(selection.messageIds
+      ? {
+          messageIds: selection.messageIds
+            .map((id) => result.messageIdMap.get(id))
+            .filter((id): id is string => Boolean(id)),
+        }
+      : {}),
+    ...(selection.participantIds
+      ? {
+          participantIds: selection.participantIds
+            .map((id) => result.participantIdMap.get(id))
+            .filter((id): id is string => Boolean(id)),
+        }
+      : {}),
   };
 }
 

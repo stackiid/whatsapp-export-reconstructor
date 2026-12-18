@@ -126,3 +126,19 @@ numbers, not estimates.
 Run `npm test -- tests/unit/phase4-media.test.ts` for matching, source ownership, undo, export labels, schema migration, original bytes and preview lifetime. Run `npm run test:e2e -- attachments.spec.ts --workers=3` for candidate comparison, downloads, undo, repeated opens, a 320 px reader, voice playback teardown and the failed-video fallback.
 
 Keep the root preview directory stable during browser runs. A separate `npm run build` or `npm run check` can replace the files under a running preview. Run those checks first or use another extraction.
+
+## Phase 6 export checks
+
+Use only synthetic input. Run the focused tests from the project directory.
+
+```bash
+npm test -- tests/unit/phase6-export.test.ts
+npm run test:e2e -- export-review.spec.ts --workers=2
+npm run build
+node scripts/measure-export.mjs /tmp/phase-06-browser.json /tmp/phase-06-samples
+BENCH_OUT=/tmp/phase-06-node.json npm run test:bench
+```
+
+The optional last argument to the browser measurement retains the PNG and Image PDF samples for local inspection. It starts a Vite preview on port 4219. A fresh Pixel 7 profile goes offline after loading. The script checks every downloaded TXT row and timestamp at three sizes, cancellation during HTML writing, all PNG page digests, an image PDF and the HTML boundary using four synthetic files. Timings include reading back the downloads. A heap snapshot excludes native buffers. Repeat on physical phones before setting practical device limits.
+
+The browser suite reopens ZIPs with CRC checks, compares included files to independent Node SHA-256 values, checks a protected title blocks a download and verifies a previously hidden last page against the generated SVG. For print, use English, Urdu, Arabic, combined emoji, multiline text and a note spanning several pages. Compare both the rendered page and extracted text, confirm record numbers and the final marker, and check the final print dialog settings. The browser owns the printed file. The tested limits are recorded in the [Phase 6 report](reports/phase-06-export.md).

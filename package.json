@@ -20,9 +20,11 @@
   },
   "dependencies": {
     "@fontsource-variable/figtree": "5.2.10",
+    "@fontsource/noto-naskh-arabic": "5.3.1",
     "@fortawesome/fontawesome-svg-core": "6.7.2",
     "@fortawesome/free-solid-svg-icons": "6.7.2",
     "@fortawesome/react-fontawesome": "3.1.1",
+    "@noble/hashes": "1.8.0",
     "clsx": "2.1.1",
     "jszip": "^3.10.2",
     "react": "19.2.6",

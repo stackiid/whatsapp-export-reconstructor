@@ -85,7 +85,14 @@ Opening, selecting and re-parsing never write a new file to the saved slot. A sa
 - `core/marks.ts` indexes pins, favorites and bookmarks per conversation. An opted-in saved source can keep its marks and reading message ID. Alignment, display labels, selections and redaction settings stay in memory, keyed by conversation. Searches and downloads use original names unless export redaction is applied.
 - `core/analytics.ts` counts imported records, separates participant identities by chat and excludes unresolved dates from time buckets. Each chart has a table. The calendar opens the first record of the date in source order. Across chats it uses the first matching conversation in the current list.
 - `core/searchHistory.ts` keeps a bounded, deduplicated history after the user enables **Remember my searches**. Users can clear it at any time.
-- `core/export/csv.ts` and `options.ts` handle CSV, media categories, titles and size checks. `buildZipBundle` writes a SHA-256 manifest.
+
+## Export pipeline
+
+`ExportScreen.tsx` resolves marks and search hits to IDs within each conversation. `core/export/prepare.ts` selects in source order and applies any redaction to a copy. Name matching retains the full participant dictionary to catch references to absent senders. A subset exposes its own speakers and observed date bounds while keeping the source record total in the import summary.
+
+`ExportReview.tsx` and `core/export/output.ts` share these prepared records and the file policy from `core/export/review.ts`. A changed selection clears the previous preview and receipt. The layout renderer supplies SVG, PNG and the image PDF. The print view uses escaped React text nodes and a separate print stylesheet. Its browser-generated output is outside the app.
+
+For a redacted copy, checks cover the fields before layout and the generated text and names, including decoded markup attributes and reopened ZIP entries. A match prevents download. Binary media and rendered pixels require human inspection. File checksums use incremental SHA-256 over 1 MiB slices. Source deduplication retains its separate Web Crypto limit. A cancellation flag is checked between work batches and again before starting a download. See [export formats](export-formats.md).
 
 ## Media lifecycle
 

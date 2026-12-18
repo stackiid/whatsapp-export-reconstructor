@@ -15,7 +15,8 @@ export const EXPORT_FILE_BASE = "conversation";
 
 export function selectMessages(doc: ChatDocument, options: ExportOptions): ChatMessage[] {
   const { selection } = options;
-  const selected = new Set(selection.mode === "selected" ? selection.messageIds : []);
+  const selected = new Set(selection.messageIds);
+  const participants = new Set(selection.participantIds);
   return doc.messages.filter((m) => {
     if (!options.includeSystemEvents && m.isSystemEvent) return false;
     if (selection.mode === "all") return true;
@@ -26,11 +27,10 @@ export function selectMessages(doc: ChatDocument, options: ExportOptions): ChatM
       return true;
     }
     if (selection.mode === "participants") {
-      if (!m.senderId) return options.includeSystemEvents && m.isSystemEvent;
-      return (selection.participantIds ?? []).includes(m.senderId);
+      return !!m.senderId && participants.has(m.senderId);
     }
-    if (selection.mode === "selected") return selected.has(m.id);
-    return true;
+    if (selection.mode === "month") return (m.timestampIso?.slice(0, 7) ?? "undated") === selection.month;
+    return selected.has(m.id);
   });
 }
 
@@ -53,7 +53,10 @@ export function toTxt(doc: ChatDocument, messages: ChatMessage[], meta: ExportMe
   lines.push(`# ${exportTitle(doc, meta)}`);
   for (const h of exportHeader(meta).split("\n").filter(Boolean)) lines.push(`# ${h}`);
   lines.push(`# Reconstructed locally by WhatsApp Export Reconstructor on ${new Date().toISOString()}`);
-  lines.push(`# Source platform: ${doc.sourcePlatform} | Date convention: ${doc.dateConvention} | Records: ${messages.length}`);
+  lines.push("# Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.");
+  lines.push(
+    `# Source platform: ${doc.sourcePlatform} | Date convention: ${doc.dateConvention} | Records: ${messages.length}`,
+  );
   lines.push(`# Participants: ${doc.participants.map((p) => p.displayName).join(", ") || "none identified"}`);
   lines.push("");
   let lastDay = "";
@@ -63,17 +66,28 @@ export function toTxt(doc: ChatDocument, messages: ChatMessage[], meta: ExportMe
       lastDay = day;
       lines.push("", `--- ${day} ---`, "");
     }
-    const who = m.isSystemEvent ? (m.systemActor ? `${m.systemActor} (system)` : "system") : (m.senderName ?? "unknown sender");
+    const who = m.isSystemEvent
+      ? m.systemActor
+        ? `${m.systemActor} (system)`
+        : "system"
+      : (m.senderName ?? "unknown sender");
     const ts = m.rawTimestamp || m.timestampIso || "undated";
     const attach = m.attachments
       .filter((a) => categoryAllowed(a, meta))
-      .map((a) => `[${a.category}:${a.status}${linkLabel(a) ? ` · ${linkLabel(a)} · ${a.linkedFilename ?? ""}` : ""}${a.filename ? ` ${a.filename}` : ""}${a.status === "ambiguous" && a.candidateEntryIds?.length ? ` (${a.candidateEntryIds.length} candidates)` : ""}]`)
+      .map(
+        (a) =>
+          `[${a.category}:${a.status}${linkLabel(a) ? ` · ${linkLabel(a)} · ${a.linkedFilename ?? ""}` : ""}${a.filename ? ` ${a.filename}` : ""}${a.status === "ambiguous" && a.candidateEntryIds?.length ? ` (${a.candidateEntryIds.length} candidates)` : ""}]`,
+      )
       .join(" ");
     lines.push(`[${ts}] ${who}: ${m.body}${attach ? ` ${attach}` : ""}`);
   }
   lines.push("");
-  lines.push("# Attachment status legend: matched = linked, omitted = export did not name the file, missing = named but absent,");
-  lines.push("#                          ambiguous = several candidates, unsupported = linked without a preview or removed by redaction.");
+  lines.push(
+    "# Attachment status legend: matched = linked, omitted = export did not name the file, missing = named but absent,",
+  );
+  lines.push(
+    "#                          ambiguous = several candidates, unsupported = linked without a preview or removed by redaction.",
+  );
   return lines.join("\n");
 }
 
@@ -90,7 +104,8 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportM
       title: exportTitle(doc, meta),
       header: exportHeader(meta) || null,
       recordCount: messages.length,
-      schemaNote: "schemaVersion identifies the layout of this file; see docs/export-schema.md. Provenance is in conversation.importSummary and conversation.detection; diagnostics are per record and in importSummary.diagnostics.",
+      schemaNote:
+        "schemaVersion identifies the layout of this file; see docs/export-schema.md. Provenance is in conversation.importSummary and conversation.detection; diagnostics are per record and in importSummary.diagnostics.",
     },
     conversation: {
       id: doc.id,
@@ -161,12 +176,7 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportM
 }
 
 const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 export interface HtmlExportResult {
   html: string;
@@ -179,6 +189,7 @@ export async function toHtml(
   messages: ChatMessage[],
   options: ExportOptions,
   onProgress?: (done: number, total: number) => void,
+  shouldCancel?: () => boolean,
 ): Promise<HtmlExportResult> {
   const dark = options.theme === "dark";
   const faithful = options.appearance === "faithful";
@@ -197,7 +208,9 @@ export async function toHtml(
   parts.push(`<!doctype html><html lang="en"><head><meta charset="utf-8">`);
   parts.push(`<meta name="viewport" content="width=device-width,initial-scale=1">`);
   // The exported file carries no script and may only load its own embedded data: media.
-  parts.push(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`);
+  parts.push(
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`,
+  );
   parts.push(`<meta name="referrer" content="no-referrer">`);
   parts.push(`<title>${escapeHtml(exportTitle(doc, options))} — reconstructed chat</title>`);
   parts.push(`<style>
@@ -230,26 +243,36 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
   parts.push(`<header class="doc"><h1>${escapeHtml(exportTitle(doc, options))}</h1>`);
   const headerText = exportHeader(options);
   if (headerText) parts.push(`<div class="meta" style="white-space:pre-wrap">${escapeHtml(headerText)}</div>`);
-  parts.push(`<div class="meta">${doc.kind === "group" ? "Group conversation" : doc.kind === "direct" ? "One-to-one conversation" : "Conversation type not determinable"} · ${messages.length.toLocaleString()} records · ${doc.participants.length} participant(s)</div>`);
-  parts.push(`<div class="meta">Source platform: ${doc.sourcePlatform} · date convention: ${doc.dateConvention} · encoding: ${doc.importSummary.encoding}</div>`);
-  parts.push(`<div class="meta">Participants: ${escapeHtml(doc.participants.map((p) => p.displayName).join(", ") || "none identified")}</div></header>`);
+  parts.push(
+    `<div class="meta">${doc.kind === "group" ? "Group conversation" : doc.kind === "direct" ? "One-to-one conversation" : "Conversation type not determinable"} · ${messages.length.toLocaleString()} records · ${doc.participants.length} participant(s)</div>`,
+  );
+  parts.push(
+    `<div class="meta">Source platform: ${doc.sourcePlatform} · date convention: ${doc.dateConvention} · encoding: ${doc.importSummary.encoding}</div>`,
+  );
+  parts.push(
+    `<div class="meta">Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.</div><div class="meta">Participants: ${escapeHtml(doc.participants.map((p) => p.displayName).join(", ") || "none identified")}</div></header>`,
+  );
 
   let lastDay = "";
   for (let i = 0; i < messages.length; i += 1) {
+    if (i % 500 === 0 && shouldCancel) await new Promise((resolve) => setTimeout(resolve, 0));
+    if (shouldCancel?.()) throw new Error("Export cancelled");
     const m = messages[i];
     const day = m.timestampIso ? m.timestampIso.slice(0, 10) : "";
     if (day && day !== lastDay) {
       lastDay = day;
       parts.push(`<div class="day"><span>${escapeHtml(day)}</span></div>`);
     }
-    if (m.isSystemEvent && !m.senderName) {
-      parts.push(`<div class="sys"><div>${escapeHtml(m.body || "System event")}</div></div>`);
+    if (m.isSystemEvent && !m.senderName && !m.attachments.length) {
+      parts.push(
+        `<div class="sys"><div><bdi dir="auto">${escapeHtml(m.body || "System event")}</bdi><div class="stamp">${escapeHtml(m.rawTimestamp)}</div></div></div>`,
+      );
       continue;
     }
     const mine = options.meId !== undefined && m.senderId === options.meId;
     parts.push(`<div class="row ${mine ? "out" : "in"}"><div class="bubble">`);
-    if (m.senderName && (doc.kind === "group" || mine)) {
-      parts.push(`<div class="sender">${escapeHtml(m.senderName)}</div>`);
+    if (m.senderName || m.systemActor) {
+      parts.push(`<div class="sender" dir="auto">${escapeHtml(m.senderName ?? m.systemActor ?? "")}</div>`);
     }
     for (const a of m.attachments) {
       const cls = a.status === "matched" ? "att" : `att ${a.status}`;
@@ -270,7 +293,9 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
             inner = `<a href="${dataUrl}" download="${escapeHtml(safeDownloadName(a.linkedFilename || a.filename))}">Download ${escapeHtml(a.linkedFilename || a.filename)}</a>`;
           }
         } else {
-          skippedMedia.push(`${a.filename || "attachment"} (larger than the embedding limit or could not be read)`);
+          skippedMedia.push(
+            `${a.linkedFilename || a.filename || "attachment"} (over the 12 MiB embedding limit or could not be read)`,
+          );
         }
       } else if (options.includeMedia && a.status !== "missing" && entry && !categoryAllowed(a, options)) {
         inner = "";
@@ -279,16 +304,27 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
         `<div class="${cls}">${inner}<div>${escapeHtml(a.filename || `${a.category} attachment`)} · ${a.status}${linkLabel(a) ? ` · ${linkLabel(a)} · ${escapeHtml(a.linkedFilename ?? "")}` : ""}${a.status === "missing" || a.status === "ambiguous" ? ` — ${escapeHtml(a.statusReason)}` : ""}</div></div>`,
       );
     }
-    if (m.body) parts.push(`<div class="body">${escapeHtml(m.body)}</div>`);
+    if (m.body) parts.push(`<div class="body" dir="auto">${escapeHtml(m.body)}</div>`);
     parts.push(`<div class="stamp">${escapeHtml(m.rawTimestamp)}</div>`);
     parts.push(`</div></div>`);
     onProgress?.(i + 1, messages.length);
-    if (i % 200 === 0) await Promise.resolve();
   }
 
-  parts.push(`<footer class="doc"><div>Reconstructed locally in your browser. No message content left this device.</div>`);
-  parts.push(`<div class="legend">Attachment status: matched · omitted · missing · ambiguous · unsupported. Media embedded: ${embeddedMedia}. Skipped: ${skippedMedia.length}.</div>`);
-  parts.push(`<div class="legend">Diagnostics recorded during import: ${doc.importSummary.diagnostics.length}.</div></footer>`);
+  parts.push(
+    `<footer class="doc"><div>Reconstructed locally in your browser. No message content left this device.</div>`,
+  );
+  parts.push(
+    `<div class="legend">Attachment status: matched · omitted · missing · ambiguous · unsupported. Media embedded: ${embeddedMedia}. Skipped: ${skippedMedia.length}.</div>`,
+  );
+  parts.push(
+    `<div class="legend">Diagnostics recorded during import: ${doc.importSummary.diagnostics.length}.</div></footer>`,
+  );
+  if (skippedMedia.length)
+    parts.push(
+      "<section><h2>Files left out of this HTML</h2><ul>" +
+        skippedMedia.map((name) => "<li>" + escapeHtml(name) + "</li>").join("") +
+        "</ul></section>",
+    );
   parts.push(`</div></body></html>`);
 
   return { html: parts.join(""), embeddedMedia, skippedMedia };
@@ -315,15 +351,27 @@ export function describeSelection(doc: ChatDocument, options: ExportOptions): st
       const names = (sel.participantIds ?? []).map((id) => doc.participants.find((p) => p.id === id)?.displayName ?? id);
       return `participants: ${names.join(", ") || "none selected"}`;
     }
+    case "month":
+      return sel.month === "undated" ? "records without a confirmed date" : "month " + sel.month;
+    case "marked":
+      return "bookmarks, pins and favorites";
+    case "matches":
+      return "all matching records in this conversation";
     case "selected":
       return `${(sel.messageIds ?? []).length} individually selected or search-result records`;
   }
 }
 
-export const EXPORT_SUMMARY_DISCLAIMER = "This summary describes the selection only. It does not certify that the source export is complete or authentic.";
+export const EXPORT_SUMMARY_DISCLAIMER =
+  "This summary describes the selection only. It does not certify that the source export is complete or authentic.";
 
 /** Plain-text export summary used in the ZIP bundle and shown before download. */
-export function buildExportSummary(doc: ChatDocument, messages: ChatMessage[], options: ExportOptions, generatedAt = new Date()): string[] {
+export function buildExportSummary(
+  doc: ChatDocument,
+  messages: ChatMessage[],
+  options: ExportOptions,
+  generatedAt = new Date(),
+): string[] {
   const cats = options.mediaCategories && options.mediaCategories.length > 0 ? options.mediaCategories.join(", ") : "all";
   const first = messages.find((m) => m.timestampIso)?.timestampIso;
   const last = [...messages].reverse().find((m) => m.timestampIso)?.timestampIso;
@@ -333,7 +381,7 @@ export function buildExportSummary(doc: ChatDocument, messages: ChatMessage[], o
     ...(exportHeader(options) ? [`Header: ${exportHeader(options).replace(/\n/g, " / ")}`] : []),
     `Source conversation: ${doc.title} (local id ${doc.id}; not a WhatsApp identifier)`,
     `Selection: ${describeSelection(doc, options)}`,
-    `Records exported: ${messages.length} of ${doc.messages.length}`,
+    `Records exported: ${messages.length} of ${doc.importSummary.messageCount}`,
     `Observed range in export: ${first ?? "n/a"} to ${last ?? "n/a"}`,
     `System events: ${options.includeSystemEvents ? "included" : "excluded"}`,
     `Media: ${options.includeMedia ? `included (categories: ${cats})` : "not included"}; attachment references in selection: ${attachments}`,

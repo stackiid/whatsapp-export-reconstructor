@@ -347,8 +347,8 @@ export function PrivacyView() {
           "The archive you select is read with the browser File API and processed inside this tab. There is no upload endpoint, no server function and no remote processing of chat content.",
           "Text is decoded locally, parsed into records, and rendered. Media bytes are extracted on demand, wrapped in temporary object URLs, and displayed by your browser.",
           "Search runs against an in-memory index built from the parsed records. Queries never leave the tab.",
-          "Exports (SVG, PNG, PDF, HTML, JSON, TXT, CSV, ZIP and the documentation bundle) are generated locally and handed to your browser's download manager.",
-          "SHA-256 hashes are calculated locally with Web Crypto for files up to 64 MiB. Larger files are not hashed for duplicate detection. A hash identifies exact bytes; it does not show who created a file or that its content is genuine.",
+          "The app generates downloads locally. Print / Save as PDF opens the browser print dialog. Check the destination, headers and footers before saving.",
+          "Duplicate detection uses Web Crypto for sources up to 64 MiB. The app calculates download checksums locally in small blocks. A checksum identifies file bytes and cannot establish who wrote the conversation.",
         ]}
       />
 
@@ -357,7 +357,7 @@ export function PrivacyView() {
         items={[
           "The application source contains no configured chat-upload endpoint, remote processing integration, analytics or telemetry client. Static source inspection does not prove runtime network behavior.",
           "The app is designed to process chat content locally. A real-browser network audit must be completed for the production build before claiming that no unexpected request occurs.",
-          "Figtree and Font Awesome Free icons are bundled with the app. No remote font service is required.",
+          "Figtree, Noto Naskh Arabic and Font Awesome Free icons are bundled with the app. No remote font service is required.",
         ]}
       />
 
@@ -376,8 +376,8 @@ export function PrivacyView() {
       <H>Redaction and documentation bundles</H>
       <UL
         items={[
-          "Redaction is applied to a copy, only for the rules you choose, and cannot be reversed from the exported files. Internal ids that embed a hash of the original text are replaced by sequence numbers.",
-          "Before a redacted file is handed to you, the generated output is re-read and the download is refused if a value you chose to protect is still present. This check looks for the exact values and patterns you selected; it cannot find nicknames, misspellings, text inside images or the content of media files.",
+          "Redaction applies your rules to a copy. Share a redacted copy starts with original media switched off. Internal ids that embed a hash of the original text are replaced by sequence numbers.",
+          "A detected protected value blocks the download. Checks cover generated text, file names and text supplied for printing or rendering. Review pictures, voice recordings, file metadata, browser-generated print files and identifying context yourself.",
           "A documentation bundle records how its files were produced from the supplied archive (archive hash, parser version, selection, redaction counts, file hashes). It states nothing about whether the conversation is accurate or complete, and it is not a statement about legal or institutional acceptability.",
         ]}
       />
@@ -493,6 +493,7 @@ export function AboutView() {
       <KeyValue
         items={[
           ["React 19.2.6", "MIT"],
+          ["@noble/hashes 1.8.0", "MIT"],
           ["JSZip 3.10.2", "MIT or GPL-3.0 (used under MIT)"],
           ["Zustand 5.1.0", "MIT"],
           ["Tailwind CSS 4.1.17", "MIT"],
@@ -506,7 +507,7 @@ export function AboutView() {
       </p>
 
       <H>Fonts</H>
-      <p className="text-[12px] text-[var(--text-3)]">Figtree Variable by the Figtree Project Authors is bundled under the SIL Open Font License 1.1. Other scripts and exported documents use system fallback fonts.</p>
+      <p className="text-[12px] text-[var(--text-3)]">Figtree Variable and Noto Naskh Arabic are bundled under the SIL Open Font License 1.1. The print view uses local fonts and system fallback for emoji. Standalone HTML and SVG use the viewer’s fonts.</p>
 
       <H>Project license</H>
       <P>MIT. A copy is included in the repository as LICENSE.</P>

@@ -178,6 +178,8 @@ function emptyChoices() {
     selectMode: false,
     redactMessageIds: [] as string[],
     redaction: {
+      phrases: "",
+      sharing: false,
       redactParticipants: [] as string[],
       nameParts: true,
       redactPhones: false,

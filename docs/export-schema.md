@@ -56,6 +56,12 @@ tab or CR.
 summary lines), `files[]` (`path`, `sizeBytes`, `sha256`), `media[]` (`path`, `sizeBytes`,
 `sha256`, `originalPath`), `mediaSkipped[]`, `note`.
 
+`files` lists each payload once, including copied media. The manifest excludes itself. `references` maps a one-based source record and attachment number to a path or null. `omitted` lists the affected references with reasons. `omittedCount` counts references, so two messages can contribute two omissions for the same file. `history` lists processing steps. In redacted archives original media paths are withheld.
+
+The documentation bundle uses `processing-manifest.json`, with `transformationHistory`, a source description, a selection, a redaction summary, file hashes and the same reference map. The sharing preset withholds the original archive hash. In filtered transcripts, observed dates and participant counts cover the selection. The source import totals retain their original scope.
+
+Multi-chat ZIPs have separate `chat-001/`, `chat-002/` folders and a root manifest with `chats`, `files` and `omittedReferences`. Page ZIPs have a root manifest with `files`, `records`, `history`, `media` and `omittedCount`. The separate download report includes `output.path`, `output.sizeBytes` and `output.sha256` for the final file.
+
 A SHA-256 value identifies exact bytes. It does not show who created a file or that its
 content is authentic.
 

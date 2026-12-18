@@ -1,79 +1,42 @@
-# Export formats
+# Export formats and sharing
 
-Every format is produced by a dedicated renderer that reads the normalized
-`ChatDocument`. None of them screenshots the visible viewport, so output does not
-depend on scroll position, viewport size or which messages happen to be loaded.
+Open **Export** to choose a format and range. **Review** jumps to the record count, attachment policy and omissions for each chat. Use **Preview selected records** to browse 25 rows at a time or enter a page number. Original record numbers can have gaps after filtering. **Preview layout** builds all pages for SVG, PNG or Image PDF. Changing the options clears the previous layout and download report.
 
-Shared options: range (everything / date range / participants / selected
-messages, which is also how "search results" are exported), include media,
-media categories (images, videos, audio, documents, stickers, other), include
-system events, custom title, custom report header (plain text), page numbers
-(paged layouts), appearance (faithful or modern), theme (light or dark), and
-the alignment choice ("this participant is me"). The export screen shows an
-export summary (selection, counts, observed date range, media policy) before
-anything is written. The same summary is stored in the ZIP bundle.
+## Choosing records
 
-| Format | Kind | What you get | Limitations |
-| --- | --- | --- | --- |
-| **SVG** | Vector | Paginated pages with real `<text>` nodes, bubbles, sender labels, date chips, system chips, drawn attachment glyphs, and embedded photos as data URIs | Photos stay raster because their source is raster. An SVG opened outside the app uses the viewer device’s system sans-serif stack. Multiple pages are delivered as a ZIP of `…-page-001.svg` files |
-| **PNG** | Raster | The same layout rasterized at 1×–4× scale | Text cannot be zoomed infinitely; use SVG for that. Multiple pages are delivered as a ZIP of `page-001.png` files. Rasterization happens through `canvas.toBlob`, so it needs a browser with canvas support |
-| **PDF** | Paginated | One PDF page per layout page, sized from the page preset (A4, Letter, phone, wide) | Pages are embedded as JPEG (`DCTDecode`) images, so **text is not selectable** in this build. Scale is capped at 2× to keep files openable. A text-layer PDF requires font embedding, which is tracked as a known limitation |
-| **HTML** | Document | Single self-contained file: inline CSS, faithful or modern palette, day separators, bubbles, system chips, attachment status, playable media | Media is embedded as data URIs and capped at 12 MB per file; skipped files are listed in the footer and in the result summary. All imported text is escaped, so nothing from the archive can become markup |
-| **JSON** | Data | Schema v3 with a generator note, conversation metadata, participants, detection with evidence, import summary, and every message with `rawTimestamp`, ISO timestamp, precision, sender, type, body, source line range, diagnostics and attachment status | Internal ids are local and are labelled as such. No media bytes are included |
-| **CSV** | Table | One row per record with the fixed columns listed in `docs/export-schema.md`, RFC 4180 quoting, CRLF row ends, multiline bodies inside one quoted cell, UTF-8 with a BOM so spreadsheet apps read non-ASCII text | Text cells that begin with `=`, `+`, `-`, `@`, tab or CR get a leading `'` so spreadsheets cannot run them as formulas; that adds one character to those cells, while JSON keeps exact text. Attachment columns list only the selected media categories. No media bytes |
-| **TXT** | Text | Header block, day separators, `[raw timestamp] sender: body` lines, multiline bodies preserved, attachment markers with status, legend | Plain text only; no media |
-| **ZIP bundle** | Archive | `conversation.txt`, `conversation.json`, `conversation.csv`, `conversation.html`, `manifest.txt` (export summary, detection evidence, diagnostics, file list), `manifest.json` (machine-readable list with SHA-256 and size of every file and every copied media file) and `media/` with the **original, unmodified** attachment bytes, restricted to the selected categories | HTML inside the bundle is generated without embedded media to keep the size down; the `media/` folder carries the real files. Duplicate names inside `media/` get a numeric suffix |
+- **All records** means everything in the imported transcript, including any gaps already present in the original export.
+- **Dates** uses confirmed calendar dates as written in the transcript. **By month** saves one calendar month per download and puts undated or uncertain records in a separate group. The month list shows counts before system events are filtered. Check the final count under **Review**.
+- **People** selects senders in one conversation. **Marked** combines pins, favorites and bookmarks without duplicates. **Selected** uses the individual records currently selected in each chat. **All search results** uses the last completed search, including later pages.
+- All ranges preserve the source order. The system event switch applies to every range. With several chats, remove any chat with zero selected records or choose a wider range.
+- **Include other chats in a ZIP** creates a separate folder for each chat. No message histories are merged. If people have the same display name in different chats, they remain separate.
 
-## Limits and what is deliberately not offered
+## Choosing a format
 
-- **Large exports fail early and clearly.** PNG and PDF hold every page image in
-  memory, so they refuse selections above 30,000 records and say to narrow the
-  range or use TXT, CSV, JSON, HTML or ZIP. The Generate button is disabled and
-  the reason is shown before any work starts. Cancellation is still checked
-  between records and pages.
-- **PDF has no text layer.** A selectable-text PDF needs embedded fonts with
-  Unicode mapping. No suitable fully client-side implementation is bundled, and
-  rasterized text is not presented as selectable. Use HTML, TXT or CSV for
-  selectable text and SVG for vector text.
-- **DOCX is not offered.** It would need a validated writer and it could not be
-  opened in Word or LibreOffice during this phase, so shipping it would mean
-  shipping an unchecked format.
-- **HTML never runs imported content.** Message text and filenames are escaped;
-  SVG and other active-content attachments are never embedded as live markup; a
-  media file that cannot be embedded is listed as skipped in the footer.
+| Format | Contents and limits |
+| --- | --- |
+| TXT | Selectable text with sender, raw timestamp, line breaks, day headings and attachment markers. |
+| HTML | One offline document with escaped text and inline styles. Each allowed attachment up to and including 12 MiB can be embedded. **Files left out of this HTML** lists oversized files. See the review for other exclusions. |
+| JSON | Schema v3 with source positions, timestamps, participants and attachment references. Import totals describe the source. The messages and participant counts describe the selection. See the [schema](export-schema.md). |
+| CSV | One row per record. UTF-8 with BOM, CRLF and quoted multiline fields. Formula-like cells receive a leading apostrophe. Use JSON to preserve those strings verbatim. |
+| SVG | Vector text, bubbles and optional photos in a paginated layout. The viewer supplies its own fonts. Long messages can continue on later pages. |
+| PNG | The SVG layout rendered at 1× to 4×. Multiple PNG or SVG pages arrive in a ZIP with numbered page files and a manifest. |
+| Image PDF | Direct PDF with one JPEG per page at up to 2×. Text is neither searchable nor selectable. |
+| Print / Save as PDF | Selectable text view with attachment references and no original files. The browser controls the final print job. Use a local destination and disable browser headers and footers. |
+| ZIP bundle | TXT, JSON, CSV, HTML without embedded media, text and JSON manifests, and permitted originals in `media/`. Multi-chat ZIPs instead contain TXT and JSON per folder and a root manifest. |
+| Documentation bundle | Numbered TXT, JSON and CSV transcripts, processing record, processing manifest and allowed original files. The source checksum is included when available unless the sharing preset is active. |
 
-## Long conversations
+The print view bundles Figtree and Noto Naskh Arabic and uses native emoji fallback. A six-page Chromium print test preserved the visual text, but one reader inserted spaces into an Urdu word and another reordered right-to-left text. **Use HTML or TXT for reliable copying and search.** DOCX remains deferred.
 
-Layout runs in a single pass with pagination:
+## Sharing a copy
 
-- a running header repeats the conversation title from page 2 onward
-- every page carries a footer with `page N of M`
-- a message taller than the remaining space moves to the next page
-- a body taller than a whole page is **split** across pages, and the continued
-  parts keep the original timestamp plus `(continued)`. Nothing is dropped to
-  make pagination work
-- text is wrapped by measuring with a canvas 2D context at 96% of the bubble
-  width, and unbreakable tokens longer than the bubble are hard-broken, so no
-  line can overflow the page
+1. For individual messages, use **Message actions → Remove text in redacted exports**. You can also remove text by date and choose attachments to remove. A date rule skips unresolved timestamps.
+2. **Share a redacted copy** selects HTML for a single chat, excludes original media, replaces participant names and hides detected phones, email addresses, source and attachment names. Enter one phrase per line for additional removals. The preset and custom phrases apply across included chats. Individual switches belong to the current chat.
+3. Use **Preview what changes** to inspect both versions. With multiple chats, change the preview chat to inspect each one. Check the title, header, remaining context and attachment policy before saving. The source stays unchanged.
+4. A detected protected value blocks the download. The app checks text and names, including serialized fields, markup attributes, archive paths, and text before conversion to page images. A common word matching a built-in heading can also trigger a block. These rules cannot identify every spelling or inference. They do not inspect images, voices, embedded file metadata, rendered pixels or the browser's final print file.
+5. **Download file report** saves the final file name, size, SHA-256 checksum, processing steps and omissions. A checksum identifies exact bytes and cannot establish who wrote the conversation. Treat the report as private too.
 
-Progress is reported per record during layout, per page during rasterization,
-and per file while copying media into a bundle. Cancellation is checked between
-records and pages; a cancelled export downloads nothing and keeps nothing.
+## Originals and limits
 
-## Originals are never modified
+Manual links and files chosen from the device can be included even if the source transcript said media was omitted. Check **Your links** first. Copied originals keep their bytes and metadata. Media categories restrict copies and embeddings. JSON retains the references. The ZIP reference list maps record and attachment numbers to the copied file, or to null for a missing copy. Several references can point to the same file.
 
-Media bytes are copied out of the archive unchanged. There is no transcoding, no
-recompression, no resizing and no metadata stripping anywhere in the pipeline.
-Rasterizing a page for PNG or PDF renders the *layout*, it does not touch the
-source files, and the ZIP bundle carries the original bytes.
-
-## Preview
-
-The preview pane calls the same renderer as the download path and rasterizes the
-result through an `<img>` element — imported content is never injected as markup.
-The preview covers the first 400 selected records and says so; generating the
-file renders all of them.
-
-## Attachment provenance
-
-Manual and device links are labelled in reader and export output. The JSON fields distinguish the written reference, chosen file, link method and preview state. The original file bytes go into media-enabled bundles. A user-supplied attachment can therefore be included in a download even when the transcript originally said the media was omitted. Check **Your links** before sharing. Select the attachment for removal to exclude its bytes from a redacted copy.
+PNG and Image PDF reject selections above 30,000 records. Memory can run out much earlier depending on the device, image count and scale. Start at 1× and export one month at a time. **Cancel** stops a pending download at the next processing checkpoint. A long synchronous step or ZIP compression can delay it. Once a file has reached your browser, manage it in the browser's downloads.

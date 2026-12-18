@@ -46,10 +46,10 @@ Vocabulary used across the documentation:
 
 | Browser | Status |
 | --- | --- |
-| Desktop Chromium, Firefox and WebKit | Production flows tested locally. See [Phase 2 coverage](reports/phase-02-import.md). |
+| Desktop Chromium, Firefox and WebKit | Production flows tested locally. See [Phase 6 export checks](reports/phase-06-export.md). |
 | Pixel 7 and iPhone 13 profiles | Emulated in Chromium and WebKit. Physical phones and native Safari remain unverified. |
 | Project subpath | Local Chromium production preview. Live Pages verification is pending. |
-| Web Crypto (`crypto.subtle`) | Required for SHA-256; the app reports a reason and continues when it is absent (non-secure context). |
+| Web Crypto (`crypto.subtle`) | Used for source duplicate detection. Download checksums use a bundled incremental SHA-256 implementation. |
 | IndexedDB | Optional; used only if the user opts in. |
 
 ## Archive size and hashing

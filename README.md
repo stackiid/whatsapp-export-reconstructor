@@ -6,7 +6,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Phase 5 is ready for review.** See the [navigation and search report](docs/reports/phase-05-navigation.md) and [phone and desktop comparison](docs/reports/phase-05-comparison.html). The parser and browser tests use synthetic exports. Real-device verification and public deployment are pending.
+**Phase 6 is ready for review.** See the [export and sharing report](docs/reports/phase-06-export.md) and [phone and desktop comparison](docs/reports/phase-06-comparison.html). The parser and browser tests use synthetic exports. Real-device verification and public deployment are pending.
 
 ---
 
@@ -25,8 +25,8 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | Search | Search one or all open chats. Combine quoted phrases with sender, date, type, attachment filename and media status. Cancel counting, browse 50 results per page and return to the same match. |
 | Views | WhatsApp-faithful and Modern presentations, light and dark themes, same normalized data |
 | Gallery | Find links and documents in context without web previews. Compare candidates, link or undo a file, inspect unused files, download originals or save a counts-only summary. |
-| Export | SVG, PNG, PDF, self-contained HTML, JSON, TXT, CSV, a ZIP bundle with the original media bytes, and a documentation bundle (numbered transcript, processing record, SHA-256 manifest) |
-| Redaction | Optional, applied to a copy: participant names, phone numbers, emails, chosen records, a date range, chosen attachments, source file names; output is re-scanned before download |
+| Export | Review every selected record, then save TXT, JSON, CSV, HTML, SVG, PNG, Image PDF, ZIP or a documentation bundle. Print a text transcript through the browser. |
+| Redaction | Share a redacted copy starts with media off. Preview names, phones, emails, phrases, file names, records, dates and attachments. Detected protected values block downloads. |
 | Analytics | Open the first record of a day. Check the imported period, partial histories and uncertain dates. Every chart has a table alternative. |
 | Multi-archive | Mixed ZIP and TXT batches, SHA-256 duplicate detection up to 64 MiB when available, health reports, cancellation and retry |
 | Storage | Memory by default. Save one original source after confirmation. Opening a different chat leaves that copy unchanged. |
@@ -82,11 +82,19 @@ See [testing](docs/testing.md) for paths, environment options and what each chec
 
 - Choose **Jump** to enter a record number or pick a day. The calendar uses the source clock. Confirm ambiguous dates in **Review transcript** to include them.
 - Search for a phrase in quotes. Choose **Show surrounding messages** and use **Previous** or **Next** to move between matches. **Return to results** restores focus on the current match. The back arrow returns to where you were reading.
-- **Select page** and **Select all** replace prior selections in the search scope. For a search across chats, use a separate export button for each conversation. The current export preview shows up to 400 records even when the download includes more.
+- **Select page** and **Select all** replace prior selections in the search scope. Open the export screen from a result, choose other chats to include, then choose **All search results**. The ZIP keeps a separate folder for each chat.
 - Open the conversation details to change alignment or assign a local label. Labels appear alongside the original names. Labels, alignment, selection and redaction settings belong to the chat and last only for this session. Marks and reading position can be saved with the source.
 - **Media → Links** shows web addresses as text. Choose an address to open the message that contains it. **Documents** locates files and references, including unresolved ones.
 
 ---
+
+## Saving and sharing
+
+1. Choose **Export** and set the range. **Marked** combines pins, bookmarks and favorites. **By month** saves one month at a time. Unconfirmed dates appear separately.
+2. Choose **Share a redacted copy** to start with HTML and original media switched off. Enter one custom phrase per line. Mark individual messages for removal in the reader. Check **Preview what changes** for each chat.
+3. Choose **Review** to check counts, missing attachments and all selected records. For page formats, **Preview layout** reaches the last page. A cancelled export leaves your source available.
+4. After generating a file, **Download file report** saves its checksum, size, history and omissions. Check the final file yourself. Photos, audio, metadata and context may identify people.
+5. For reliably selectable text, choose **HTML** or **TXT**. **Image PDF** contains page images. Browser printing can produce selectable text, but right-to-left extraction varies. See [export formats](docs/export-formats.md).
 
 ## Project layout
 
@@ -124,6 +132,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
+- [Phase 6 exports and sharing](docs/reports/phase-06-export.md) and [screen comparison](docs/reports/phase-06-comparison.html)
 - [Phase 5 navigation, search and statistics](docs/reports/phase-05-navigation.md) and [screen comparison](docs/reports/phase-05-comparison.html)
 - [Phase 4 media matching and preview tests](docs/reports/phase-04-media.md)
 - [Phase 3 transcript verification](docs/reports/phase-03-transcript.md) and [private comparison guide](docs/private-comparison.md)
@@ -151,7 +160,7 @@ Chat content stays in tab memory by default. The production browser test turns t
 
 ## Bundled assets
 
-The app inlines Figtree Variable from `@fontsource-variable/figtree` under SIL OFL 1.1. Font Awesome Free solid SVG icons by Fonticons, Inc. use CC BY 4.0. The rendering code uses MIT. HTML and SVG exports and the fallback 404 page use system fonts. See [third-party notices](public/THIRD-PARTY-NOTICES.md) for the dependency inventory. After a dependency change, run `npm run notices`, review the result and run `npm run verify:notices`.
+The app bundles Figtree Variable and Noto Naskh Arabic under SIL OFL 1.1. Download checksums use `@noble/hashes` under MIT. Font Awesome Free solid SVG icons by Fonticons, Inc. use CC BY 4.0. The rendering code uses MIT. HTML and SVG exports and the fallback 404 page use system fonts. See [third-party notices](public/THIRD-PARTY-NOTICES.md) for the dependency inventory. After a dependency change, run `npm run notices`, review the result and run `npm run verify:notices`.
 
 ## License
 
