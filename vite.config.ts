@@ -1,3 +1,4 @@
+import { sourceBundle } from "./scripts/sourceBundle";
 import path from "path";
 import { fileURLToPath } from "url";
 import tailwindcss from "@tailwindcss/vite";
@@ -14,7 +15,7 @@ const base = process.env.VITE_BASE_PATH ?? (process.env.GITHUB_ACTIONS && reposi
 
 export default defineConfig({
   base,
-  plugins: [react(), tailwindcss(), viteSingleFile({ overrideConfig: { base } })],
+  plugins: [react(), tailwindcss(), viteSingleFile({ overrideConfig: { base } }), sourceBundle(__dirname)],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

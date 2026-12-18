@@ -4,6 +4,18 @@ Status: **verified against synthetic structural fixtures only.** No real user ar
 
 Parser version 2.0.0. This document records observed export-format behavior and current verification limits.
 
+## Export instructions reviewed on 16 December 2026
+
+The home guide follows the WhatsApp Help Center. Menu names, media choices and availability can vary by app version. The links below document the instructions. They are not loaded by the reader.
+
+| Route | What to select | What to expect |
+| --- | --- | --- |
+| [Android](https://faq.whatsapp.com/1180414079177245/?cms_platform=android&locale=en_US) | Conversation menu → More → Export chat | Text alone or recent attachments shared with the transcript. Use the companion picker if saved separately. |
+| [iPhone](https://faq.whatsapp.com/1180414079177245/?cms_platform=iphone&locale=en_US) | Conversation info → Export chat → Save to Files | ZIP with all, selected or no media when offered. View-once content is excluded. |
+| [Web](https://faq.whatsapp.com/1180414079177245/?cms_platform=web) | Conversation menu → Export chat, if available | All messages or a chosen date range. Web omits attachments, disappearing messages and view-once content. Mark a range as partial history. |
+
+Before launch, repeat each route on supported app versions with permission-cleared examples and record device, OS, app version, language, date order, filenames and attachment counts. A documentation review cannot establish client compatibility.
+
 ## Sample format documentation
 
 Observed export shapes, taken from the publicly documented structure of WhatsApp's

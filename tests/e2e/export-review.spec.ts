@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import JSZip from "jszip";
 import sharp from "sharp";
-import { openApp } from "./navigation";
+import { cancelWhenVisible, openApp } from "./navigation";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const file = (name: string, body: string) => ({
@@ -143,8 +143,8 @@ test("a protected title blocks download and cancellation leaves the conversation
   await button(page, "Generate HTML").click();
   await expect(page.getByText(/Privacy check blocked/)).toBeVisible();
   await page.getByLabel("Custom title").fill("Station notes");
+  await cancelWhenVisible(page, "Cancel");
   await button(page, "Generate HTML").click();
-  await button(page, "Cancel").evaluate((el) => (el as HTMLButtonElement).click());
   await expect(page.getByText(/Export cancelled/)).toBeVisible();
   expect(names).toEqual([]);
   await button(page, "Back to conversation").click();

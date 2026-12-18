@@ -10,6 +10,7 @@ export interface SourceRead {
 }
 
 export function validateSource(file: File, companions: File[], limits: ResourceLimits): boolean {
+  if (file.size === 0) throw new ArchiveError("empty-conversation", "The selected file contains zero bytes.");
   const text = extensionOf(file.name) === "txt";
   const cap = text ? Math.min(limits.maxTextBytes, limits.maxEntryUncompressedBytes, limits.maxTotalUncompressedBytes) : limits.maxArchiveBytes;
   if (file.size > cap) throw new ArchiveError("too-large", `This ${text ? "transcript" : "archive"} exceeds the ${formatBytes(cap)} limit.`);

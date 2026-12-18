@@ -77,14 +77,28 @@ export function Sheet({
     if (!open) return;
     const panel = panelRef.current;
     if (!panel) return;
-    const focusable = panel.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    );
-    (focusable[0] ?? panel).focus();
+    const trigger = document.activeElement;
+    const controls = () => Array.from(panel.querySelectorAll<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]',
+    )).filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length);
+    const contain = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const targets = controls();
+      const first = targets[0] ?? panel;
+      const last = targets[targets.length - 1] ?? panel;
+      if (document.activeElement === (event.shiftKey ? first : last) || document.activeElement === panel) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    panel.addEventListener("keydown", contain);
+    (controls()[0] ?? panel).focus();
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      panel.removeEventListener("keydown", contain);
       document.body.style.overflow = previous;
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [open]);
 

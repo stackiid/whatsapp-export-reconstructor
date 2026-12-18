@@ -84,6 +84,7 @@ export type Screen =
   | "gallery"
   | "analytics"
   | "export"
+  | "storage"
   | "settings"
   | "privacy"
   | "terms"
@@ -236,6 +237,7 @@ interface AppState extends SessionData, Choices {
   storageNote: string | null;
   persistedArchiveId: string | null;
   savedFileName: string | null;
+  savedFileBytes: number | null;
   storageBusy: boolean;
   saveOnDevice: (id: string, expectedId?: string | null) => Promise<boolean>;
   retryImport: (id: string) => Promise<void>;
@@ -379,6 +381,7 @@ export const useApp = create<AppState>()((set, get) => ({
   storageNote: null,
   persistedArchiveId: null,
   savedFileName: null,
+  savedFileBytes: null,
   storageBusy: false,
   companionsByArchive: {},
   limits: DEFAULT_LIMITS,
@@ -440,6 +443,7 @@ export const useApp = create<AppState>()((set, get) => ({
           storagePreferenceReady: true,
           persistedArchiveId: null,
           savedFileName: null,
+          savedFileBytes: null,
           storageNote: "Saved data removed. Open chats remain in this tab.",
         });
       } catch (err) {
@@ -478,6 +482,7 @@ export const useApp = create<AppState>()((set, get) => ({
       storageMode: "indexeddb",
       storageAvailable: true,
       savedFileName: file.name,
+      savedFileBytes: file.size,
       persistedArchiveId: id,
       storageNote: state.inventoriesByArchive[id]?.validZip
         ? "Saved the ZIP and its attachments on this device."
@@ -693,6 +698,7 @@ export const useApp = create<AppState>()((set, get) => ({
             storageAvailable: true,
             persistedArchiveId: stored?.archiveId ?? null,
             savedFileName: stored?.file.name ?? null,
+            savedFileBytes: stored?.file.size ?? null,
           });
           await get().loadPersisted();
         }
@@ -1251,6 +1257,7 @@ export const useApp = create<AppState>()((set, get) => ({
       set({
         persistedArchiveId: null,
         savedFileName: null,
+        savedFileBytes: null,
         storageMode: "memory",
         toast: { text: "The saved file is no longer in this browser.", tone: "warn" },
       });
@@ -1261,6 +1268,7 @@ export const useApp = create<AppState>()((set, get) => ({
       storageAvailable: true,
       persistedArchiveId: stored.archiveId,
       savedFileName: stored.file.name,
+      savedFileBytes: stored.file.size,
     });
     await get().loadPersisted();
     if (!get().fileByArchive[stored.archiveId]) await get().importFiles([stored.file], { archiveId: stored.archiveId });
@@ -1283,6 +1291,7 @@ export const useApp = create<AppState>()((set, get) => ({
     set({
       persistedArchiveId: null,
       savedFileName: null,
+      savedFileBytes: null,
       storageMode: "memory",
       rememberSearches: false,
       searchHistory: [],
@@ -1316,6 +1325,7 @@ export const useApp = create<AppState>()((set, get) => ({
       fileByArchive: {},
       persistedArchiveId: shouldClearStorage ? null : get().persistedArchiveId,
       savedFileName: shouldClearStorage ? null : get().savedFileName,
+      savedFileBytes: shouldClearStorage ? null : get().savedFileBytes,
       storageMode: shouldClearStorage ? "memory" : get().storageMode,
       companionsByArchive: {},
       cancelRequested: false,

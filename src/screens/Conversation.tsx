@@ -345,16 +345,17 @@ function Reader() {
         <div className="mx-auto max-w-[1120px] py-3">
           {start === 0 ? (
             <div data-intro="" className="mb-3 flex justify-center px-3">
-              <div className="system-chip max-w-[540px]">
-                Exports contain no read receipts, reactions or delivery states, so none are shown.{" "}
+              <div className="system-chip max-w-[540px] [overflow-wrap:anywhere]">
                 {messages.length.toLocaleString()} records reconstructed from {doc.importSummary.sourceFileName}.
                 {doc.historyScope === "partial" ? <strong> Partial history.</strong> : null}
                 {heldMarks[doc.id] ? <strong> Earlier marks need review.</strong> : null}
-                {doc.importSummary.unresolvedDates || doc.importSummary.skippedLines || heldMarks[doc.id] ? (
-                  <button type="button" className="btn btn-outline btn-sm mt-2" onClick={() => setScreen("review")}>
+                {doc.importSummary.unresolvedDates ? <strong> Check date order.</strong> : null}
+                {doc.importSummary.skippedLines ? <strong> Some lines need review.</strong> : null}
+                <div className="mt-2 mb-2">
+                  <button type="button" className="btn btn-outline btn-sm min-h-[44px]" onClick={() => setScreen("review")}>
                     Review transcript
                   </button>
-                ) : null}
+                </div>
                 {doc.sourceArchiveId ? <CompanionPicker id={doc.sourceArchiveId} /> : null}
               </div>
             </div>

@@ -2,7 +2,7 @@ import { TranscriptReview } from "@/components/TranscriptReview";
 import { hasChanges, reviewKey } from "@/core/review";
 import type { PerSourceOverride } from "@/core/pipeline";
 import { SourceControls } from "@/components/SourceControls";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/utils/cn";
 import { formatPlatform, useApp, type ArchiveRecord } from "@/store";
 import { buildLibraryRows, filterRows, sortRows, type LibraryArchiveInfo, type LibraryHealth, type LibraryRow, type LibrarySort } from "@/core/workspace";
@@ -16,7 +16,6 @@ import {
   IconArchive,
   IconArrowRight,
   IconChart,
-  IconChats,
   IconCheck,
   IconClose,
   IconDoc,
@@ -28,14 +27,13 @@ import {
   IconShield,
   IconSticker,
   IconUpload,
-  IconUsers,
   IconVideo,
 } from "@/components/icons";
-import { Callout, Divider, KeyValue, Progress, Reveal, Segmented, Spinner, Stat } from "@/components/ui";
+import { Callout, Divider, KeyValue, Progress, Segmented, Spinner, Stat } from "@/components/ui";
 
 /* ------------------------------------------------------------------ header */
 
-function FlowHeader({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack?: () => void }) {
+function FlowHeader({ title, subtitle, onBack, action }: { action?: ReactNode; title: string; subtitle?: string; onBack?: () => void }) {
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] backdrop-blur-[6px] safe-top">
       <div className="mx-auto flex max-w-[1120px] items-center gap-3 px-4 py-3">
@@ -45,11 +43,12 @@ function FlowHeader({ title, subtitle, onBack }: { title: string; subtitle?: str
           </button>
         ) : null}
         <div className="min-w-0">
-          <h1 className="truncate text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
+          <h1 className="text-[16px] leading-tight" style={{ fontFamily: "var(--font-display)" }}>
             {title}
           </h1>
           {subtitle ? <p className="truncate text-[12px] text-[var(--text-3)]">{subtitle}</p> : null}
         </div>
+        {action}
       </div>
     </header>
   );
@@ -61,6 +60,7 @@ export function ImportingView() {
   const stages = useApp((s) => s.stages);
   const fileName = useApp((s) => s.fileName);
   const importing = useApp((s) => s.importing);
+  const stopping = useApp((s) => s.cancelRequested);
   const cancelImport = useApp((s) => s.cancelImport);
   const failure = useApp((s) => s.failure);
   const setScreen = useApp((s) => s.setScreen);
@@ -77,14 +77,19 @@ export function ImportingView() {
   return (
     <div>
       <FlowHeader
-        title={batch && batch.total > 1 ? `Opening file ${batch.index + 1} of ${batch.total}` : "Opening file"}
+        title={failure ? "Import stopped" : batch && batch.total > 1 ? `Opening file ${batch.index + 1} of ${batch.total}` : "Opening file"}
         subtitle={fileName || undefined}
+        action={importing && (
+          <button type="button" className="btn btn-outline ml-auto min-h-[44px] shrink-0" onClick={cancelImport} disabled={stopping}>
+            {stopping ? "Stopping…" : batch && batch.total > 1 ? "Cancel this file" : "Cancel"}
+          </button>
+        )}
       />
       <p className="sr-only" role="status" aria-live="polite">
-        {liveText}
+        {stopping ? "Stopping import" : liveText}
       </p>
 
-      <main className="mx-auto max-w-[720px] px-4 py-6">
+      <main className="mx-auto max-w-[720px] px-4 py-6 [overflow-wrap:anywhere]">
         {failure ? (
           <div className="space-y-3">
           <FailureCard
@@ -103,11 +108,9 @@ export function ImportingView() {
               {importing ? <Spinner size={20} /> : <IconCheck size={20} />}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[16px] font-semibold">{active?.label ?? "Finishing"}</div>
-                <div className="truncate text-[12px] text-[var(--text-3)]">{active?.detail ?? "Preparing results"}</div>
+                <div className="text-[12px] text-[var(--text-3)]">{active?.detail ?? "Preparing results"}</div>
               </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={cancelImport} disabled={!importing}>
-                {batch && batch.total > 1 ? "Cancel this file" : "Cancel"}
-              </button>
+
             </div>
 
             <ol className="mt-5 space-y-1">
@@ -132,7 +135,7 @@ export function ImportingView() {
                           {stage.label}
                         </div>
                         {stage.detail && stage.status !== "pending" ? (
-                          <div className="truncate text-[12px] text-[var(--text-3)]">{stage.detail}</div>
+                          <div className="text-[12px] text-[var(--text-3)]">{stage.detail}</div>
                         ) : null}
                       </div>
                       {stage.status === "active" && stage.progress !== null ? (
@@ -248,18 +251,28 @@ export function ReviewView() {
   }, [inventory]);
 
   const unmatched = useMemo(() => unmatchedMedia.filter((entry) => entry.archiveId === activeArchiveId), [unmatchedMedia, activeArchiveId]);
+  // When the reader requests review, start with that transcript and its date choices.
+  const focused = useApp((s) => s.previousScreen === "conversation" ? s.activeConversationId : null);
+  const active = conversations.find((doc) => doc.id === focused);
+  const reviewCard = (doc: ChatDocument) => (
+    <DetectionCard key={doc.id} doc={doc} overrides={overrides} setOverride={setOverride} onOpen={() => {
+      setActiveConversation(doc.id);
+      setScreen("conversation");
+    }} />
+  );
   const ambiguous = conversations.filter((c) => c.detection.dateOrderAmbiguous);
 
   return (
     <div>
-      <FlowHeader title="Import review" subtitle={inventory ? `${inventory.entries.length.toLocaleString()} entries inspected` : undefined} />
+      <FlowHeader title="Import review" onBack={conversations.length ? () => setScreen(active || conversations.length === 1 ? "conversation" : "library") : undefined} subtitle={inventory ? `${inventory.entries.length.toLocaleString()} entries inspected` : undefined} />
       <main className="mx-auto max-w-[1120px] space-y-6 px-4 py-6">
+        {active && reviewCard(active)}
         {aggregateTotals.archiveCount > 1 ? (
           <Callout tone="info" title="Session aggregate, all imported archives">
             {aggregateTotals.archiveCount.toLocaleString()} archives, {aggregateTotals.conversationCount.toLocaleString()} conversations, {aggregateTotals.entryCount.toLocaleString()} entries, {aggregateTotals.mediaCount.toLocaleString()} media files, and {formatBytes(aggregateTotals.totalUncompressedBytes)} uncompressed. The inventory and timings below belong only to the selected archive.
           </Callout>
         ) : null}
-        {ambiguous.length > 0 ? (
+        {ambiguous.length > 0 && !active ? (
           <Callout tone="warn" title="Date convention needs your confirmation">
             {ambiguous.length} conversation(s) have uncertain day and month order. Compare the dates below or read now in source order.
           </Callout>
@@ -348,16 +361,7 @@ export function ReviewView() {
           </Callout>
         )}
 
-        <section className="space-y-4">
-          {conversations.map((doc, index) => (
-            <Reveal key={doc.id} delay={index * 50}>
-              <DetectionCard doc={doc} overrides={overrides} setOverride={setOverride} onOpen={() => {
-                setActiveConversation(doc.id);
-                setScreen("conversation");
-              }} />
-            </Reveal>
-          ))}
-        </section>
+        {conversations.filter((doc) => doc !== active).map(reviewCard)}
 
         {unmatched.length > 0 ? (
           <section className="card p-5 sm:p-6">
@@ -490,10 +494,10 @@ function DetectionCard({
               ]}
             />
           </div>
-          <TranscriptReview doc={doc} />
         </div>
 
-        <div className="min-w-0 space-y-4">
+        <div className="order-first min-w-0 space-y-4">
+          <TranscriptReview doc={doc} />
           <Segmented
             label="Export origin"
             size="sm"
@@ -593,57 +597,41 @@ const HEALTH_LABELS: Record<LibraryHealth, string> = {
   unknown: "Unknown",
 };
 
-const HEALTH_TAG: Record<LibraryHealth, string> = {
-  healthy: "tag-ok",
-  warnings: "tag-warn",
-  problems: "tag-danger",
-  failed: "tag-danger",
-  unknown: "tag-muted",
-};
-
-function ConversationCard({ row, doc, index, onOpen }: { row: LibraryRow; doc: ChatDocument; index: number; onOpen: () => void }) {
+function ConversationCard({ row, doc, previews, details, onOpen }: {
+  row: LibraryRow; doc: ChatDocument; previews: boolean; details: boolean; onOpen: () => void;
+}) {
+  const initials = doc.title.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join("");
+  const last = previews && doc.messages[doc.messages.length - 1];
   return (
-    <Reveal delay={Math.min(index, 8) * 30}>
-      <button
-        type="button"
-        className="card flex w-full items-start gap-4 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-[var(--shadow-2)]"
-        onClick={onOpen}
-      >
-        <span className="mt-0.5 flex h-10 w-10 flex-none items-center justify-center rounded-[var(--radius-sm)] bg-[var(--brand-soft)] text-[var(--brand-ink)]">
-          {doc.kind === "group" ? <IconUsers size={20} /> : <IconChatIcon />}
+    <button type="button" className="card chat-choice" onClick={onOpen}>
+      <span className="list-avatar" aria-hidden="true">{initials || "?"}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2">
+          <bdi className="text-[16px] font-semibold">{row.title}</bdi>
+          <span className="hint">{doc.kind}</span>
+          {doc.historyScope === "partial" && <span className="tag tag-warn">Partial history</span>}
+          {doc.detection.dateOrderAmbiguous && <span className="tag tag-warn">Check dates</span>}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="truncate text-[16px] font-semibold">{doc.title}</span>
-            <span className="tag tag-muted">{doc.kind}</span>
-            <span className="tag tag-muted">{formatPlatform(doc.sourcePlatform)}</span>
-            <span className={cn("tag", HEALTH_TAG[row.health])}>Archive health: {HEALTH_LABELS[row.health]}</span>
-            {doc.historyScope === "partial" ? <span className="tag tag-warn">Partial history</span> : null}
-            {doc.detection.dateOrderAmbiguous ? <span className="tag tag-warn">date ambiguous</span> : null}
-          </span>
-          <span className="mt-1 block truncate text-[12px] text-[var(--text-3)]">
-            {row.participants.slice(0, 90) || "No senders identified"}
-          </span>
-          <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--text-2)]">
-            <span className="tabular-nums">{row.messageCount.toLocaleString()} records</span>
-            <span className="tabular-nums">{doc.participants.length} participants</span>
-            <span className="tabular-nums text-[var(--ok)]">{row.mediaCount} media matched</span>
-            {doc.importSummary.attachmentsOmitted > 0 ? <span>{doc.importSummary.attachmentsOmitted} omitted</span> : null}
-            {doc.importSummary.attachmentsMissing > 0 ? <span className="tabular-nums text-[var(--warn)]">{doc.importSummary.attachmentsMissing} missing</span> : null}
-            <span>
-              {row.firstDate ?? "—"} → {row.lastDate ?? "—"}
-            </span>
-          </span>
-          <span className="mt-1 block text-[12px] text-[var(--text-3)]">
-            {row.importedAt ? `Imported ${new Date(row.importedAt).toLocaleString()}` : "Import time unknown"}
-            {row.lastOpenedAt ? ` · last opened ${new Date(row.lastOpenedAt).toLocaleString()}` : " · not opened yet"}
-          </span>
+        {last && <bdi className="my-1 block truncate text-[14px]" data-testid="chat-preview">
+          {last.body.slice(0, 140) || "Attachment"}
+        </bdi>}
+        <span className="hint block">
+          {row.messageCount.toLocaleString()} records · {doc.participants.length} participants
+          {row.mediaCount > 0 && <> · {row.mediaCount} media matched</>}
+          {doc.importSummary.attachmentsMissing > 0 && <> · {doc.importSummary.attachmentsMissing} missing</>}
         </span>
-        <span className="mt-1 flex-none text-[var(--text-3)]">
-          <IconArrowRight size={20} />
+        {details && <span className="hint mt-1 block">
+          {row.archiveName} · {row.firstDate ?? "—"} → {row.lastDate ?? "—"}
+          {doc.importSummary.attachmentsOmitted > 0 && <> · {doc.importSummary.attachmentsOmitted} omitted</>}
+          {row.importedAt && <> · Imported {new Date(row.importedAt).toLocaleString()}</>}
+        </span>}
+        <span className={details ? "hint block" : "sr-only"}>
+          {formatPlatform(row.platform)}. Archive health: {HEALTH_LABELS[row.health]}.
+          {row.lastOpenedAt ? ` last opened ${new Date(row.lastOpenedAt).toLocaleString()}` : " not opened yet"}
         </span>
-      </button>
-    </Reveal>
+      </span>
+      <IconArrowRight size={20} />
+    </button>
   );
 }
 
@@ -661,7 +649,9 @@ export function LibraryView() {
   const setFilter = useApp((s) => s.setLibraryFilter);
   const storageMode = useApp((s) => s.storageMode);
   const importedCount = archives.filter((a) => a.status === "imported").length;
-  const [grouped, setGrouped] = useState(true);
+  const [grouped, setGrouped] = useState(false);
+  const [previews, setPreviews] = useState(false);
+  const [details, setDetails] = useState(false);
 
   const archiveInfo = useMemo<LibraryArchiveInfo[]>(
     () =>
@@ -693,21 +683,25 @@ export function LibraryView() {
         title="Reconstructed conversations"
         subtitle={`${conversations.length} conversation${conversations.length === 1 ? "" : "s"} from ${importedCount} archive${importedCount === 1 ? "" : "s"}`}
       />
-      <main className="mx-auto max-w-[1120px] space-y-3 px-4 py-6">
-        <Callout tone="brand" icon={<IconChats size={20} />}>
-          Each conversation text file was parsed separately with its own detection evidence. Everything stays in this tab
-          {storageMode === "indexeddb" ? ", plus the local browser storage you opted into" : " and is gone when you close it"}.
-        </Callout>
-        <ArchivePanel archives={archives} onRemove={removeArchive} />
-
-        <section className="card space-y-3 p-4" aria-label="Library controls">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <main className="chat-library mx-auto max-w-[880px] space-y-3 px-3 py-3 sm:px-5">
+        <section className="card space-y-2 p-4" aria-label="Library controls">
             <div>
               <label htmlFor="lib-text" className="hint mb-1 block">
                 Filter by title, participant or archive
               </label>
-              <input id="lib-text" type="search" className="input" value={filter.text} onChange={(e) => setFilter({ text: e.target.value })} placeholder="Type to filter" />
+              <input id="lib-text" type="search" className="input" value={filter.text} onChange={(e) => setFilter({ text: e.target.value })} placeholder="Find a conversation" />
             </div>
+          <div className="list-options">
+            <button type="button" className="chip" aria-pressed={previews} onClick={() => setPreviews((v) => !v)}>
+              {previews ? "Hide previews" : "Show previews"}
+            </button>
+            <button type="button" className="chip" onClick={() => setScreen("review")}>
+              <IconInfo size={16} /> Detection &amp; inventory
+            </button>
+          </div>
+          <details>
+            <summary className="cursor-pointer py-2 text-[14px] font-semibold text-[var(--brand)]">Sort and filter</summary>
+            <div className="mb-3 grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="lib-sort" className="hint mb-1 block">
                 Sort by
@@ -744,13 +738,23 @@ export function LibraryView() {
                 {formatPlatform(p)}
               </button>
             ))}
+            <button type="button" className="chip" aria-pressed={details} onClick={() => setDetails((v) => !v)}>
+              {details ? "Hide file details" : "Show file details"}
+            </button>
             {archiveInfo.length > 1 ? (
               <button type="button" className="chip ml-auto" aria-pressed={grouped} onClick={() => setGrouped((g) => !g)}>
                 Group by archive
               </button>
             ) : null}
           </div>
-          <p className="text-[12px] text-[var(--text-3)]" aria-live="polite">
+          </details>
+          {archives.some((a) => a.failure) && <button type="button" className="block min-h-[44px] text-left text-[14px] font-semibold text-[var(--brand)] underline"
+            onClick={() => {
+              const target = document.getElementById("archives-heading");
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView({ block: "center" });
+            }}>Some files did not open. Review and retry</button>}
+          <p className="text-[14px] text-[var(--text-3)]" aria-live="polite">
             Showing {rows.length} of {conversations.length} conversation{conversations.length === 1 ? "" : "s"}
             {filtersActive ? " (filters active)" : ""}.
           </p>
@@ -759,9 +763,9 @@ export function LibraryView() {
         {groups.map((group) => (
           <section key={group.key} aria-label={group.title || "Conversations"} className="space-y-3">
             {group.title ? <h2 className="pt-2 text-[14px] font-semibold text-[var(--text-2)]">{group.title}</h2> : null}
-            {group.rows.map((row, index) => {
+            {group.rows.map((row) => {
               const doc = docById.get(row.conversationId);
-              return doc ? <ConversationCard key={row.conversationId} row={row} doc={doc} index={index} onOpen={() => open(row.conversationId)} /> : null;
+              return doc ? <ConversationCard key={row.conversationId} row={row} doc={doc} previews={previews} details={details} onOpen={() => open(row.conversationId)} /> : null;
             })}
           </section>
         ))}
@@ -775,9 +779,6 @@ export function LibraryView() {
 
         <Divider />
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-outline" onClick={() => setScreen("review")}>
-            <IconInfo size={16} /> Detection & inventory
-          </button>
           <button
             type="button"
             className="btn btn-outline"
@@ -806,6 +807,8 @@ export function LibraryView() {
             Manage local data
           </button>
         </div>
+        <p className="hint">{storageMode === "indexeddb" ? "Only a file you explicitly save can reopen after reload." : "Chats stay in memory until you close or reload this tab."}</p>
+        <ArchivePanel archives={archives} onRemove={removeArchive} />
         {inventory ? (
           <p className="text-[12px] text-[var(--text-3)]">
             Source: {inventory.fileName} · {formatBytes(inventory.fileSize)} · {inventory.entries.length.toLocaleString()} entries
@@ -813,14 +816,6 @@ export function LibraryView() {
         ) : null}
       </main>
     </div>
-  );
-}
-
-function IconChatIcon() {
-  return (
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 12.5c0 3.9-3.6 7-8 7-1 0-2-.2-2.9-.5L4.5 21l1.2-3.3C4.6 16.4 4 14.5 4 12.5c0-3.9 3.6-7 8-7s8 3.1 8 7Z" />
-    </svg>
   );
 }
 
@@ -845,15 +840,15 @@ export function ArchivePanel({ archives, onRemove }: { archives: ArchiveRecord[]
   if (archives.length === 0) return null;
   return (
     <section className="card p-4" aria-labelledby="archives-heading">
-      <h2 id="archives-heading" className="text-[14px] font-semibold">
+      <h2 id="archives-heading" tabIndex={-1} className="text-[14px] font-semibold">
         Archives in this session
       </h2>
       <ul className="mt-3 divide-y divide-[var(--line)]">
         {archives.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[14px] font-semibold">{a.fileName}</div>
-              <div className="truncate text-[12px] text-[var(--text-3)]">
+            <div className="min-w-0 flex-1 basis-[180px]">
+              <div className="text-[14px] font-semibold [overflow-wrap:anywhere]">{a.fileName}</div>
+              <div className="text-[12px] text-[var(--text-3)]">
                 {formatBytes(a.fileSize)}
                 {a.sha256 ? ` · SHA-256 ${a.sha256.slice(0, 16)}…` : ""}
                 {a.status === "imported" ? ` · ${a.conversationIds.length} conversation${a.conversationIds.length === 1 ? "" : "s"}` : ""}

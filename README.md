@@ -6,7 +6,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Phase 6 is ready for review.** See the [export and sharing report](docs/reports/phase-06-export.md) and [phone and desktop comparison](docs/reports/phase-06-comparison.html). The parser and browser tests use synthetic exports. Real-device verification and public deployment are pending.
+**Phase 7 is ready for review.** See the [first import report](docs/reports/phase-07-import.md) and [offline phone and desktop comparison](docs/reports/phase-07-comparison.html) in the complete project ZIP. Browser checks use synthetic exports. Physical-device checks and publication are pending.
 
 ---
 
@@ -49,7 +49,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 ```bash
 npm ci
 npm run dev          # local development server
-npm run build        # production build (single self-contained dist/index.html)
+npm run build        # production build including dist/index.html and dist/app-source.zip
 npm run preview      # serve the production build
 ```
 
@@ -69,14 +69,19 @@ See [testing](docs/testing.md) for paths, environment options and what each chec
 
 ## Using it
 
-1. In WhatsApp, export the chat (Android: menu → More → Export chat; iOS: contact/group name → Export Chat). Choose *with* or *without* media.
+1. Choose **How to export** on the home page. Select Android, iPhone or Web and follow the three steps. Use a mobile export if you need attachments. A database backup cannot be opened as a chat.
 2. Choose **Import WhatsApp Chat** or drop ZIP or TXT files onto the landing page. A renamed TXT needs recognizable timestamp headers. Use **Choose companion files** in the reader to select photos, voice notes and documents together for one transcript. New selections replace its companion set.
+   A single chat opens directly. For multiple chats, search by title, participant or file. **Show previews** displays the last record of each chat. **Hide previews** removes the snippets. Each new visit starts with previews hidden. **Sort and filter** also offers file details and grouping by archive.
 3. **Cancel this file** stops just the current input in a batch. Use **Retry** on that row or **Try again** on a single failure. Successful chats stay open.
 4. Read in source order. Open **Message actions → Original text** to inspect the lines behind a message. **Review transcript** or **Detection & inventory** opens date comparisons and unparsed blocks. Choose a date convention only if known. Mark partial exports and choose **Apply to this transcript**. Use **Settings → Open another ZIP or TXT** to add another source.
 5. In **Media → Review**, compare the paths and thumbnails of files with the same name. You can also open **Compare files** from a message. **Choose from device** links a separately saved file. **Your links → Undo link** restores automatic matching. These choices stay in the tab until removal, a reload or replacement of the companion files.
 6. **Media → Counts → Download counts only** saves anonymous totals for the current archive. The full health report includes filenames, paths and conversation titles. Check it before sharing.
 7. **Save on this device** stores one source in this browser. A ZIP includes its media. A saved TXT reopens by itself, so select its files again after reload. **Replace saved copy** asks for confirmation. **Open saved copy** restores it.
 8. **Remove** closes a source and removes its saved copy if it owns the slot. **Delete saved copy** leaves the open conversation in memory. **Settings → Clear all data** closes all chats and deletes local app data. Original files and previous downloads remain untouched.
+
+Choose **Storage** from the home menu, or **Settings → View storage**, to inspect the saved file, open sources and search history. The source size is exact. The browser’s usage estimate covers the entire origin and can include other sites under the same GitHub Pages account. The app does not encrypt stored copies.
+
+**Source code** downloads a buildable snapshot from the same host on request. It contains the allowlisted source, license, lockfile, tests, workflows, public assets and build tools. The full phase ZIP also contains the project documentation, historical reports and comparison files. Keep the other files in the production directory alongside the inlined page so the source download works.
 
 ### Finding a message
 
@@ -132,6 +137,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
+- [Phase 7 mobile website and first import](docs/reports/phase-07-import.md) and [screen comparison](docs/reports/phase-07-comparison.html)
 - [Phase 6 exports and sharing](docs/reports/phase-06-export.md) and [screen comparison](docs/reports/phase-06-comparison.html)
 - [Phase 5 navigation, search and statistics](docs/reports/phase-05-navigation.md) and [screen comparison](docs/reports/phase-05-comparison.html)
 - [Phase 4 media matching and preview tests](docs/reports/phase-04-media.md)

@@ -10,6 +10,12 @@ npm run build      # -> dist/
 
 The single-file build inlines application JavaScript, CSS, Figtree and SVG icons into `dist/index.html`. Keep the other files in `dist/` alongside the HTML, including the manifest, icon, fallback page, social previews and [third-party notices](../public/THIRD-PARTY-NOTICES.md).
 
+## Source download
+
+Keep `dist/app-source.zip` next to the entry page. The home page offers this relative link without preloading it. `scripts/sourceBundle.ts` builds the ZIP only from the fixed file list in `scripts/source-files.json`. Add new source or test files to that list deliberately. Never include a private fixture, exported chat, environment file, trace, personal media or dependency folder. The development server serves the same archive on demand. A local source download needs a web server or the adjacent file.
+
+Build and serve the complete output, then click **Source code**, extract into a clean directory and run `npm ci` and `npm run check`. This also checks the workflow files included by the test suite. Historical reports and comparisons are supplied separately in the full phase ZIP.
+
 ## GitHub Pages (first priority)
 
 Project pages are served from a repository subpath. `vite.config.ts` reads

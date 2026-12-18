@@ -26,7 +26,7 @@ async function buildFixtureZip(): Promise<Buffer> {
 
 async function importFixture(page: Page) {
   await openApp(page);
-  await page.getByRole("heading", { name: /readable again/i }).waitFor();
+  await page.getByRole("heading", { name: /Read your exported WhatsApp chats again/i }).waitFor();
   await page.locator('[data-testid="file-input"]').setInputFiles({
     name: "fixture-chats.zip",
     mimeType: "application/zip",
@@ -539,4 +539,29 @@ storageTest("synthetic Web date-range ZIP keeps confirmed order and partial scop
   await expect(page.locator('[data-day="2025-03-04"]')).toBeVisible();
   await page.getByRole("button", { name: "Review transcript" }).click();
   await expect(page.getByRole("radio", { name: "Web", exact: true })).toHaveAttribute("aria-checked","true");
+});
+
+storageTest("storage lists exact original bytes and confirms deletion before reopening", async ({ storagePage: page }) => {
+  await openApp(page);
+  await page.getByTestId("file-input").setInputFiles(firstTxt);
+  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+  await page.getByRole("button", { name: "Save on this device" }).click();
+  await page.getByRole("button", { name: "Confirm save" }).click();
+  await expect(page.getByText(/Saved the TXT only/)).toBeVisible();
+  await page.getByRole("button", { name: "View storage" }).click();
+  await expect(page).toHaveURL(/#\/storage$/);
+  await expect(page.getByText(/Also saved/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Trip.txt", { exact: true })).toBeVisible();
+  await expect(page.getByText(new RegExp(firstTxt.buffer.length.toLocaleString("en-GB") + " bytes"))).toBeVisible();
+  await expect(page.getByText("No files open.")).toBeVisible();
+  const remove = page.getByRole("button", { name: "Delete saved copy" });
+  await remove.click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await remove.click();
+  await page.getByRole("button", { name: "Confirm deletion" }).click();
+  await expect(page.getByText(/No saved copy\. Files/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/No saved copy\. Files/)).toBeVisible();
+  await expect(remove).toHaveCount(0);
 });

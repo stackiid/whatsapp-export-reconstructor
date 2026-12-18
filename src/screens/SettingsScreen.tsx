@@ -40,9 +40,108 @@ export function StorageUsagePanel() {
       {usage === null
         ? "Checking browser storage usage…"
         : usage.supported && usage.usageBytes !== undefined
-          ? `This site is using about ${formatBytes(usage.usageBytes)} of browser storage${usage.quotaBytes ? ` out of roughly ${formatBytes(usage.quotaBytes)} available` : ""}. The figure covers everything this origin stores, not only this app's archive, and is an estimate.`
+          ? `This site is using about ${formatBytes(usage.usageBytes)} of browser storage${usage.quotaBytes ? ` out of roughly ${formatBytes(usage.quotaBytes)} available` : ""}. This estimate includes other data stored on the same site.`
           : "This browser does not report storage usage."}
     </p>
+  );
+}
+
+function ClearData() {
+  const busy = useApp((s) => s.storageBusy || s.importing);
+  const clearSession = useApp((s) => s.clearSession);
+  const [confirmClear, setConfirmClear] = useState(false);
+  return (
+    <>
+      <button type="button" disabled={busy} className="btn btn-danger btn-sm" onClick={() => setConfirmClear(true)}>
+        <IconTrash size={16} /> Clear all data
+      </button>
+      <Sheet
+        open={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        title="Clear all data?"
+        description="Every object URL is revoked and parsed records are released"
+        size="sm"
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="btn btn-danger flex-1"
+              onClick={async () => {
+                await clearSession({ alsoClearStorage: true });
+                setConfirmClear(false);
+              }}
+            >
+              <IconTrash size={16} /> Clear everything
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirmClear(false)}>
+              Keep
+            </button>
+          </div>
+        }
+      >
+        <p className="text-[14px] leading-relaxed text-[var(--text-2)]">
+          This closes every chat, releases the attachment cache and deletes the saved copy, reader marks, search history and storage preferences. The original files on your device stay where they are.
+        </p>
+      </Sheet>
+    </>
+  );
+}
+
+export function StorageView() {
+  const setScreen = useApp((s) => s.setScreen);
+  const previous = useApp((s) => s.previousScreen);
+  const archives = useApp((s) => s.archives);
+  const ready = useApp((s) => s.storagePreferenceReady);
+  const busy = useApp((s) => s.storageBusy || s.importing);
+  const saved = useApp((s) => s.savedFileName);
+  const bytes = useApp((s) => s.savedFileBytes);
+  const id = useApp((s) => s.persistedArchiveId);
+  const note = useApp((s) => s.storageNote);
+  const available = useApp((s) => s.storageAvailable);
+  const restore = useApp((s) => s.restoreStored);
+  const history = useApp((s) => s.searchHistory.length);
+  const remember = useApp((s) => s.rememberSearches);
+  const clearHistory = useApp((s) => s.clearSearchHistory);
+  const open = archives.filter((a) => a.status === "imported");
+
+  return (
+    <div className="storage-view">
+      <SettingsHeader title="Storage on this device" onBack={() => setScreen(previous === "settings" ? "settings" : "landing")} />
+      <div className="mx-auto max-w-[740px] space-y-4 px-4 py-5">
+        <section className="card space-y-3 p-5">
+          <h2 className="flex items-center gap-2 text-[20px]"><IconLock size={20} /> Saved in this browser</h2>
+          {!ready ? <p role="status">Checking saved files…</p> : saved ? (
+            <>
+              <div className="rounded-2xl bg-[var(--brand-soft)] p-4 text-[var(--brand-ink)]">
+                <p className="font-semibold" dir="auto">{saved}</p>
+                <p className="text-[14px]">{bytes != null && <span>{bytes >= 1024 && formatBytes(bytes) + " · "}{bytes.toLocaleString()} bytes · </span>}
+                  {/\.txt$/i.test(saved) ? "TXT only. Loose attachments are excluded." : "ZIP including its contents."}</p>
+              </div>
+              <p>Reader marks, reading position and review choices for this file can also be saved here. The app does not encrypt this copy. Anyone using this browser profile may open it.</p>
+              <div className="flex flex-wrap gap-2">
+                {!open.some((a) => a.id === id) && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void restore()}>Open saved copy</button>}
+                <DeleteSavedCopy />
+              </div>
+            </>
+          ) : <p>{!available || note?.startsWith("Stored archive status") ? "No saved file could be confirmed." : "No saved copy. Files open in memory by default."}</p>}
+          {note && !note.startsWith("Saved the ") && <p role="status" className="hint">{note}</p>}
+          <StorageUsagePanel key={id ?? "none"} />
+        </section>
+        <section className="card space-y-3 p-5">
+          <h2 className="text-[20px]">Search history</h2>
+          <p>{remember ? `${history} recent searches across open chats. ${saved ? "Stored with the saved copy." : "Only in this tab."}` : "Off. Search terms are not saved."}</p>
+          {history > 0 && <button type="button" disabled={busy} className="btn btn-outline" onClick={clearHistory}>Clear search history</button>}
+        </section>
+        <section className="card space-y-3 p-5">
+          <h2 className="text-[20px]">Open in this tab</h2>
+          {open.length ? <ul>{open.map((a) => <li className="flex flex-wrap justify-between gap-x-4 py-1" key={a.id}>
+            <bdi>{a.fileName}</bdi><span className="hint">{formatBytes(a.fileSize)} · {a.id === id ? "Also saved" : "Memory only"}</span>
+          </li>)}</ul> : <p>No files open.</p>}
+          <p className="hint">Deleting a saved copy leaves open chats in memory. Clear all data closes them and removes the saved file, marks, history and storage preference. Original files stay on your device.</p>
+          <ClearData />
+        </section>
+      </div>
+    </div>
   );
 }
 
@@ -54,11 +153,9 @@ export default function SettingsScreen() {
   const source = useApp((s) => s.archives.find((a) => a.id === s.activeArchiveId));
   const saved = useApp((s) => s.savedFileName);
   const remove = useApp((s) => s.removeArchive);
-  const busy = useApp((s) => s.storageBusy || s.importing);
   const storageNote = useApp((s) => s.storageNote);
   const limits = useApp((s) => s.limits);
   const setLimits = useApp((s) => s.setLimits);
-  const clearSession = useApp((s) => s.clearSession);
   const setScreen = useApp((s) => s.setScreen);
   const conversations = useApp((s) => s.conversations);
   const diagnostics = useApp((s) => s.importDiagnostics);
@@ -67,7 +164,6 @@ export default function SettingsScreen() {
   const meId = useApp((s) => s.meId);
   const setMe = useApp((s) => s.setMe);
 
-  const [confirmClear, setConfirmClear] = useState(false);
   const [resourceStats, setResourceStats] = useState(registry.stats);
 
   useEffect(() => {
@@ -77,7 +173,7 @@ export default function SettingsScreen() {
 
   return (
     <div>
-      <SettingsHeader title="Settings & privacy" onBack={() => setScreen(conversations.length > 0 ? "conversation" : "landing")} />
+      <SettingsHeader title="Settings & privacy" onBack={() => setScreen(useApp.getState().failure ? "importing" : conversations.length > 0 ? "conversation" : "landing")} />
       <main className="mx-auto max-w-[880px] space-y-4 px-3 py-4">
         <section className="card p-4">
           <span className="label">Appearance</span>
@@ -125,9 +221,8 @@ export default function SettingsScreen() {
             <StorageUsagePanel />
             <div className="flex flex-wrap gap-2">
               <DeleteSavedCopy />
-              <button type="button" disabled={busy} className="btn btn-danger btn-sm" onClick={() => setConfirmClear(true)}>
-                <IconTrash size={16} /> Clear all data
-              </button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("storage")}>View storage</button>
+              <ClearData />
             </div>
           </div>
         </section>
@@ -234,34 +329,7 @@ export default function SettingsScreen() {
         </section>
       </main>
 
-      <Sheet
-        open={confirmClear}
-        onClose={() => setConfirmClear(false)}
-        title="Clear all data?"
-        description="Every object URL is revoked and parsed records are released"
-        size="sm"
-        footer={
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn btn-danger flex-1"
-              onClick={async () => {
-                await clearSession({ alsoClearStorage: true });
-                setConfirmClear(false);
-              }}
-            >
-              <IconTrash size={16} /> Clear everything
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setConfirmClear(false)}>
-              Keep
-            </button>
-          </div>
-        }
-      >
-        <p className="text-[14px] leading-relaxed text-[var(--text-2)]">
-          This closes every chat, releases the attachment cache and deletes the saved copy, reader marks, search history and storage preferences. The original files on your device stay where they are.
-        </p>
-      </Sheet>
+
     </div>
   );
 }
@@ -335,7 +403,7 @@ export function PrivacyView() {
   const setScreen = useApp((s) => s.setScreen);
   const storageMode = useApp((s) => s.storageMode);
   return (
-    <LegalShell title="Privacy policy" onBack={() => setScreen("settings")}>
+    <LegalShell title="Privacy policy" onBack={() => setScreen(useApp.getState().previousScreen === "landing" ? "landing" : "settings")}>
       <Callout tone="brand" icon={<IconShield size={20} />} title="This policy describes what the code actually does">
         It is written from the implementation, not from a template. Current storage mode on this device:{" "}
         <span className="font-semibold">{storageMode === "memory" ? "memory only" : "IndexedDB opt-in enabled"}</span>.
@@ -357,6 +425,7 @@ export function PrivacyView() {
         items={[
           "The application source contains no configured chat-upload endpoint, remote processing integration, analytics or telemetry client. Static source inspection does not prove runtime network behavior.",
           "The app is designed to process chat content locally. A real-browser network audit must be completed for the production build before claiming that no unexpected request occurs.",
+          "Selecting Source code requests a ZIP of the application from this site. It contains project files only. No chat file is sent with that request.",
           "Figtree, Noto Naskh Arabic and Font Awesome Free icons are bundled with the app. No remote font service is required.",
         ]}
       />
@@ -414,7 +483,7 @@ export function PrivacyView() {
 export function TermsView() {
   const setScreen = useApp((s) => s.setScreen);
   return (
-    <LegalShell title="Terms & conditions" onBack={() => setScreen("settings")}>
+    <LegalShell title="Terms & conditions" onBack={() => setScreen(useApp.getState().previousScreen === "landing" ? "landing" : "settings")}>
       <Callout tone="warn" icon={<IconAlert size={20} />} title="Flagged for maintainer and legal review">
         No legal entity, jurisdiction or maintainer identity has been supplied. Those placeholders must be filled in before public release.
       </Callout>
@@ -465,7 +534,7 @@ export function TermsView() {
 export function AboutView() {
   const setScreen = useApp((s) => s.setScreen);
   return (
-    <LegalShell title="About & licenses" onBack={() => setScreen("settings")}>
+    <LegalShell title="About & licenses" onBack={() => setScreen(useApp.getState().previousScreen === "landing" ? "landing" : "settings")}>
       <P>
         <span className="font-semibold text-[var(--text)]">WhatsApp Export Reconstructor</span> is a frontend-only reader that rebuilds WhatsApp chat
         exports into a navigable conversation: direct and group chats, multiline bodies, system events, and media matched to the messages that

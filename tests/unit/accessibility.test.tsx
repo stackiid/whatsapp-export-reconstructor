@@ -12,7 +12,7 @@ import SearchScreen from "@/screens/SearchScreen";
 import ExportScreen from "@/screens/ExportScreen";
 import GalleryScreen from "@/screens/GalleryScreen";
 import AnalyticsScreen from "@/screens/AnalyticsScreen";
-import SettingsScreen from "@/screens/SettingsScreen";
+import SettingsScreen, { StorageView } from "@/screens/SettingsScreen";
 import { ImportingView, LibraryView, ReviewView } from "@/screens/ImportFlow";
 
 const css = readText("src/index.css");
@@ -166,6 +166,7 @@ describe("rendered screens have no structural accessibility defects", () => {
     ["export", () => <ExportScreen />],
     ["gallery", () => <GalleryScreen />],
     ["analytics", () => <AnalyticsScreen />],
+    ["storage", () => <StorageView />],
     ["settings", () => <SettingsScreen />],
   ];
 

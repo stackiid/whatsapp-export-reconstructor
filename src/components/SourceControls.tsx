@@ -21,7 +21,7 @@ export function CompanionPicker({ id }: { id: string }) {
       <button type="button" className="btn btn-outline btn-sm" onClick={() => input.current?.click()}>
         {count ? `Replace companion files (${count})` : "Choose companion files"}
       </button>
-      <p className="hint break-words">For {file.name} only. Select all its photos, voice notes or documents together. These files stay in this tab. Reopening a saved TXT requires choosing them again.</p>
+      <p className="hint break-words">Select this chat’s attachments together. Choose them again after reloading.</p>
     </div>
   );
 }

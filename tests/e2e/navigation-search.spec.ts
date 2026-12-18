@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { openApp } from "./navigation";
+import { cancelWhenVisible, openApp } from "./navigation";
 import JSZip from "jszip";
 import sharp from "sharp";
 
@@ -87,8 +87,8 @@ test("100,000 records, bounded middle and end jumps, cancellation and original r
   await expect(page.locator('[data-record="1"]')).toHaveCount(0);
   const start = await point(page);
   await button(page, "Search this conversation").click();
+  await cancelWhenVisible(page, "Cancel search");
   await page.getByLabel("Search query").fill("Route");
-  await button(page, "Cancel search").evaluate((el) => (el as HTMLButtonElement).click());
   await expect(page.getByText("Counting cancelled")).toBeVisible();
   await expect(page.locator("[data-hit]")).toHaveCount(0);
   await button(page, "Restart search").click();

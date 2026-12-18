@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Phase 7 · 16 December 2026
+
+- Start an import from the phone homepage with one tap. Follow the Android, iPhone and Web guides, browse privacy information or download the source.
+- Read a single chat directly. Review the selected transcript and compare uncertain dates before viewing the archive inventory.
+- Find a chat in a batch, reveal or hide last-message previews, and reach failed imports without losing completed chats.
+- Keep Cancel on screen during import, offer recovery instructions and return to the failure after adjusting limits.
+- Inspect open and saved data separately at `#/storage`. Confirm deletion with the original file size and browser storage estimate in view.
+- Add browser checks for the first import, reflow, keyboard access, saved data and source downloads, plus a repeatable import and cancellation measurement.
+
 ### Phase 6 · 15 December 2026
 
 - Review the full selection and every layout page. Save marked records, full search results, a chosen month or separate per-chat transcripts in one ZIP.

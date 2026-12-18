@@ -36,7 +36,8 @@ export function TranscriptReview({ doc }: { doc: ChatDocument }) {
   const choices = current ? dateComparison(current.rawTimestamp) : [];
   const item = source?.unparsed[block];
   const candidates = held ? recoverMarks(doc,held) : undefined;
-  return <div className="mt-4 space-y-3 text-[14px]">
+  if (!held && !current && !item && !source?.separators.length) return null;
+  return <div className="space-y-3 text-[14px]">
     {held && candidates ? <div className="space-y-2 rounded-xl border border-[var(--line)] p-3">
       <strong>Check earlier reader marks</strong>
       <p>These marks have missing or changed line ranges. They are on hold. Check the matching records before restoring them. Unmatched marks will be discarded when you choose.</p>

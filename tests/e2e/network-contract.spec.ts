@@ -22,7 +22,7 @@ test("no network request leaves the page while an archive is imported, searched 
   page.on("pageerror", (e) => consoleProblems.push(String(e)));
 
   await openApp(page);
-  await page.getByRole("heading", { name: /readable again/i }).waitFor();
+  await page.getByRole("heading", { name: /Read your exported WhatsApp chats again/i }).waitFor();
   await page.waitForLoadState("networkidle");
   phase = "use";
   await page.context().setOffline(true);

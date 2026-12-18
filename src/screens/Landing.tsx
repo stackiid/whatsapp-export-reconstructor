@@ -1,48 +1,67 @@
-import { DeleteSavedCopy } from "@/components/SourceControls";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cn } from "@/utils/cn";
 import { useApp } from "@/store";
-import { STAGE_LABELS, STAGE_ORDER } from "@/core/pipeline";
 import { formatBytes } from "@/core/archive";
+import { DeleteSavedCopy } from "@/components/SourceControls";
+import ArchiveArt from "@/components/ArchiveArt";
+import { Reveal, Sheet } from "@/components/ui";
 import {
-  IconAlert,
   IconArchive,
   IconArrowRight,
-  IconAudio,
-  IconChat,
-  IconChats,
-  IconDoc,
-  IconImage,
-  IconLayers,
+  IconCode,
+  IconChevronDown,
   IconLock,
+  IconMenu,
   IconMoon,
-  IconShield,
-  IconSticker,
   IconSun,
   IconUpload,
-  IconUsers,
-  IconVideo,
 } from "@/components/icons";
-import { Reveal } from "@/components/ui";
 
-const RECONSTRUCTS = [
-  { icon: IconChat, label: "Text & multiline", note: "Line breaks kept exactly as exported" },
-  { icon: IconImage, label: "Images & GIFs", note: "Aspect ratio preserved, viewer with zoom" },
-  { icon: IconVideo, label: "Video", note: "Native controls, original file untouched" },
-  { icon: IconAudio, label: "Voice notes & audio", note: "Opus/OGG where the browser supports it" },
-  { icon: IconSticker, label: "Stickers", note: "WEBP rendered on a transparent background" },
-  { icon: IconDoc, label: "Documents", note: "PDF, Office, vCard with download access" },
-  { icon: IconUsers, label: "Group events", note: "Kept separate from ordinary messages" },
-  { icon: IconAlert, label: "Missing media", note: "Reported honestly instead of guessed" },
-];
+const routes = {
+  Android: [
+    "Open the conversation in WhatsApp. Tap the three dots, then More → Export chat.",
+    "Choose Without media for text or Include media to add recent attachments.",
+    "Save the export using the share menu. Open the ZIP or TXT here. For separate files, open the TXT first and choose companion files.",
+  ],
+  iPhone: [
+    "Open the conversation in WhatsApp. Tap the contact or group name, then Export chat.",
+    "Choose all, selected or no media when prompted. View-once messages are excluded.",
+    "Choose Save to Files and open the saved ZIP here. Leave the ZIP intact to keep any included attachments together.",
+  ],
+  Web: [
+    "Open the conversation in WhatsApp Web. Choose Export chat from the three-dot menu if available.",
+    "Select all messages or a custom date range, then choose Export. Web ZIPs exclude media, disappearing messages and view-once messages.",
+    "Open the downloaded ZIP here. For a date range, use Review transcript to mark it as partial history.",
+  ],
+};
 
-const NEVER = [
-  "No upload endpoint exists — the archive never leaves this tab",
-  "No account, no sign-up, no email, no session cookie",
-  "No backend, AI/LLM or remote processing integration",
-  "No analytics or telemetry client is included",
-];
-
+type Platform = keyof typeof routes;
+function Logo() {
+  return (
+    <span className="home-logo">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 44 44"
+        width="42"
+        height="42"
+        fill="none"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      >
+        <path fill="#07594b" stroke="#07594b" d="M14 23q0-9 9-9h8q10 0 10 10v2q0 7-5 9v6l-8-5h-5q-9 0-9-9Z" />
+        <path fill="#25d366" stroke="#104438" d="M3 14Q3 4 13 4h10q10 0 10 10v3q0 10-10 10h-8l-8 6v-8Q3 22 3 17Z" />
+        <path d="M11 13h14m-14 6h9" stroke="#104438" strokeLinecap="round" />
+      </svg>
+      <span>Chat Reconstructor</span>
+    </span>
+  );
+}
+function SourceLink() {
+  return (
+    <a href="./app-source.zip" download="WhatsApp-Export-Reconstructor-source.zip" className="source-link">
+      <IconCode size={16} /> Source code
+    </a>
+  );
+}
 export default function Landing() {
   const importFiles = useApp((s) => s.importFiles);
   const hasArchives = useApp((s) => s.archives.some((a) => a.status === "imported"));
@@ -50,8 +69,6 @@ export default function Landing() {
   const setTheme = useApp((s) => s.setTheme);
   const theme = useApp((s) => s.theme);
   const conversations = useApp((s) => s.conversations);
-  const storageMode = useApp((s) => s.storageMode);
-  const persistedArchiveId = useApp((s) => s.persistedArchiveId);
   const restoreStored = useApp((s) => s.restoreStored);
   const ready = useApp((s) => s.storagePreferenceReady);
   const savedName = useApp((s) => s.savedFileName);
@@ -60,8 +77,6 @@ export default function Landing() {
   const limits = useApp((s) => s.limits);
 
   const [dragging, setDragging] = useState(false);
-  const [tab, setTab] = useState<"android" | "ios">("android");
-  const [hoverStage, setHoverStage] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const depth = useRef(0);
 
@@ -110,369 +125,228 @@ export default function Landing() {
     };
   }, [onFiles]);
 
+  const [tab, setTab] = useState<Platform>("Android");
+  const [open, setOpen] = useState(false);
+  const guide = useRef<HTMLHeadingElement>(null);
+  const menu = useRef<HTMLButtonElement>(null);
+  function showGuide() {
+    setOpen(false);
+    requestAnimationFrame(() => {
+      guide.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        block: "start",
+      });
+      guide.current?.focus({ preventScroll: true });
+    });
+  }
+  const links = (
+    <>
+      <button type="button" onClick={showGuide}>
+        How to export
+      </button>
+      <button type="button" onClick={() => setScreen("privacy")}>
+        Privacy
+      </button>
+      <button type="button" onClick={() => setScreen("storage")}>
+        Storage
+      </button>
+    </>
+  );
+  const reset = () => {
+    setOpen(false);
+    menu.current?.focus();
+  };
   return (
-    <div className="relative">
+    <div className="home" data-dragging={dragging}>
       <input
-        ref={inputRef}
         type="file"
-        aria-label="Open WhatsApp ZIP or TXT files"
+        hidden
         multiple
+        ref={inputRef}
+        aria-label="Open WhatsApp ZIP or TXT files"
         accept=".zip,.txt,text/plain,application/zip,application/x-zip-compressed"
-        className="sr-only"
-        onChange={(event) => { onFiles(event.target.files); event.target.value = ""; }}
         data-testid="file-input"
         data-storage-ready={ready}
+        onChange={(event) => {
+          onFiles(event.currentTarget.files);
+          event.currentTarget.value = "";
+        }}
       />
-
-      {dragging ? (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[var(--scrim)] p-6">
-          <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border-2 border-dashed border-[var(--brand)] bg-[var(--surface)] px-10 py-8 text-center shadow-[var(--shadow-3)]">
-            <IconUpload size={32} />
-            <p className="font-semibold" style={{ fontFamily: "var(--font-display)" }}>
-              Drop the WhatsApp export to reconstruct it
-            </p>
-            <p className="hint">The file stays on this device</p>
-          </div>
-        </div>
-      ) : null}
-
-      {/* ---------------------------------------------------------- header */}
-      <header className="site-header sticky top-0 z-30 safe-top">
-        <div className="wrap flex items-center justify-between gap-3 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Wordmark />
-            <div className="min-w-0 leading-none">
-              <div className="text-[16px] font-semibold tracking-[-0.02em]" style={{ fontFamily: "var(--font-display)" }}>
-                WhatsApp Export Reconstructor
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--text-3)]">Local-first chat archive reader</div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-flex">
-              <span className="chip chip-static" title="Chat content is processed locally in this browser tab">
-                <IconLock size={12} /> Local only
-              </span>
-            </span>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-              aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
-            >
-              {theme === "light" ? <IconMoon /> : <IconSun />}
-            </button>
-          </div>
+      <header className="home-header home-frame safe-top">
+        <Logo />
+        <nav className="desk-links" aria-label="Website">
+          {links}
+        </nav>
+        <div className="home-actions">
+          <button
+            className="icon-btn"
+            type="button"
+            aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
+            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+          >
+            {theme === "light" ? <IconMoon size={20} /> : <IconSun size={20} />}
+          </button>
+          <SourceLink />
+          <button
+            ref={menu}
+            className="icon-btn menu-icon"
+            aria-label="Open menu"
+            aria-expanded={open}
+            onClick={() => setOpen(true)}
+          >
+            <IconMenu />
+          </button>
         </div>
       </header>
-
-      <main>
-        {/* ---------------------------------------------------------- hero */}
-        <section className="band pt-10 sm:pt-14">
-          <div className="wrap grid items-start gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16">
-            <div>
-              <Reveal>
-                <p className="eyebrow">Frontend only · No backend · No AI</p>
-                <h1 className="display mt-5">
-                  Your exported chats,
-                  <br />
-                  <span className="hero-mark">readable again</span>.
-                </h1>
-                <p className="lede mt-6">
-                  Rebuild a WhatsApp export into a chat you can read, search and browse. Messages, group events and matched attachments, without sending a
-                  single byte anywhere.
-                </p>
-              </Reveal>
-
-              <Reveal delay={80}>
-                {/* The single primary action lives inside the import dock. */}
-                <div className="dropzone mt-10 p-5 sm:p-6" data-active={dragging ? "true" : "false"}>
-                  <button type="button" className="btn btn-primary btn-lg btn-block" onClick={pick} disabled={importing}>
-                    <IconUpload size={20} />
-                    Import WhatsApp Chat
-                  </button>
-                  <div className="mt-4 flex flex-col items-center gap-1 text-center">
-                    <p className="text-[14px] text-[var(--text-2)]">
-                      Open or drop <span className="font-semibold text-[var(--text)]">ZIP or TXT</span> files
-                    </p>
-                    <p className="text-[12px] text-[var(--text-3)]">
-                      ZIP up to {formatBytes(limits.maxArchiveBytes)} · TXT up to {formatBytes(limits.maxTextBytes)}. Open a TXT first to choose companion files.
-                    </p>
-                  </div>
-
-                  {conversations.length > 0 ? (
-                    <button type="button" className="btn btn-outline btn-block mt-4" onClick={() => setScreen(conversations.length > 1 ? "library" : "conversation")}>
-                      <IconChats size={16} /> Continue with {conversations.length} reconstructed conversation{conversations.length > 1 ? "s" : ""}
-                    </button>
-                  ) : null}
-                  {storageMode === "indexeddb" && persistedArchiveId && !savedOpen ? (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-block mt-3"
-                      onClick={() => void restoreStored()}
-                    >
-                      <IconArchive size={16} /> Open saved copy · {savedName}
-                    </button>
-                  ) : null}
-                  <DeleteSavedCopy />
-                </div>
-              </Reveal>
-            </div>
-
-            {/* ------------------------------------------------ pipeline panel */}
-            <Reveal delay={60}>
-              <aside className="card overflow-hidden">
-                <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
-                  <h2 className="text-[16px]">What happens on this device</h2>
-                  <span className="tag tag-brand">
-                    <IconLayers size={12} /> 8 stages
-                  </span>
-                </div>
-                <ol className="relative px-5 py-4">
-                  <span className="absolute bottom-8 left-[33px] top-8 w-px bg-[var(--line)]" aria-hidden="true" />
-                  {STAGE_ORDER.map((id, index) => (
-                    <li
-                      key={id}
-                      onMouseEnter={() => setHoverStage(index)}
-                      onMouseLeave={() => setHoverStage(null)}
-                      className={cn(
-                        "relative flex items-center gap-3 rounded-[var(--radius-sm)] px-1.5 py-2 transition-colors",
-                        hoverStage === index && "bg-[var(--surface-2)]",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "relative z-10 flex h-6 w-6 flex-none items-center justify-center rounded-full border text-[12px] font-semibold tabular-nums transition-colors",
-                          hoverStage === index
-                            ? "border-[var(--action)] bg-[var(--action)] text-[var(--on-action)]"
-                            : "border-[var(--line-strong)] bg-[var(--surface)] text-[var(--text-3)]",
-                        )}
-                      >
-                        {index + 1}
-                      </span>
-                      <span className="text-[14px] font-semibold">{STAGE_LABELS[id]}</span>
-                      <span className="ml-auto text-[12px] text-[var(--text-3)]">{STAGE_HINTS[id]}</span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="border-t border-[var(--line)] bg-[var(--surface-2)] px-5 py-4 text-[12px] leading-snug text-[var(--text-3)]">
-                  Progress is measured, never animated for effect: a stage shows a percentage only when real work can be counted, otherwise it stays
-                  indeterminate.
-                </p>
-              </aside>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* -------------------------------------------------- reconstructs */}
-        <section className="band pt-0">
-          <div className="wrap">
-            <Reveal>
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <h2 className="title">What gets reconstructed</h2>
-                <p className="max-w-[42ch] text-[14px] text-[var(--text-3)]">Only what the export actually contains. Nothing is invented to fill a gap.</p>
-              </div>
-            </Reveal>
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-              {RECONSTRUCTS.map((item, i) => (
-                <Reveal key={item.label} delay={i * 35}>
-                  <div className="lift group h-full rounded-[var(--radius-lg)] border border-[var(--line)] bg-[var(--surface)] p-5">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)] transition-colors duration-[var(--dur-base)] group-hover:bg-[var(--action)] group-hover:text-[var(--on-action)]">
-                      <item.icon size={16} />
-                    </span>
-                    <div className="mt-4 text-[16px] font-semibold">{item.label}</div>
-                    <p className="mt-1 text-[14px] leading-snug text-[var(--text-3)]">{item.note}</p>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ------------------------------------------------- private (dark) */}
-        <section className="band band-dark">
-          <div className="wrap grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
-            <Reveal>
-              <p className="eyebrow">Private by construction</p>
-              <h2 className="title mt-4">
-                Your archive never
-                <br />
-                leaves this tab.
-              </h2>
-              <p className="lede band-muted mt-5" style={{ color: "var(--band-ink-2)" }}>
-                Everything is read, matched and rendered in your browser. There is nothing to sign up for and nowhere for the file to go.
-              </p>
-              <button type="button" className="link-more mt-4" onClick={() => setScreen("privacy")}>
-                Read the privacy details <IconArrowRight size={16} />
+      <Sheet title="Menu" open={open} onClose={reset} size="sm">
+        <nav className="home-menu" aria-label="Website">
+          {links}
+          <SourceLink />
+          <button onClick={() => setScreen("settings")}>Settings</button>
+        </nav>
+      </Sheet>
+      <div className="home-frame">
+        <section className="home-hero" aria-labelledby="welcome">
+          <div className="home-copy">
+            <h1 id="welcome">
+              Read your exported <span>WhatsApp chats</span> again.
+            </h1>
+            <p className="home-lead">Open a ZIP or TXT file to read your messages, find photos and play voice notes.</p>
+            <div className="home-pick">
+              <button
+                type="button"
+                className="btn btn-primary btn-lg"
+                onClick={pick}
+                disabled={importing}
+                aria-describedby="local-note"
+              >
+                <svg
+                  aria-hidden="true"
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="1.9"
+                >
+                  <path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4" />
+                </svg>
+                Import WhatsApp Chat
               </button>
-            </Reveal>
-            <Reveal delay={80}>
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {NEVER.map((item) => (
-                  <li key={item} className="flex gap-3 rounded-[var(--radius-lg)] border border-[var(--band-line)] bg-[var(--band-dark-2)] p-5 text-[14px] leading-snug">
-                    <span className="mt-0.5 flex-none text-[var(--action)]">
-                      <IconShield size={16} />
-                    </span>
-                    <span style={{ color: "var(--band-ink)" }}>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* --------------------------------------------------- how to export */}
-        <section className="band">
-          <div className="wrap grid items-start gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
-            <Reveal>
-              <h2 className="title">Export the chat first</h2>
-              <p className="lede mt-5">This tool reads an export you create inside WhatsApp. Choose your platform for the exact steps.</p>
-              <div className="mt-6 inline-flex gap-1 rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--surface)] p-1">
-                {(["android", "ios"] as const).map((platform) => (
+              <span className="drop-note">or drop files here</span>
+            </div>
+            <p id="local-note" className="home-local">
+              <IconLock size={16} /> Your files stay on this device.
+            </p>
+            {hasArchives || savedName ? (
+              <div className="home-return">
+                {hasArchives && (
                   <button
-                    key={platform}
-                    type="button"
-                    onClick={() => setTab(platform)}
-                    aria-pressed={tab === platform}
-                    className={cn(
-                      "min-h-10 rounded-[var(--radius-pill)] px-6 text-[14px] font-semibold transition-colors duration-[var(--dur-base)]",
-                      tab === platform
-                        ? "bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-1 ring-[var(--brand)]"
-                        : "text-[var(--text-3)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]",
-                    )}
+                    className="btn btn-outline"
+                    onClick={() => setScreen(conversations.length > 1 ? "library" : "conversation")}
                   >
-                    {platform === "android" ? "Android" : "iOS"}
+                    Continue with {conversations.length} open {conversations.length === 1 ? "chat" : "chats"}{" "}
+                    <IconArrowRight size={16} />
                   </button>
-                ))}
+                )}
+                {savedName && !savedOpen && (
+                  <button className="btn btn-outline" onClick={() => void restoreStored()}>
+                    <IconArchive size={16} /> Open saved copy · {savedName}
+                  </button>
+                )}
+                <DeleteSavedCopy />
               </div>
-            </Reveal>
-            <Reveal delay={70}>
-              <div className="card p-5 sm:p-6">
-                <ol className="space-y-4">
-                  {(tab === "android" ? ANDROID_STEPS : IOS_STEPS).map((step, i) => (
-                    <li key={step} className="flex gap-4 text-[16px] leading-snug">
-                      <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[var(--brand-soft)] text-[12px] font-semibold tabular-nums text-[var(--brand-ink)]">
-                        {i + 1}
-                      </span>
-                      <span className="text-[var(--text-2)]">{step}</span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="mt-6 rounded-[var(--radius)] bg-[var(--surface-2)] px-4 py-3 text-[14px] leading-snug text-[var(--text-3)]">
-                  Backups (<span className="font-semibold">.db</span>, <span className="font-semibold">.crypt14</span>) and single-message shares are not chat
-                  exports and cannot be reconstructed here.
-                </p>
-              </div>
-            </Reveal>
+            ) : null}
           </div>
+          <ArchiveArt />
         </section>
-
-        {/* ------------------------------------------------- limits (mint) */}
-        <section className="band band-mint mb-3">
-          <div className="wrap">
-            <Reveal>
-              <h2 className="title">Honest limits</h2>
-              <p className="lede mt-4">What an export can and cannot contain, stated plainly.</p>
-            </Reveal>
-            <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {LIMITS.map((limit, i) => (
-                <li key={limit.title}>
-                  <Reveal delay={i * 35}>
-                    <div className="h-full rounded-[var(--radius-lg)] bg-[var(--surface)] p-5 sm:p-6">
-                      <span className="text-[var(--warn)]">
-                        <IconAlert size={16} />
-                      </span>
-                      <h3 className="mt-3 text-[16px] font-semibold tracking-[-0.01em]">{limit.title}</h3>
-                      <p className="mt-2 text-[14px] leading-snug text-[var(--text-3)]">{limit.body}</p>
-                    </div>
-                  </Reveal>
-                </li>
+        <div className="home-note">
+          <p>Independent, free and open source. No affiliation with WhatsApp or Meta.</p>
+          <button className="home-more" onClick={showGuide}>
+            How to export a chat <IconChevronDown size={12} />
+          </button>
+        </div>
+        <section className="home-guide" aria-labelledby="export-guide">
+          <div>
+            <h2 ref={guide} tabIndex={-1} id="export-guide">
+              How to export a chat
+            </h2>
+            <p>Choose where you use WhatsApp.</p>
+            <div role="group" aria-label="Export platform" className="home-tabs">
+              {(Object.keys(routes) as Platform[]).map((platform) => (
+                <button key={platform} type="button" aria-pressed={platform === tab} onClick={() => setTab(platform)}>
+                  {platform}
+                </button>
               ))}
-            </ul>
-            <p className="mt-8 max-w-[70ch] text-[12px] leading-snug text-[var(--text-2)]">
-              Not affiliated with or endorsed by WhatsApp LLC or Meta Platforms, Inc. WhatsApp is a trademark of its owner.
-            </p>
+            </div>
           </div>
+          <ol key={tab} className="guide-steps" aria-label={tab + " export instructions"} aria-live="polite">
+            {routes[tab].map((step, i) => (
+              <li key={i}>
+                <span aria-hidden="true">{i + 1}</span>
+                <p>{step}</p>
+              </li>
+            ))}
+          </ol>
         </section>
-      </main>
-
-      <footer className="band-dark">
-        <div className="wrap flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <Wordmark />
-            <p className="text-[14px]" style={{ color: "var(--band-ink-2)" }}>
-              Open source · no analytics · no cookies · nothing leaves this device
-            </p>
-          </div>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 text-[14px] font-semibold">
-            <button type="button" className="link-more" onClick={() => setScreen("privacy")}>
-              Privacy
-            </button>
-            <button type="button" className="link-more" onClick={() => setScreen("terms")}>
-              Terms
-            </button>
-            <button type="button" className="link-more" onClick={() => setScreen("about")}>
-              About & licenses
-            </button>
+        <Reveal>
+          <section className="home-faq" aria-labelledby="questions">
+            <h2 id="questions">Before you import</h2>
+            <div>
+              <details>
+                <summary>Which files can I open?</summary>
+                <p>
+                  Choose one or more WhatsApp exports. The current limits are {formatBytes(limits.maxArchiveBytes)} per
+                  ZIP and {formatBytes(limits.maxTextBytes)} per TXT. Database backups and single-message shares cannot
+                  be opened here. An export cannot restore a WhatsApp account.
+                </p>
+                <button className="home-more" onClick={() => setScreen("settings")}>
+                  Check file limits <IconArrowRight size={16} />
+                </button>
+              </details>
+              <details>
+                <summary>Where are my chats stored?</summary>
+                <p>
+                  This browser reads the export locally. By default, reloading closes the conversation. You can choose
+                  to save one file in this browser and remove it later. Anyone using the same browser profile may see a
+                  saved copy.
+                </p>
+                <button className="home-more" onClick={() => setScreen("storage")}>
+                  Manage storage <IconArrowRight size={16} />
+                </button>
+              </details>
+              <details>
+                <summary>Why are some messages or files missing?</summary>
+                <p>
+                  Only content in your export can appear here. The reader marks missing and omitted media. If a file
+                  needs help matching, open Media to review it. Deleted content, delivery status and read receipts
+                  cannot be recovered.
+                </p>
+              </details>
+            </div>
+          </section>
+        </Reveal>
+      </div>
+      <footer className="home-foot">
+        <div className="home-frame">
+          <Logo />
+          <nav aria-label="Footer">
+            <button onClick={() => setScreen("privacy")}>Privacy</button>
+            <button onClick={() => setScreen("terms")}>Terms</button>
+            <button onClick={() => setScreen("about")}>About &amp; licenses</button>
+            <SourceLink />
           </nav>
         </div>
       </footer>
+      {dragging && (
+        <div className="home-drop" role="status">
+          <div>
+            <IconUpload size={24} /> Drop your ZIP or TXT here
+          </div>
+        </div>
+      )}
     </div>
-  );
-}
-
-const STAGE_HINTS: Record<string, string> = {
-  reading: "bytes",
-  inspecting: "entries",
-  "identifying-media": "signatures",
-  "locating-text": "ranking",
-  detecting: "evidence",
-  parsing: "records",
-  matching: "attachments",
-  preparing: "ready",
-};
-
-const ANDROID_STEPS = [
-  "Open the chat in WhatsApp.",
-  "Tap the menu (three dots) → More → Export chat.",
-  "Choose Include media for attachments, or Without media for text only.",
-  "Open the exported ZIP or conversation TXT here.",
-];
-
-const IOS_STEPS = [
-  "Open the chat in WhatsApp.",
-  "Tap the contact or group name at the top.",
-  "Scroll to Export Chat.",
-  "Choose Attach Media or Without Media, then open the ZIP or TXT here.",
-];
-
-const LIMITS = [
-  {
-    title: "Deleted content cannot be recovered",
-    body: "If the export says a message was deleted, that is all the information that exists. Nothing is reconstructed from WhatsApp servers or databases.",
-  },
-  {
-    title: "Reactions, read receipts and message ids are absent",
-    body: "Exports do not contain them, so this tool never shows them. Internal ids you may see are generated locally.",
-  },
-  {
-    title: "Media only matches when the export names the file",
-    body: '"… omitted" markers carry no filename, so they are reported missing rather than matched to a plausible-looking file.',
-  },
-  {
-    title: "Codecs depend on your browser",
-    body: "Opus/OGG voice notes play where the browser supports them; AMR and HEIC usually do not. Unsupported files stay downloadable, unmodified.",
-  },
-  {
-    title: "Ambiguous dates are never guessed silently",
-    body: "If no date in the sample exceeds 12, day and month cannot be told apart. The app flags it and asks you to choose.",
-  },
-];
-
-function Wordmark() {
-  return (
-    <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-[var(--action)] text-[var(--on-action)]" aria-hidden="true">
-      <IconChats size={20} />
-    </span>
   );
 }

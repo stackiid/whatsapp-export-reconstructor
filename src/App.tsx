@@ -7,7 +7,7 @@ import SearchScreen from "@/screens/SearchScreen";
 import GalleryScreen from "@/screens/GalleryScreen";
 import AnalyticsScreen from "@/screens/AnalyticsScreen";
 import ExportScreen from "@/screens/ExportScreen";
-import SettingsScreen, { AboutView, PrivacyView, TermsView } from "@/screens/SettingsScreen";
+import SettingsScreen, { AboutView, StorageView, PrivacyView, TermsView } from "@/screens/SettingsScreen";
 import { ImportingView, LibraryView, ReviewView } from "@/screens/ImportFlow";
 import {
   IconAlert,
@@ -38,6 +38,7 @@ const HASH_TO_SCREEN: Record<string, Screen> = {
   "/analytics": "analytics",
   "/export": "export",
   "/settings": "settings",
+  "/storage": "storage",
   "/privacy": "privacy",
   "/terms": "terms",
   "/about": "about",
@@ -54,6 +55,7 @@ const SCREEN_TO_HASH: Partial<Record<Screen, string>> = {
   analytics: "/analytics",
   export: "/export",
   settings: "/settings",
+  storage: "/storage",
   privacy: "/privacy",
   terms: "/terms",
   about: "/about",
@@ -64,7 +66,9 @@ export default function App() {
   const setScreen = useApp((s) => s.setScreen);
   const theme = useApp((s) => s.theme);
   const appearance = useApp((s) => s.appearance);
-  const conversations = useApp((s) => s.conversations);
+  // Retain only the navigation flag in this long-lived component. Otherwise the
+  // previous React render can keep every message alive after clearing a session.
+  const hasChats = useApp((s) => s.conversations.length > 0);
   const toast = useApp((s) => s.toast);
   const setToast = useApp((s) => s.setToast);
   const initializeStoragePreference = useApp((s) => s.initializeStoragePreference);
@@ -95,7 +99,8 @@ export default function App() {
       // A reload loses in-memory routes. Offer the explicit restore control.
       const needsChat = ["library", "review", "conversation", "gallery", "search", "analytics", "export"].includes(requested);
       const expired = (needsChat && !state.conversations.length) || (requested === "importing" && !state.failure);
-      setScreen(expired ? "landing" : requested);
+      const destination = expired ? "landing" : requested;
+      if (destination !== state.screen) setScreen(destination);
     };
     apply();
     setHashReady(true);
@@ -117,7 +122,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast, setToast]);
 
-  const hasSession = conversations.length > 0 && screen !== "importing";
+  const hasSession = hasChats && screen !== "importing";
   const fullHeight = FULL_HEIGHT.includes(screen);
 
   return (
@@ -125,7 +130,7 @@ export default function App() {
       {hasSession ? <SideRail current={screen} /> : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className={cn("min-h-0 flex-1", fullHeight ? "overflow-hidden" : "thin-scroll overflow-y-auto")}>
+        <main key={screen} className={cn("min-h-0 flex-1", fullHeight ? "overflow-hidden" : "thin-scroll overflow-y-auto")}>
           {fullHeight ? <div className="h-full">{renderScreen(screen)}</div> : renderScreen(screen)}
         </main>
         {hasSession ? <TabBar current={screen} /> : null}
@@ -173,6 +178,8 @@ function renderScreen(screen: Screen) {
       return <ExportScreen />;
     case "settings":
       return <SettingsScreen />;
+    case "storage":
+      return <StorageView />;
     case "privacy":
       return <PrivacyView />;
     case "terms":

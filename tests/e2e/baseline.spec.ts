@@ -8,7 +8,7 @@ test("measures initial load and opens a 1,000-record synthetic chat", async ({ p
   zip.file("Example _chat.txt", records.join("\n"));
   const buffer = await zip.generateAsync({ type: "nodebuffer" });
   await openApp(page);
-  await expect(page.getByRole("heading", { name: /readable again/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Read your exported WhatsApp chats again/i })).toBeVisible();
   const timing = await page.evaluate(async () => {
     const faces = await document.fonts.load('16px "Figtree Variable"');
     await document.fonts.ready;

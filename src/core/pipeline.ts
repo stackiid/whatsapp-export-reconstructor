@@ -131,6 +131,12 @@ function titleFor(code: ImportFailure["code"]): string {
 
 function hintFor(code: ImportFailure["code"]): string | undefined {
   switch (code) {
+    case "empty-conversation":
+      return "Export the chat again and check that the file contains messages before selecting it.";
+    case "not-a-zip":
+      return "Choose Export chat in WhatsApp. Database backups and individual media files cannot be opened as chats.";
+    case "cancelled":
+      return "Choose Try again to reopen this file or go back to select a different export.";
     case "no-conversation-text":
       return "In WhatsApp, open a chat and choose Export chat. Select its ZIP or the original TXT with message dates and times. Encrypted backups cannot be read.";
     case "too-large":

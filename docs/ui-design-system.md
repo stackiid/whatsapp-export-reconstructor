@@ -2,9 +2,16 @@
 
 A WhatsApp-inspired visual language for this independent tool. No WhatsApp
 logo, artwork or font is used, and the interface does not imply endorsement.
-All design lives in `src/index.css` (tokens + component classes),
-`src/components/ui.tsx`, `src/components/icons.tsx` and the screens. `src/core`
-and `src/store.ts` are not touched by the redesign.
+Shared tokens and controls live in `src/index.css`, `src/components/ui.tsx` and
+`src/components/icons.tsx`. The public website uses `src/home.css`. Its container
+queries measure the available pane, so an open session rail can reduce the space
+without hiding the menu. The reader keeps its own theme and type scale.
+
+## Website and first import
+
+The cream background, ink heading, pale green hero and bright primary button introduce the file picker. The title starts near 40 px on phones and reaches 80 px in wide layouts. The dark hover fill has a white label. The local SVG shows a file opening into a conversation without sample message text. The layout contains no sample chats. Reduced motion removes the entrance animation and drag movement.
+
+On phones, the navigation sheet contains export instructions, privacy, storage and the local source download. Escape restores focus. The guide button moves focus to the instructions. The batch list renders no message snippets until requested. Reopening it resets that choice. The Cancel action stays in the import header. The saved file and the origin-wide storage estimate have separate labels.
 
 ## Palette and roles
 
