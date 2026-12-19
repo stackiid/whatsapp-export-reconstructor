@@ -77,8 +77,10 @@ test("100,000 records, bounded middle and end jumps, cancellation and original r
   test.setTimeout(120000);
   await openApp(page);
   await page.getByTestId("file-input").setInputFiles(transcript("Long", lines(100000)));
-  await expect(button(page, "Latest")).toBeVisible({ timeout: 90000 });
+  await expect(page.locator('[data-record="100000"]')).toBeInViewport({ timeout: 90000 });
+  await expect(button(page, "Latest")).toHaveCount(0);
   await button(page, "Dismiss").click();
+  await jump(page, 25000);
   await button(page, "Latest").click();
   await expect(page.locator('[data-record="100000"]')).toBeInViewport();
   await expect(page.locator('[id^="msg-"]')).toHaveCount(96);
@@ -99,6 +101,7 @@ test("100,000 records, bounded middle and end jumps, cancellation and original r
   await button(page, "Return to results").click();
   await button(page, "Back to conversation").click();
   await expect.poll(() => point(page)).toEqual(start);
+  await button(page,"Jump").click();
   await button(page, "First message").click();
   await expect(page.locator('[data-record="1"]')).toBeInViewport();
 });
@@ -201,7 +204,9 @@ test("same participant, separate alignment and intact mixed-script highlighting"
     .getByTestId("file-input")
     .setInputFiles([transcript("East", src), transcript("West", src + "\n13/05/2024, 10:02 - Noor: End")]);
   await page.getByRole("button", { name: /^East direct/ }).click();
-  await button(page, "Noor").click();
+  await button(page, "Conversation details and participants").click();
+  await page.getByRole("listitem").filter({has:page.getByLabel("Local label for Noor")}).getByRole("button",{name:"This is me"}).click();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".bubble-out")).toHaveCount(1);
   await button(page, "Back to conversation library").click();
   await page.getByRole("button", { name: /^West direct/ }).click();
@@ -226,6 +231,7 @@ test("a scoped export contains every hit from just that chat, with original name
   await button(page, "Conversation details and participants").click();
   await page.getByLabel("Local label for Noor").fill("Local only");
   await page.keyboard.press("Escape");
+  await jump(page, 1);
   await expect(page.locator('[data-record="1"]')).toContainText("Local only");
   await button(page, "Search this conversation").click();
   await button(page, "All 2 conversations").click();

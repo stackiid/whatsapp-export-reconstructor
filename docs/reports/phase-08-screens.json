@@ -1,0 +1,622 @@
+{
+  "date": "2026-12-16",
+  "method": "Chromium at 1 CSS pixel per screenshot pixel. Same synthetic ZIP, chosen author, text size, theme and newest record in each pair. The former build used a message-size override for comparison only. The viewport is emulated. No native app images were used.",
+  "fields": {
+    "height": "scrollable reader height, CSS pixels",
+    "header": "height of reader header excluding border in Phase 7, including border in Phase 8",
+    "maxBubble": "widest mounted bubble in CSS pixels",
+    "lastInline": "the final text line and timestamp overlap vertically in the new layout",
+    "visible": "fully visible bubbles",
+    "overflow": "horizontal scroll overflow in CSS pixels"
+  },
+  "captures": [
+    {
+      "theme": "light",
+      "style": "android",
+      "records": 12,
+      "height": 684,
+      "header": 57,
+      "maxBubble": 279,
+      "lastInline": true,
+      "type": "16px",
+      "visible": 12,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "android",
+      "view": "direct",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "android",
+      "records": 12,
+      "height": 684,
+      "header": 57,
+      "maxBubble": 279,
+      "lastInline": true,
+      "type": "16px",
+      "visible": 12,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "android",
+      "view": "direct",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "android",
+      "records": 12,
+      "height": 649,
+      "header": 57,
+      "maxBubble": 279,
+      "lastInline": true,
+      "type": "16px",
+      "visible": 9,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "android",
+      "view": "group",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "android",
+      "records": 12,
+      "height": 649,
+      "header": 57,
+      "maxBubble": 279,
+      "lastInline": true,
+      "type": "16px",
+      "visible": 9,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "android",
+      "view": "group",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "android",
+      "records": 11,
+      "height": 684,
+      "header": 57,
+      "maxBubble": 279,
+      "lastInline": true,
+      "type": "16px",
+      "visible": 11,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "android",
+      "view": "mixed",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "android",
+      "records": 11,
+      "height": 684,
+      "header": 57,
+      "maxBubble": 279,
+      "lastInline": true,
+      "type": "16px",
+      "visible": 11,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "android",
+      "view": "mixed",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "android",
+      "records": 8,
+      "height": 649,
+      "header": 57,
+      "maxBubble": 279,
+      "lastInline": true,
+      "type": "16px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "android",
+      "view": "media",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "android",
+      "records": 8,
+      "height": 649,
+      "header": 57,
+      "maxBubble": 279,
+      "lastInline": true,
+      "type": "16px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "android",
+      "view": "media",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "iphone",
+      "records": 12,
+      "height": 732,
+      "header": 53,
+      "maxBubble": 297,
+      "lastInline": true,
+      "type": "17px",
+      "visible": 12,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "iphone",
+      "view": "direct",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "iphone",
+      "records": 12,
+      "height": 732,
+      "header": 53,
+      "maxBubble": 297,
+      "lastInline": true,
+      "type": "17px",
+      "visible": 12,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "iphone",
+      "view": "direct",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "iphone",
+      "records": 12,
+      "height": 697,
+      "header": 53,
+      "maxBubble": 297,
+      "lastInline": true,
+      "type": "17px",
+      "visible": 10,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "iphone",
+      "view": "group",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "iphone",
+      "records": 12,
+      "height": 697,
+      "header": 53,
+      "maxBubble": 297,
+      "lastInline": true,
+      "type": "17px",
+      "visible": 10,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "iphone",
+      "view": "group",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "iphone",
+      "records": 11,
+      "height": 732,
+      "header": 53,
+      "maxBubble": 297,
+      "lastInline": true,
+      "type": "17px",
+      "visible": 11,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "iphone",
+      "view": "mixed",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "iphone",
+      "records": 11,
+      "height": 732,
+      "header": 53,
+      "maxBubble": 297,
+      "lastInline": true,
+      "type": "17px",
+      "visible": 11,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "iphone",
+      "view": "mixed",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "iphone",
+      "records": 8,
+      "height": 697,
+      "header": 53,
+      "maxBubble": 297,
+      "lastInline": true,
+      "type": "17px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "iphone",
+      "view": "media",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "iphone",
+      "records": 8,
+      "height": 697,
+      "header": 53,
+      "maxBubble": 297,
+      "lastInline": true,
+      "type": "17px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 8,
+      "profile": "iphone",
+      "view": "media",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "faithful",
+      "records": 12,
+      "height": 621,
+      "header": 60,
+      "maxBubble": 275,
+      "lastInline": false,
+      "type": "16px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "android",
+      "view": "direct",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "faithful",
+      "records": 12,
+      "height": 621,
+      "header": 60,
+      "maxBubble": 275,
+      "lastInline": false,
+      "type": "16px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "android",
+      "view": "direct",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "faithful",
+      "records": 12,
+      "height": 621,
+      "header": 60,
+      "maxBubble": 247,
+      "lastInline": false,
+      "type": "16px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "android",
+      "view": "group",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "faithful",
+      "records": 12,
+      "height": 621,
+      "header": 60,
+      "maxBubble": 247,
+      "lastInline": false,
+      "type": "16px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "android",
+      "view": "group",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "faithful",
+      "records": 11,
+      "height": 621,
+      "header": 60,
+      "maxBubble": 275,
+      "lastInline": false,
+      "type": "16px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "android",
+      "view": "mixed",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "faithful",
+      "records": 11,
+      "height": 621,
+      "header": 60,
+      "maxBubble": 275,
+      "lastInline": false,
+      "type": "16px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "android",
+      "view": "mixed",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "faithful",
+      "records": 8,
+      "height": 621,
+      "header": 60,
+      "maxBubble": 275,
+      "lastInline": false,
+      "type": "16px",
+      "visible": 5,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "android",
+      "view": "media",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "faithful",
+      "records": 8,
+      "height": 621,
+      "header": 60,
+      "maxBubble": 275,
+      "lastInline": false,
+      "type": "16px",
+      "visible": 5,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "android",
+      "view": "media",
+      "viewport": [
+        360,
+        800
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "faithful",
+      "records": 12,
+      "height": 665,
+      "header": 60,
+      "maxBubble": 299,
+      "lastInline": false,
+      "type": "17px",
+      "visible": 7,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "iphone",
+      "view": "direct",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "faithful",
+      "records": 12,
+      "height": 665,
+      "header": 60,
+      "maxBubble": 299,
+      "lastInline": false,
+      "type": "17px",
+      "visible": 7,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "iphone",
+      "view": "direct",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "faithful",
+      "records": 12,
+      "height": 665,
+      "header": 60,
+      "maxBubble": 256,
+      "lastInline": false,
+      "type": "17px",
+      "visible": 7,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "iphone",
+      "view": "group",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "faithful",
+      "records": 12,
+      "height": 665,
+      "header": 60,
+      "maxBubble": 256,
+      "lastInline": false,
+      "type": "17px",
+      "visible": 7,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "iphone",
+      "view": "group",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "faithful",
+      "records": 11,
+      "height": 665,
+      "header": 60,
+      "maxBubble": 299,
+      "lastInline": false,
+      "type": "17px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "iphone",
+      "view": "mixed",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "faithful",
+      "records": 11,
+      "height": 665,
+      "header": 60,
+      "maxBubble": 299,
+      "lastInline": false,
+      "type": "17px",
+      "visible": 6,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "iphone",
+      "view": "mixed",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "light",
+      "style": "faithful",
+      "records": 8,
+      "height": 665,
+      "header": 60,
+      "maxBubble": 299,
+      "lastInline": false,
+      "type": "17px",
+      "visible": 5,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "iphone",
+      "view": "media",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "theme": "dark",
+      "style": "faithful",
+      "records": 8,
+      "height": 665,
+      "header": 60,
+      "maxBubble": 299,
+      "lastInline": false,
+      "type": "17px",
+      "visible": 5,
+      "overflow": 0,
+      "phase": 7,
+      "profile": "iphone",
+      "view": "media",
+      "viewport": [
+        390,
+        844
+      ]
+    }
+  ]
+}

@@ -1,3 +1,15 @@
+import { ReaderPreferences } from "@/components/ReaderPreferences";
+import { grouped, resolveStyle } from "@/core/reader";
+import {
+  IconBookmark,
+  IconGear,
+  IconChevronDown,
+  IconChevronLeft,
+  IconMore,
+  IconOverflow,
+  IconCopy,
+  IconClose,
+} from "@/components/icons";
 import { OriginalLines } from "@/components/TranscriptReview";
 import { CompanionPicker } from "@/components/SourceControls";
 import { useEffect, useMemo, useState } from "react";
@@ -40,7 +52,14 @@ function Reader() {
   const search = useApp((s) => s.searchView);
   const openMatch = useApp((s) => s.openMatch);
   const index = useActiveIndex();
-  const { scrollRef, start, currentDay } = useReaderWindow(doc, index);
+  const style = useApp((s) =>
+    resolveStyle(s.appearance, globalThis.navigator?.userAgent, globalThis.navigator?.maxTouchPoints),
+  );
+  const original = useApp((s) => s.originalText);
+  const [menu, setMenu] = useState(false);
+  const [returning] = useState(() => useApp.getState().previousScreen === "library");
+  const [point] = useState(() => (doc ? useApp.getState().anchors[doc.id] : undefined));
+  const { scrollRef, start, currentDay, away } = useReaderWindow(doc, index);
   const [record, setRecord] = useState("");
   const setFocusMessage = useApp((s) => s.setFocusMessage);
   const flashMessageId = useApp((s) => s.flashMessageId);
@@ -62,7 +81,9 @@ function Reader() {
     return () => window.clearTimeout(timer);
   }, [flashMessageId, setFocusMessage]);
 
-  const storageMode = useApp((s) => (s.activeArchiveId && s.activeArchiveId === s.persistedArchiveId ? "indexeddb" : "memory"));
+  const storageMode = useApp((s) =>
+    s.activeArchiveId && s.activeArchiveId === s.persistedArchiveId ? "indexeddb" : "memory",
+  );
   const readerHighlight = useApp((s) => s.readerHighlight);
   const setReaderHighlight = useApp((s) => s.setReaderHighlight);
   const setToast = useApp((s) => s.setToast);
@@ -78,7 +99,7 @@ function Reader() {
   const [markedTab, setMarkedTab] = useState<MarkKind>("pin");
   const [resumeDismissed, setResumeDismissed] = useState<string | null>(null);
 
-  const [resumeId] = useState(() => (doc ? marks[doc.id]?.readingPosition : undefined));
+  const [resumeId] = useState(() => (doc ? (point?.messageId ?? marks[doc.id]?.readingPosition) : undefined));
   const messages = doc?.messages ?? [];
   const days = useMemo(
     () =>
@@ -126,7 +147,7 @@ function Reader() {
   const messageById = { get: (id: string) => messages[index.byId.get(id)?.sequence ?? -1] };
   const resumeIndex = index.byId.get(resumeId ?? "")?.sequence ?? -1;
   const showResume =
-    resumeIndex > 0 && resumeDismissed !== doc.id && !useApp.getState().anchors[doc.id] && !search.inContext && start === 0;
+    resumeIndex >= 0 && resumeDismissed !== doc.id && (!point || returning) && !search.inContext && !selectMode;
   const markedCount = marked.pin.size + marked.favorite.size + marked.bookmark.size;
   const jumpTo = (id: string) => setFocusMessage(id);
   const copy = async (text: string, what: string) => {
@@ -139,123 +160,127 @@ function Reader() {
   const shown = messages.slice(start, start + WINDOW_SIZE);
   const diagnosticCount = index.diagnosticCount;
 
+  const copySelection = (context: boolean) => {
+    const text = messages
+      .filter((m) => selected.has(m.id))
+      .map((m) => {
+        const body = m.body || m.attachments.map((a) => a.filename).join(", ");
+        return context
+          ? `[${m.rawTimestamp || m.timestampIso || "undated"}] ${m.senderName ?? "System"}: ${body}`
+          : body;
+      })
+      .join("\n");
+    void copy(text, "Selection");
+  };
   return (
-    <div className="relative flex h-full min-h-0 flex-col">
-      {/* ------------------------------------------------------------ header */}
-      <header className="z-20 flex-none border-b border-[var(--line)] bg-[var(--surface)] safe-top">
-        <div className="reader-header mx-auto flex max-w-[1120px] items-center gap-2 px-2.5 py-2">
-          {conversations.length > 1 ? (
+    <div className="phone-reader relative flex h-full min-h-0 flex-col" data-style={style}>
+      <header className="reader-top">
+        {selectMode ? (
+          <div className="selection-actions" role="group" aria-label="Selected messages">
+            <button type="button" aria-label="Done" onClick={toggleSelectMode}>
+              <IconClose size={20} />
+            </button>
+            <strong aria-live="polite">{selectedIds.length} selected</strong>
+            <button type="button" onClick={clearSelection}>
+              Clear
+            </button>
             <button
               type="button"
-              className="icon-btn"
-              onClick={() => setScreen("library")}
-              aria-label="Back to conversation library"
+              title="Copy selection"
+              aria-label="Copy selection"
+              disabled={!selectedIds.length}
+              onClick={() => copySelection(false)}
             >
-              <IconArrowLeft />
+              <IconCopy size={16} />
             </button>
-          ) : null}
+            <button type="button" disabled={!selectedIds.length} onClick={() => copySelection(true)}>
+              Copy with context
+            </button>
+            <button type="button" disabled={!selectedIds.length} onClick={() => setScreen("export")}>
+              Export selected
+            </button>
+          </div>
+        ) : (
+          <div className="phone-title">
+            <button
+              type="button"
+              aria-label={conversations.length > 1 ? "Back to conversation library" : "Back to home"}
+              onClick={() => setScreen(conversations.length > 1 ? "library" : "landing")}
+            >
+              {style === "iphone" ? <IconChevronLeft size={20} /> : <IconArrowLeft size={20} />}
+            </button>
+            <button
+              type="button"
+              className="phone-identity"
+              aria-label="Conversation details and participants"
+              onClick={() => setPeopleSheet(true)}
+            >
+              <span className="phone-avatar" aria-hidden="true">
+                {doc.kind === "group" ? <IconUsers size={20} /> : Array.from(doc.title)[0]?.toUpperCase()}
+              </span>
+              <span className="min-w-0">
+                <bdi className="block truncate font-semibold">{doc.title}</bdi>
+                <small className="block truncate">
+                  {doc.kind === "group"
+                    ? doc.participants.length + " participants"
+                    : doc.participants.map((p) => labels[p.id] || p.displayName).join(", ") || "Participants unknown"}
+                </small>
+              </span>
+            </button>
+            <button type="button" aria-label="Open analytics" onClick={() => setScreen("analytics")}>
+              <IconChart size={16} />
+            </button>
+            <button type="button" aria-label="Open media gallery" onClick={() => setScreen("gallery")}>
+              <IconMedia size={20} />
+            </button>
+            <button
+              type="button"
+              aria-label="Conversation options"
+              aria-haspopup="dialog"
+              onClick={() => setMenu(true)}
+            >
+              {style === "iphone" ? <IconMore size={20} /> : <IconOverflow size={20} />}
+            </button>
+          </div>
+        )}
+      </header>
+      {doc.participants.length > 0 &&
+      meId === undefined &&
+      !meDismissed &&
+      !search.inContext &&
+      !selectMode &&
+      !showResume ? (
+        <div className="identity-prompt">
+          <button type="button" onClick={() => setPeopleSheet(true)}>
+            Which participant are you?
+          </button>
           <button
             type="button"
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--radius)] px-1.5 py-1 text-left transition-colors hover:bg-[var(--surface-2)]"
-            onClick={() => setPeopleSheet(true)}
-            aria-label="Conversation details and participants"
+            aria-label="Dismiss"
+            title="Keep all on the left"
+            onClick={() => useApp.getState().keepAllLeft()}
           >
-            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand-ink)]">
-              {doc.kind === "group" ? <IconUsers size={20} /> : <IconDoc size={20} />}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-[14px] font-semibold leading-tight">{doc.title}</span>
-              <span className="block truncate text-[12px] text-[var(--text-3)]">
-                {doc.kind === "group"
-                  ? `${doc.participants.length} participants`
-                  : doc.participants
-                      .map((p) => p.displayName)
-                      .join(", ")
-                      .slice(0, 46) || "participants unknown"}
-                {doc.importSummary.attachmentsLinked > 0 ? ` · ${doc.importSummary.attachmentsLinked} media` : ""}
-              </span>
-            </span>
+            <IconClose size={16} />
           </button>
-          <div className="flex flex-none items-center gap-0.5">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setScreen("search")}
-              aria-label="Search this conversation"
-            >
-              <IconSearch />
-            </button>
-            <button type="button" className="icon-btn" onClick={() => setScreen("analytics")} aria-label="Open analytics">
-              <IconChart />
-            </button>
-            <button type="button" className="icon-btn" onClick={() => setScreen("gallery")} aria-label="Open media gallery">
-              <IconMedia />
-            </button>
-            <button type="button" className="icon-btn" onClick={() => setScreen("export")} aria-label="Export conversation">
-              <IconDoc />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setInfoSheet(true)}
-              aria-label="Conversation information and diagnostics"
-            >
-              <IconInfo />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* --------------------------------------------------------- alignment */}
-      {doc.participants.length > 0 && meId === undefined && !meDismissed && !search.inContext ? (
-        <div className="flex-none border-b border-[var(--line)] bg-[var(--brand-soft)] px-3 py-2">
-          <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-2">
-            <span className="text-[12px] font-semibold text-[var(--brand-ink)]">Which participant are you?</span>
-            <span className="hidden text-[12px] text-[var(--text-3)] sm:inline">
-              Exports do not say which side is yours, so alignment is your choice.
-            </span>
-            <span className="ml-auto flex flex-wrap gap-1.5">
-              {doc.participants.slice(0, 4).map((p) => (
-                <button key={p.id} type="button" className="chip" onClick={() => setMe(p.id)}>
-                  {p.displayName.length > 18 ? `${p.displayName.slice(0, 17)}…` : p.displayName}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="chip chip-static"
-                onClick={() => useApp.getState().keepAllLeft()}
-                aria-label="Dismiss"
-              >
-                Keep all on the left
-              </button>
-            </span>
-          </div>
         </div>
       ) : null}
-
       {showResume ? (
-        <div className="flex-none border-b border-[var(--line)] bg-[var(--surface-2)] px-3 py-2" role="status">
-          <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-2 text-[12px]">
-            <span>
-              You stopped reading around record {resumeIndex + 1} of {messages.length.toLocaleString()}.
-            </span>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary ml-auto"
-              onClick={() => {
-                setResumeDismissed(doc.id);
-                jumpTo(resumeId!);
-              }}
-            >
-              Resume reading
-            </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setResumeDismissed(doc.id)}>
-              Dismiss
-            </button>
-          </div>
+        <div className="identity-prompt" role="status">
+          <button
+            type="button"
+            aria-label="Resume reading"
+            onClick={() => {
+              setResumeDismissed(doc.id);
+              jumpTo(resumeId!);
+            }}
+          >
+            Resume reading · Record {(resumeIndex + 1).toLocaleString()}
+          </button>
+          <button type="button" aria-label="Dismiss resume" onClick={() => setResumeDismissed(doc.id)}>
+            <IconClose size={16} />
+          </button>
         </div>
       ) : null}
-
       {search.inContext && search.result ? (
         <nav
           aria-label="Search matches"
@@ -300,48 +325,20 @@ function Reader() {
         </div>
       ) : null}
 
-      {selectMode ? (
-        <div className="flex-none border-b border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
-          <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-1">
-            <span className="text-[12px] font-semibold tabular-nums">{selectedIds.length} selected</span>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary ml-auto"
-              disabled={selectedIds.length === 0}
-              onClick={() => setScreen("export")}
-            >
-              Export selected
-            </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={clearSelection}>
-              Clear
-            </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={toggleSelectMode}>
-              Done
-            </button>
-          </div>
+      {currentDay ? (
+        <div className="sticky-day">
+          <button type="button" onClick={() => setDaySheet(true)} aria-label="Jump to another date">
+            {formatDayLabel(currentDay)}
+          </button>
         </div>
       ) : null}
-
-      {/* -------------------------------------------------------------- list */}
       <div
         ref={scrollRef}
         data-reader=""
+        data-total={messages.length}
         style={{ overflowAnchor: "none" }}
         className="wallpaper thin-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
-        {currentDay && start > 0 ? (
-          <div className="pointer-events-none sticky top-2 z-10 flex h-0 items-start justify-center">
-            <button
-              type="button"
-              className="date-chip pointer-events-auto"
-              onClick={() => setDaySheet(true)}
-              aria-label="Jump to another date"
-            >
-              {formatDayLabel(currentDay)}
-            </button>
-          </div>
-        ) : null}
-
         <div className="mx-auto max-w-[1120px] py-3">
           {start === 0 ? (
             <div data-intro="" className="mb-3 flex justify-center px-3">
@@ -352,7 +349,11 @@ function Reader() {
                 {doc.importSummary.unresolvedDates ? <strong> Check date order.</strong> : null}
                 {doc.importSummary.skippedLines ? <strong> Some lines need review.</strong> : null}
                 <div className="mt-2 mb-2">
-                  <button type="button" className="btn btn-outline btn-sm min-h-[44px]" onClick={() => setScreen("review")}>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm min-h-[44px]"
+                    onClick={() => setScreen("review")}
+                  >
                     Review transcript
                   </button>
                 </div>
@@ -372,8 +373,12 @@ function Reader() {
             const day = message.timestampIso?.slice(0, 10);
             const showSeparator = day && index.dayBreaks.has(message.sequence);
             const isMine = meId !== undefined && message.senderId === meId;
-            const previousSender = previous?.senderId;
-            const showSender = Boolean(message.senderName) && (doc.kind === "group" || message.senderId !== previousSender);
+            const groupStart = !grouped(previous, message);
+            const groupEnd = !grouped(message, messages[message.sequence + 1]);
+            const showSender =
+              Boolean(message.senderName) &&
+              (groupStart || start === message.sequence) &&
+              (doc.kind === "group" || meId === undefined || !!labels[message.senderId ?? ""]);
             return (
               <div
                 key={message.id}
@@ -395,6 +400,13 @@ function Reader() {
                 <MessageRow
                   message={message}
                   isMine={isMine}
+                  groupStart={groupStart}
+                  groupEnd={groupEnd}
+                  original={original}
+                  onHold={() => {
+                    if (!selectMode) toggleSelectMode();
+                    if (!selected.has(message.id)) toggleSelected(message.id);
+                  }}
                   showSender={Boolean(showSender)}
                   localLabel={message.senderId ? labels[message.senderId]?.trim() : undefined}
                   accent={accentFor(message.senderId, doc.participants)}
@@ -426,67 +438,97 @@ function Reader() {
           {messages.length === 0 ? (
             <div className="px-4 py-10">
               <Callout tone="warn" title="No records were reconstructed">
-                The text file was found but no line matched a WhatsApp timestamp header. Check the platform and date convention
-                in Import review and re-parse.
+                The text file was found but no line matched a WhatsApp timestamp header. Check the platform and date
+                convention in Import review and re-parse.
               </Callout>
             </div>
           ) : null}
         </div>
       </div>
 
-      {/* ------------------------------------------------------- jump / select */}
-      <div
-        className="flex-none border-t border-[var(--line)] bg-[var(--surface)]"
-        role="group"
-        aria-label="Conversation controls"
-      >
-        <div className="mx-auto flex max-w-[1120px] items-center justify-evenly sm:justify-end sm:gap-3 sm:px-3">
+      <div className="reader-tools" role="group" aria-label="Conversation controls">
+        <button type="button" aria-label="Search this conversation" onClick={() => setScreen("search")}>
+          <IconSearch size={20} />
+          Search
+        </button>
+        <button type="button" onClick={() => setDaySheet(true)}>
+          <IconCalendar size={20} />
+          Jump
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMarkedTab(
+              marked.bookmark.size
+                ? "bookmark"
+                : marked.pin.size
+                  ? "pin"
+                  : marked.favorite.size
+                    ? "favorite"
+                    : "bookmark",
+            );
+            setMarkedSheet(true);
+          }}
+        >
+          <IconBookmark size={16} />
+          Saved
           {markedCount > 0 ? (
-            <button
-              type="button"
-              className="min-h-11 px-1 text-[12px] font-semibold text-[var(--brand)] sm:px-3 sm:text-[14px]"
-              onClick={() => setMarkedSheet(true)}
-            >
-              Marked ({markedCount})
-            </button>
+            <span className="saved-count" aria-hidden="true">
+              {marked.count > 99 ? "99+" : marked.count}
+            </span>
           ) : null}
-          <div className="contents">
-            <button
-              type="button"
-              className="min-h-11 px-1 text-[12px] font-semibold text-[var(--brand)] sm:px-3 sm:text-[14px]"
-              disabled={!messages.length}
-              onClick={() => jumpTo(messages[0].id)}
-            >
-              First message
-            </button>
-            <button
-              type="button"
-              className="min-h-11 px-1 text-[12px] font-semibold text-[var(--brand)] sm:px-3 sm:text-[14px]"
-              onClick={() => setDaySheet(true)}
-            >
-              Jump
-            </button>
-            <button
-              type="button"
-              className="min-h-11 px-1 text-[12px] font-semibold text-[var(--brand)] sm:px-3 sm:text-[14px]"
-              disabled={!messages.length}
-              onClick={() => jumpTo(messages[messages.length - 1].id)}
-            >
-              Latest
-            </button>
-          </div>
-          {!selectMode ? (
-            <button
-              type="button"
-              className="min-h-11 px-1 text-[12px] font-semibold text-[var(--brand)] sm:px-3 sm:text-[14px]"
-              onClick={toggleSelectMode}
-            >
-              Select messages
-            </button>
-          ) : null}
-        </div>
+        </button>
+        <button type="button" aria-label="Export conversation" onClick={() => setScreen("export")}>
+          <IconDoc size={20} />
+          Export
+        </button>
+        {away && messages.length > 0 ? (
+          <button
+            type="button"
+            className="latest"
+            onClick={() => {
+              setResumeDismissed(doc.id);
+              jumpTo(messages[messages.length - 1].id);
+            }}
+          >
+            <IconChevronDown size={20} />
+            Latest
+          </button>
+        ) : null}
+        <button type="button" aria-label="Settings" onClick={() => setScreen("settings")}>
+          <IconGear size={16} />
+          Settings
+        </button>
       </div>
-
+      <Sheet open={menu} onClose={() => setMenu(false)} title="Conversation options">
+        <div className="reader-options">
+          <ReaderPreferences />
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(false);
+              toggleSelectMode();
+            }}
+          >
+            {selectMode ? "Exit selection" : "Select messages"}
+          </button>
+          <button type="button" onClick={() => setScreen("review")}>
+            Review transcript
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(false);
+              setInfoSheet(true);
+            }}
+          >
+            Conversation information and diagnostics
+          </button>
+          <button type="button" onClick={() => setScreen("settings")}>
+            Settings &amp; privacy
+          </button>
+        </div>
+      </Sheet>
       {/* ------------------------------------------------------ message actions */}
       <Sheet
         open={actionsFor !== null}
@@ -520,7 +562,11 @@ function Reader() {
                   </button>
                 );
               })}
-              <button type="button" className="btn btn-outline" onClick={() => void copy(actionsFor.body, "Message text")}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => void copy(actionsFor.body, "Message text")}
+              >
                 Copy text
               </button>
               <button
@@ -581,7 +627,7 @@ function Reader() {
         description={marked.count.toLocaleString() + " distinct records in this conversation"}
       >
         <div className="space-y-3">
-          <div className="flex gap-2" role="group" aria-label="Mark type">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Mark type">
             {(["pin", "favorite", "bookmark"] as const).map((kind) => {
               const count =
                 kind === "pin"
@@ -602,31 +648,35 @@ function Reader() {
               );
             })}
           </div>
+          {!markedCount ? <p className="hint">Open a message’s actions to bookmark, pin or favorite it.</p> : null}
           <ul className="space-y-1.5">
-            {(markedTab === "pin" ? docMarks.pins : markedTab === "favorite" ? docMarks.favorites : docMarks.bookmarks).map(
-              (id) => {
-                const m = messageById.get(id);
-                if (!m) return null;
-                return (
-                  <li key={id}>
-                    <button
-                      type="button"
-                      className="w-full rounded-[var(--radius-sm)] border border-[var(--line)] px-3 py-2 text-left hover:bg-[var(--surface-2)]"
-                      onClick={() => {
-                        setMarkedSheet(false);
-                        jumpTo(id);
-                      }}
-                    >
-                      <span className="block text-[12px] text-[var(--text-3)]">
-                        {m.senderName ?? "System"} ·{" "}
-                        {m.timestampIso ? m.timestampIso.slice(0, 16).replace("T", " ") : m.rawTimestamp}
-                      </span>
-                      <span className="block text-[14px]">{messageExcerpt(m, 140) || "(no text)"}</span>
-                    </button>
-                  </li>
-                );
-              },
-            )}
+            {(markedTab === "pin"
+              ? docMarks.pins
+              : markedTab === "favorite"
+                ? docMarks.favorites
+                : docMarks.bookmarks
+            ).map((id) => {
+              const m = messageById.get(id);
+              if (!m) return null;
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className="w-full rounded-[var(--radius-sm)] border border-[var(--line)] px-3 py-2 text-left hover:bg-[var(--surface-2)]"
+                    onClick={() => {
+                      setMarkedSheet(false);
+                      jumpTo(id);
+                    }}
+                  >
+                    <span className="block text-[12px] text-[var(--text-3)]">
+                      {m.senderName ?? "System"} ·{" "}
+                      {m.timestampIso ? m.timestampIso.slice(0, 16).replace("T", " ") : m.rawTimestamp}
+                    </span>
+                    <span className="block text-[14px]">{messageExcerpt(m, 140) || "(no text)"}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </Sheet>
@@ -637,9 +687,23 @@ function Reader() {
         onClose={() => setDaySheet(false)}
         title="Jump to a record or date"
         description={
-          messages.length.toLocaleString() + " imported records · " + index.days.size.toLocaleString() + " days with records"
+          messages.length.toLocaleString() +
+          " imported records · " +
+          index.days.size.toLocaleString() +
+          " days with records"
         }
       >
+        <button
+          className="btn btn-outline mb-3"
+          type="button"
+          disabled={!messages.length}
+          onClick={() => {
+            setDaySheet(false);
+            jumpTo(messages[0].id);
+          }}
+        >
+          First message
+        </button>
         <form
           className="mb-4 flex items-end gap-2"
           onSubmit={(e) => {
@@ -736,15 +800,18 @@ function Reader() {
           ))}
           {doc.participants.length === 0 ? (
             <li className="text-[14px] text-[var(--text-3)]">
-              No sender names were present in this export. All records are shown on the left with no attribution, because none
-              exists in the source.
+              No sender names were present in this export. All records are shown on the left with no attribution,
+              because none exists in the source.
             </li>
           ) : null}
         </ul>
         <Divider />
         <KeyValue
           items={[
-            ["Conversation type", doc.kind === "group" ? "Group" : doc.kind === "direct" ? "One-to-one" : "Not determinable"],
+            [
+              "Conversation type",
+              doc.kind === "group" ? "Group" : doc.kind === "direct" ? "One-to-one" : "Not determinable",
+            ],
             [
               "Kind evidence",
               doc.kind === "group" ? "Group events or more than two senders" : "Two or fewer senders, no group events",
@@ -762,7 +829,11 @@ function Reader() {
             <Tile label="System events" value={doc.importSummary.systemEventCount.toLocaleString()} />
             <Tile label="Multiline" value={doc.importSummary.multilineCount.toLocaleString()} />
             <Tile label="Media linked" value={doc.importSummary.attachmentsLinked.toLocaleString()} tone="ok" />
-            <Tile label="Omitted by export" value={doc.importSummary.attachmentsOmitted.toLocaleString()} tone="muted" />
+            <Tile
+              label="Omitted by export"
+              value={doc.importSummary.attachmentsOmitted.toLocaleString()}
+              tone="muted"
+            />
             <Tile
               label="Media missing"
               value={doc.importSummary.attachmentsMissing.toLocaleString()}

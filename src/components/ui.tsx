@@ -106,7 +106,7 @@ export function Sheet({
   const width = size === "sm" ? "sm:max-w-sm" : size === "lg" ? "sm:max-w-3xl" : "sm:max-w-xl";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    <div className="sheet-layer fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <div
         className="overlay-in absolute inset-0 bg-[var(--scrim)]"
         onClick={onClose}

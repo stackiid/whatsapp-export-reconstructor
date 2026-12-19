@@ -1,3 +1,7 @@
+import { VoiceNote } from "./VoiceNote";
+import { fragments } from "@/core/reader";
+import { IconArrowLeft, IconBan, IconCheck } from "./icons";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { linkLabel } from "@/core/associate";
@@ -171,6 +175,58 @@ function usePreviewFailure(a: ChatAttachment, failed: boolean) {
   }, [failed, a, docId, link]);
 }
 
+function InlineVideo({ entry, attachment }: { entry: ArchiveEntry; attachment: ChatAttachment }) {
+  const [playing, setPlaying] = useState(false);
+  const [unsupported, setUnsupported] = useState(false);
+  const viewer = useApp((s) => s.viewerAttachmentId);
+  const { url, failed } = usePreview(entry, playing && !viewer, "file");
+  const playback = useRef<HTMLVideoElement | null>(null);
+  const bind = useCallback(
+    (node: HTMLVideoElement | null) => {
+      const previous = playback.current;
+      if (previous && previous !== node) {
+        previous.pause();
+        previous.removeAttribute("src");
+        previous.load();
+      }
+      if (node && url && !node.hasAttribute("src")) node.src = url;
+      playback.current = node;
+    },
+    [url],
+  );
+  useEffect(() => {
+    if (viewer) setPlaying(false);
+  }, [viewer]);
+  usePreviewFailure(attachment, failed || unsupported);
+  if (unsupported || failed)
+    return (
+      <p role="status" className="my-2">
+        Inline preview unavailable. Download the original below.
+      </p>
+    );
+  if (!playing)
+    return (
+      <button type="button" className="btn btn-primary btn-sm mt-2 mr-1" onClick={() => setPlaying(true)}>
+        Play video inline
+      </button>
+    );
+  return url ? (
+    <video
+      ref={bind}
+      className="mt-2 w-full rounded-lg"
+      controls
+      playsInline
+      autoPlay
+      src={url}
+      onError={(e) => {
+        if (e.currentTarget.hasAttribute("src")) setUnsupported(true);
+      }}
+    />
+  ) : (
+    <span>Opening video…</span>
+  );
+}
+
 export function MediaBlock({
   attachment,
   entry,
@@ -187,6 +243,9 @@ export function MediaBlock({
       ? BROWSER_RENDERABLE[entry.mime ?? ""]
       : undefined;
   const { ref, url, failed } = useLazyObjectUrl(entry, kind === "image", "image");
+  // Retain geometry, never the blob, when a preview scrolls outside the lazy region.
+  const [decoded, setDecoded] = useState<{ id: string; width: number; height: number }>();
+  const dimensions = decoded && decoded.id === entry?.id ? decoded : undefined;
   usePreviewFailure(attachment, failed);
   const review = useApp((s) => s.reviewAttachment);
   if (!entry)
@@ -194,7 +253,9 @@ export function MediaBlock({
       <div className="mt-1 flex items-start gap-2 rounded-[var(--radius-sm)] border border-dashed border-[var(--chat-meta)] p-2 text-[12px] text-[var(--chat-meta)]">
         <IconFileWarning size={16} />
         <div className="min-w-0 break-words">
-          <strong dir="auto">{attachment.filename || (attachment.category === "other" ? "Media" : attachment.category)}</strong>
+          <strong dir="auto">
+            {attachment.filename || (attachment.category === "other" ? "Media" : attachment.category)}
+          </strong>
           <StatusLine attachment={attachment} />
           <button
             type="button"
@@ -221,15 +282,35 @@ export function MediaBlock({
           type="button"
           onClick={onOpenViewer}
           aria-label={`Open ${entry.name} in viewer`}
-          className={cn("block max-w-full overflow-hidden rounded-[var(--radius-sm)]", sticker && "max-w-[170px] bg-transparent")}
+          className={cn(
+            "block max-w-full overflow-hidden rounded-[var(--radius-sm)]",
+            sticker && "max-w-[170px] bg-transparent",
+          )}
         >
           <img
             src={url}
+            width={dimensions?.width}
+            height={dimensions?.height}
+            onLoad={(event) => {
+              const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
+              if (width && height && (!dimensions || dimensions.width !== width || dimensions.height !== height))
+                setDecoded({ id: entry.id, width, height });
+            }}
             alt={`Attachment ${entry.name}`}
             decoding="async"
             className={cn("block h-auto max-h-[420px] max-w-full object-contain", sticker && "max-h-[170px]")}
           />
         </button>
+      ) : kind === "image" && !failed ? (
+        <div
+          aria-label={entry.name}
+          className="image-space"
+          style={{
+            width: Math.min(dimensions?.width ?? 280, sticker ? 170 : 620),
+            aspectRatio: dimensions ? dimensions.width + "/" + dimensions.height : "4 / 3",
+            maxHeight: sticker ? 170 : 420,
+          }}
+        />
       ) : (
         <div className="rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-2.5 text-[12px] text-[var(--text)]">
           <div className="flex items-center gap-2">
@@ -240,21 +321,16 @@ export function MediaBlock({
               {entry.mime ?? attachment.category} · {formatBytes(entry.uncompressedSize ?? 0)}
             </div>
           </div>
+          {kind === "video" ? <InlineVideo key={entry.id} entry={entry} attachment={attachment} /> : null}
           {kind === "video" || kind === "audio" ? (
             <button className="btn btn-outline btn-sm mt-2" type="button" onClick={onOpenViewer}>
               {voice ? "Play voice note" : kind === "video" ? "Play video" : "Play audio"}
             </button>
           ) : null}
-          {kind === "image" && !failed ? (
-            <span>Image preview</span>
-          ) : (
-            <>
-              {attachment.status === "unsupported" ? <StatusLine attachment={attachment} /> : null}
-              <div className="mt-2">
-                <DownloadOriginal entry={entry} />
-              </div>
-            </>
-          )}
+          {attachment.status === "unsupported" ? <StatusLine attachment={attachment} /> : null}
+          <div className="mt-2">
+            <DownloadOriginal entry={entry} />
+          </div>
         </div>
       )}
     </div>
@@ -274,7 +350,8 @@ function StatusLine({ attachment }: { attachment: ChatAttachment }) {
         {attachment.status === "unsupported" ? <IconInfo size={12} /> : <IconAlert size={12} />}
       </span>
       <span>
-        <span className="font-semibold uppercase tracking-[0.04em]">{attachment.status}</span> — {attachment.statusReason}
+        <span className="font-semibold uppercase tracking-[0.04em]">{attachment.status}</span> —{" "}
+        {attachment.statusReason}
       </span>
     </div>
   );
@@ -297,6 +374,10 @@ export function MessageRow({
   marks,
   onOpenActions,
   highlightTerms,
+  groupStart = true,
+  groupEnd = true,
+  original = false,
+  onHold,
 }: {
   message: ChatMessage;
   isMine: boolean;
@@ -314,6 +395,10 @@ export function MessageRow({
   onOpenActions?: () => void;
   /** Folded search terms to highlight in the body (search-result highlighting). */
   highlightTerms?: string[];
+  groupStart?: boolean;
+  groupEnd?: boolean;
+  original?: boolean;
+  onHold?: () => void;
 }) {
   const bodyRanges = useMemo(
     () =>
@@ -322,10 +407,69 @@ export function MessageRow({
         : [],
     [highlightTerms, message.body],
   );
+  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
+  const cancel = useCallback(() => {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+  }, []);
+  useEffect(() => cancel, [cancel]);
+  const gestures = {
+    onPointerDown: (event: ReactPointerEvent) => {
+      cancel();
+      if (
+        !onHold ||
+        !event.isPrimary ||
+        event.button !== 0 ||
+        (event.target as Element).closest("button,video,audio,input")
+      )
+        return;
+      press.current = {
+        x: event.clientX,
+        y: event.clientY,
+        timer: window.setTimeout(() => {
+          cancel();
+          window.getSelection()?.removeAllRanges();
+          onHold();
+        }, 480),
+      };
+    },
+    onPointerMove: (event: ReactPointerEvent) => {
+      const point = press.current;
+      if (point && Math.hypot(event.clientX - point.x, event.clientY - point.y) > 10) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerLeave: cancel,
+    onPointerCancel: cancel,
+  };
+  const formatted = useMemo(
+    () =>
+      original || message.marker === "deleted" || bodyRanges.length
+        ? null
+        : fragments(message.body).map(({ kind: Tag, text }, i) => {
+            if (Tag === "url")
+              return (
+                <bdi key={i} className="reader-url" dir="ltr">
+                  {text}
+                </bdi>
+              );
+            return Tag ? <Tag key={i}>{text}</Tag> : text;
+          }),
+    [original, message.body, message.marker, bodyRanges],
+  );
+  const sticker =
+    message.attachments.length === 1 &&
+    message.attachments[0].category === "sticker" &&
+    !!message.attachments[0].entryId &&
+    !message.body;
   if (message.isSystemEvent && !message.senderName) {
     return (
       <div id={`msg-${message.id}`} className="my-1.5 flex justify-center px-2">
-        <div className={cn("system-chip", flash && "flash-target")}>
+        <div {...gestures} className={cn("system-chip", flash && "flash-target")}>
+          {selectMode ? (
+            <button type="button" className="mr-2 min-h-11" onClick={onToggleSelect} aria-pressed={!!selected}>
+              {selected ? "Deselect" : "Select"}
+            </button>
+          ) : null}
           <span className="whitespace-pre-wrap break-words" dir="auto">
             {bodyRanges.length ? <Highlight text={message.body} ranges={bodyRanges} /> : message.body || "System event"}
           </span>
@@ -346,7 +490,13 @@ export function MessageRow({
   }
 
   return (
-    <div id={`msg-${message.id}`} className={cn("my-[3px] flex items-end gap-2 px-2", isMine ? "justify-end" : "justify-start")}>
+    <div
+      id={`msg-${message.id}`}
+      data-start={groupStart}
+      data-end={groupEnd}
+      data-selected={!!selected && !!selectMode}
+      className={cn("message-row flex items-end gap-2 px-2", isMine ? "justify-end" : "justify-start")}
+    >
       {selectMode ? (
         <button
           type="button"
@@ -360,13 +510,25 @@ export function MessageRow({
               : "border-[var(--line-strong)] bg-[var(--surface)]",
           )}
         >
-          {selected ? <IconClose size={16} /> : null}
+          {selected ? <IconCheck size={16} /> : null}
         </button>
       ) : null}
-      <div className={cn("bubble", isMine ? "bubble-out" : "bubble-in", flash && "flash-target")}>
+      <div
+        {...gestures}
+        className={cn("bubble", sticker && "sticker", isMine ? "bubble-out" : "bubble-in", flash && "flash-target")}
+      >
         {showSender && message.senderName ? (
-          <div className="mb-[2px] truncate text-[12px] font-semibold" style={{ color: isMine ? undefined : accent }}>
-            <bdi>{message.senderName}</bdi>{localLabel?<span> · <bdi>{localLabel}</bdi> (local)</span>:null}
+          <div
+            className="sender-name mb-[2px] truncate text-[12px] font-semibold"
+            style={{ color: isMine ? undefined : accent }}
+          >
+            <bdi>{message.senderName}</bdi>
+            {localLabel ? (
+              <span>
+                {" "}
+                · <bdi>{localLabel}</bdi> (local)
+              </span>
+            ) : null}
           </div>
         ) : null}
         {message.attachments.map((attachment) => (
@@ -377,58 +539,73 @@ export function MessageRow({
             onOpenViewer={onOpenViewer && attachment.entryId ? () => onOpenViewer(attachment.id) : undefined}
           />
         ))}
-        {message.body ? (
-          <div className="bubble-body" dir="auto">
-            {bodyRanges.length > 0 ? <Highlight text={message.body} ranges={bodyRanges} /> : message.body}
-          </div>
-        ) : null}
-        <div className="bubble-meta">
-          {message.isSystemEvent ? <span className="mr-auto italic opacity-80">{message.body ? "event" : ""}</span> : null}
-          {message.diagnostics.length > 0 ? (
-            <span
-              className="mr-auto inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--warn)]"
-              title={message.diagnostics.join("\n")}
-            >
-              <IconInfo size={12} /> {message.diagnostics.length}
+        <div className="bubble-body">
+          {message.body ? (
+            <span dir="auto" className={message.marker === "deleted" ? "deletion" : undefined}>
+              {message.marker === "deleted" ? <IconBan size={12} /> : null}
+              {bodyRanges.length > 0 ? (
+                <Highlight text={message.body} ranges={bodyRanges} />
+              ) : (
+                (formatted ?? message.body)
+              )}
             </span>
           ) : null}
-          {marks?.pin ? (
-            <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]" aria-label="Pinned message">
-              Pinned
+          <span className="bubble-meta">
+            {message.isSystemEvent ? (
+              <span className="mr-auto italic opacity-80">{message.body ? "event" : ""}</span>
+            ) : null}
+            {message.diagnostics.length > 0 ? (
+              <span
+                className="mr-auto inline-flex items-center gap-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--warn)]"
+                title={message.diagnostics.join("\n")}
+              >
+                <IconInfo size={12} /> {message.diagnostics.length}
+              </span>
+            ) : null}
+            {marks?.pin ? (
+              <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]" aria-label="Pinned message">
+                Pinned
+              </span>
+            ) : null}
+            {marks?.favorite ? (
+              <span
+                className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]"
+                aria-label="Favorite message"
+              >
+                Favorite
+              </span>
+            ) : null}
+            {marks?.bookmark ? (
+              <span
+                className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]"
+                aria-label="Bookmarked message"
+              >
+                Saved
+              </span>
+            ) : null}
+            {message.type !== "text" && message.type !== "system" && message.attachments.length === 0 ? (
+              <span
+                className="mr-1 text-[12px] uppercase tracking-[0.04em] opacity-80"
+                title="Message type as detected from the export"
+              >
+                {message.type}
+              </span>
+            ) : null}
+            <span className="tabular-nums" title={message.rawTimestamp}>
+              {message.timestampIso ? message.timestampIso.slice(11, 16) : message.rawTimestamp || "no timestamp"}
             </span>
-          ) : null}
-          {marks?.favorite ? (
-            <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]" aria-label="Favorite message">
-              Favorite
-            </span>
-          ) : null}
-          {marks?.bookmark ? (
-            <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]" aria-label="Bookmarked message">
-              Saved
-            </span>
-          ) : null}
-          {message.type !== "text" && message.type !== "system" && message.attachments.length === 0 ? (
-            <span
-              className="mr-1 text-[12px] uppercase tracking-[0.04em] opacity-80"
-              title="Message type as detected from the export"
-            >
-              {message.type}
-            </span>
-          ) : null}
-          <span className="tabular-nums" title={message.rawTimestamp}>
-            {message.timestampIso ? message.timestampIso.slice(11, 16) : message.rawTimestamp || "no timestamp"}
+            {onOpenActions ? (
+              <button
+                type="button"
+                className="ml-1 inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded-[var(--radius-sm)] text-[16px] leading-none opacity-80 hover:opacity-100 focus-visible:opacity-100"
+                onClick={onOpenActions}
+                aria-label="Message actions"
+                aria-haspopup="dialog"
+              >
+                ⋯
+              </button>
+            ) : null}
           </span>
-          {onOpenActions ? (
-            <button
-              type="button"
-              className="ml-1 inline-flex min-h-[28px] min-w-[28px] items-center justify-center rounded-[var(--radius-sm)] text-[16px] leading-none opacity-80 hover:opacity-100 focus-visible:opacity-100"
-              onClick={onOpenActions}
-              aria-label="Message actions"
-              aria-haspopup="dialog"
-            >
-              ⋯
-            </button>
-          ) : null}
         </div>
       </div>
     </div>
@@ -458,21 +635,51 @@ export function MediaViewer({
 }) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const distance = () => {
+    const [a, b] = [...touches.current.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  const gesture = useRef({ x: 0, y: 0, distance: 0, scale: 1, pan: { x: 0, y: 0 }, pinch: false });
+  const endTouch = (event: ReactPointerEvent) => {
+    if (!touches.current.delete(event.pointerId)) return;
+    const start = gesture.current;
+    if (start.pinch || start.scale !== 1 || touches.current.size) return;
+    const dx = event.clientX - start.x;
+    if (Math.abs(dx) < 52 || Math.abs(dx) < Math.abs(event.clientY - start.y) * 1.5) return;
+    const step = dx < 0 ? 1 : -1;
+    for (let i = index + step; i >= 0 && i < items.length; i += step) {
+      const target = items[i];
+      if (
+        target.entry &&
+        !target.entry.flags.includes("active-content") &&
+        target.attachment.status !== "unsupported" &&
+        BROWSER_RENDERABLE[target.entry.mime ?? ""] === "image"
+      ) {
+        onIndex(i);
+        break;
+      }
+    }
+  };
   const item = items[index];
 
   useEffect(() => {
+    touches.current.clear();
     setScale(1);
     setOffset({ x: 0, y: 0 });
   }, [index]);
 
+  useEffect(() => {
+    if (scale === 1) setOffset({ x: 0, y: 0 });
+  }, [scale]);
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
+      if ((event.target as Element)?.closest?.("audio,video,input")) return;
       if (event.key === "ArrowRight" && index < items.length - 1) onIndex(index + 1);
       if (event.key === "ArrowLeft" && index > 0) onIndex(index - 1);
       if (event.key === "+" || event.key === "=") setScale((s) => Math.min(6, s + 0.5));
-      if (event.key === "-") setScale((s) => Math.max(0.5, s - 0.5));
+      if (event.key === "-") setScale((s) => Math.max(1, s - 0.5));
       if (event.key === "0") {
         setScale(1);
         setOffset({ x: 0, y: 0 });
@@ -495,6 +702,8 @@ export function MediaViewer({
   const entry = item.entry;
   const mime = entry?.mime ?? "";
   const renderable = entry ? BROWSER_RENDERABLE[mime] : undefined;
+  const photo =
+    renderable === "image" && !entry?.flags.includes("active-content") && item.attachment.status !== "unsupported";
 
   return (
     <div
@@ -513,54 +722,88 @@ export function MediaViewer({
           <IconClose />
         </button>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold">{entry?.name || item.attachment.filename || "Attachment"}</div>
+          <div className="truncate text-[14px] font-semibold">
+            {entry?.name || item.attachment.filename || "Attachment"}
+          </div>
           <div className="truncate text-[12px] text-[var(--band-ink-2)]">
             {linkLabel(item.attachment)} {mime || "unknown type"} · {item.attachment.status}
             {entry?.uncompressedSize !== undefined ? ` · ${formatBytes(entry.uncompressedSize)}` : ""} · {index + 1} of{" "}
             {items.length}
           </div>
         </div>
-        <div className="flex flex-none items-center gap-1">
-          <button
-            type="button"
-            className="icon-btn text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.1)]"
-            onClick={() => setScale((s) => Math.max(0.5, s - 0.5))}
-            aria-label="Zoom out"
-          >
-            <IconZoomOut />
-          </button>
-          <span className="min-w-[46px] text-center text-[12px] tabular-nums text-[var(--band-ink-2)]">
-            {Math.round(scale * 100)}%
-          </span>
-          <button
-            type="button"
-            className="icon-btn text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.1)]"
-            onClick={() => setScale((s) => Math.min(6, s + 0.5))}
-            aria-label="Zoom in"
-          >
-            <IconZoomIn />
-          </button>
-        </div>
+        {photo ? (
+          <div className="flex flex-none items-center gap-1">
+            <button
+              type="button"
+              className="icon-btn text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.1)]"
+              onClick={() => setScale((s) => Math.max(1, s - 0.5))}
+              aria-label="Zoom out"
+            >
+              <IconZoomOut />
+            </button>
+            <button
+              type="button"
+              aria-label="Reset zoom"
+              onClick={() => setScale(1)}
+              className="min-h-11 min-w-[46px] text-center text-[12px] tabular-nums text-[var(--band-ink-2)]"
+            >
+              {Math.round(scale * 100)}%
+            </button>
+            <button
+              type="button"
+              className="icon-btn text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.1)]"
+              onClick={() => setScale((s) => Math.min(6, s + 0.5))}
+              aria-label="Zoom in"
+            >
+              <IconZoomIn />
+            </button>
+          </div>
+        ) : null}
       </header>
 
       <div
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3"
+        data-photo={photo || undefined}
         onPointerDown={(event) => {
-          if (scale <= 1) return;
-          drag.current = { x: event.clientX - offset.x, y: event.clientY - offset.y };
-          (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
+          if (!photo || (event.target as Element).closest("button") || touches.current.size >= 2) return;
+          const x = event.clientX,
+            y = event.clientY;
+          touches.current.set(event.pointerId, { x, y });
+          gesture.current = { x, y, scale, pan: offset, distance: distance(), pinch: touches.current.size === 2 };
+          try {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          } catch {
+            /* The pointer already ended. */
+          }
         }}
         onPointerMove={(event) => {
-          if (!drag.current) return;
-          setOffset({ x: event.clientX - drag.current.x, y: event.clientY - drag.current.y });
+          if (!touches.current.has(event.pointerId)) return;
+          touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          const start = gesture.current;
+          if (start.pinch) {
+            if (touches.current.size === 2 && start.distance > 0)
+              setScale(Math.min(6, Math.max(1, (start.scale * distance()) / start.distance)));
+          } else if (scale > 1) {
+            const img = event.currentTarget.querySelector("img");
+            if (!img) return;
+            const bound = (value: number, length: number) =>
+              Math.sign(value) * Math.min(Math.abs(value), (length * (scale - 1)) / 2);
+            setOffset({
+              x: bound(start.pan.x + event.clientX - start.x, img.clientWidth),
+              y: bound(start.pan.y + event.clientY - start.y, img.clientHeight),
+            });
+          }
         }}
-        onPointerUp={() => {
-          drag.current = null;
+        onPointerUp={endTouch}
+        onPointerCancel={() => touches.current.clear()}
+        onLostPointerCapture={(e) => {
+          touches.current.delete(e.pointerId);
         }}
-        onPointerCancel={() => {
-          drag.current = null;
+        style={{
+          touchAction: photo ? "none" : "auto",
+          cursor: photo && scale > 1 ? "grab" : "default",
+          overflow: photo ? "hidden" : "auto",
         }}
-        style={{ cursor: scale > 1 ? (drag.current ? "grabbing" : "grab") : "default" }}
       >
         <ViewerBody
           key={item.entry?.id ?? item.attachment.id}
@@ -578,7 +821,7 @@ export function MediaViewer({
             onClick={() => onIndex(index - 1)}
             aria-label="Previous attachment"
           >
-            <IconClose className="rotate-45" size={20} />
+            <IconArrowLeft size={20} />
           </button>
         ) : null}
         {index < items.length - 1 ? (
@@ -604,7 +847,10 @@ export function MediaViewer({
           </button>
         ) : null}
         {entry ? <DownloadOriginal entry={entry} dark /> : null}
-        <span className="ml-auto max-w-[52%] truncate text-[12px] text-[var(--band-ink-2)]" title={item.attachment.statusReason}>
+        <span
+          className="ml-auto max-w-[52%] truncate text-[12px] text-[var(--band-ink-2)]"
+          title={item.attachment.statusReason}
+        >
           {item.attachment.statusReason}
         </span>
       </footer>
@@ -625,7 +871,8 @@ function ViewerBody({
   offset: { x: number; y: number };
   activeContent: boolean;
 }) {
-  const canPreview = !activeContent && item.attachment.status !== "unsupported" && !!renderable && renderable !== "none";
+  const canPreview =
+    !activeContent && item.attachment.status !== "unsupported" && !!renderable && renderable !== "none";
   const { url, failed } = usePreview(item.entry, canPreview, renderable === "image" ? "image" : "file");
   const [codecError, setCodecError] = useState(false);
   const playback = useRef<HTMLMediaElement | null>(null);
@@ -647,8 +894,8 @@ function ViewerBody({
   if (!canPreview || codecError || failed)
     return (
       <div role="status" className="max-w-md px-6 text-center text-[14px] text-[var(--band-ink)]">
-        {activeContent ? "Active content is never displayed." : "Preview unavailable on this device."} Download the original file
-        below.
+        {activeContent ? "Active content is never displayed." : "Preview unavailable on this device."} Download the
+        original file below.
       </div>
     );
 
@@ -660,8 +907,8 @@ function ViewerBody({
   if (!url) {
     return (
       <div className="flex items-center gap-2.5 text-[14px] text-[var(--band-ink-2)]">
-        <span className="spinner" style={{ borderColor: "rgba(255,255,255,0.25)", borderTopColor: "#fff" }} /> Reading file from
-        archive
+        <span className="spinner" style={{ borderColor: "rgba(255,255,255,0.25)", borderTopColor: "#fff" }} /> Reading
+        file from archive
       </div>
     );
   }
@@ -669,6 +916,7 @@ function ViewerBody({
     return (
       <img
         src={url}
+        draggable={false}
         alt={item.entry?.name || item.attachment.filename || "attachment"}
         style={style}
         className="max-h-full max-w-full rounded-[var(--radius-sm)] object-contain"
@@ -694,24 +942,19 @@ function ViewerBody({
   if (renderable === "audio") {
     return (
       <div className="w-full max-w-md rounded-[var(--radius)] border border-[rgba(255,255,255,0.18)] bg-[rgba(255,255,255,0.06)] p-4">
-        <audio
-          ref={bind}
-          onError={(e) => {
-            if (e.currentTarget.hasAttribute("src")) setCodecError(true);
-          }}
-          src={url}
-          controls
-          autoPlay
-          className="w-full"
-        />
-        <p className="mt-2 truncate text-[12px] text-[var(--band-ink-2)]">{item.attachment.filename || item.entry?.name}</p>
+        {item.entry ? (
+          <VoiceNote entry={item.entry} url={url} bind={bind} onFailure={() => setCodecError(true)} />
+        ) : null}
+        <p className="mt-2 truncate text-[12px] text-[var(--band-ink-2)]">
+          {item.attachment.filename || item.entry?.name}
+        </p>
       </div>
     );
   }
   return (
     <div className="max-w-md rounded-[var(--radius)] border border-[rgba(255,255,255,0.2)] px-5 py-4 text-center text-[14px] leading-relaxed text-[var(--band-ink)]">
-      No browser-native preview exists for {item.entry?.mime || item.attachment.category} content. Download the original file to
-      open it with an app on this device.
+      No browser-native preview exists for {item.entry?.mime || item.attachment.category} content. Download the original
+      file to open it with an app on this device.
     </div>
   );
 }

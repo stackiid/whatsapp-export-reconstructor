@@ -111,7 +111,8 @@ try {
     await page.getByTestId("file-input").setInputFiles(file(count));
     await page.waitForFunction(() => window.measurements[0]?.readerFrame, undefined, { timeout: 90000 });
     const timing = await page.evaluate(() => window.measurements[0]);
-    assert((await page.locator("[data-intro]").innerText()).replaceAll(",", "").includes(count + " records"));
+    assert.equal(await page.locator("[data-reader]").getAttribute("data-total"), String(count));
+    assert.equal(await page.locator('[data-record="' + count + '"]').count(),1);
     const open = await heap();
     const click = (name) => page.getByRole("button", { name, exact: true }).first().click();
     await click("Settings");

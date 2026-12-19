@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Phase 8 · 16 December 2026
+
+- Choose a phone reading style independently of the export source. Follow the system theme or select a fixed one.
+- Open at the latest record and return to saved reading positions. Group neighboring bubbles, keep the current date visible and fit times alongside short messages.
+- Switch between formatted and original text. Select records by holding a message or using its action menu. Copy in source order, save a bookmark or export the selection.
+- Swipe between photos, pinch to zoom, play video in place and change voice-note speed. Audio previews use real decoded samples when available.
+- Compare both phone profiles and both themes with the same synthetic chats in the offline review.
+
 ### Phase 7 · 16 December 2026
 
 - Start an import from the phone homepage with one tap. Follow the Android, iPhone and Web guides, browse privacy information or download the source.

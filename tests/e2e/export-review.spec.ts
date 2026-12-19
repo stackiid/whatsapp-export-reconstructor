@@ -148,7 +148,7 @@ test("a protected title blocks download and cancellation leaves the conversation
   await expect(page.getByText(/Export cancelled/)).toBeVisible();
   expect(names).toEqual([]);
   await button(page, "Back to conversation").click();
-  await expect(page.locator('[data-record="1"]')).toContainText("Station card 1");
+  await expect(page.locator('[data-record="1201"]')).toContainText("Station card 1201");
 });
 
 test("two chats keep separate transcripts, source numbers and hashes for all search hits", async ({ page }) => {

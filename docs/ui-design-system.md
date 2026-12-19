@@ -60,7 +60,7 @@ Latin glyphs come from the bundle; other scripts use the system fallback.
 | `lg` | 20px | lede, screen titles |
 | display / title | `clamp()` via `.display`, `.title` | hero and band headings |
 
-Chat text is 15px (`--fs-chat`). Headings are weight 500 with tight tracking
+The reader sets `--fs-chat` to 1rem for Android, neutral and Modern, and 1.0625rem for iPhone. It uses system fonts and follows the browser’s root text size. Other chat previews default to 15px. Headings are weight 500 with tight tracking
 (like the reference); emphasis is weight 600; nothing heavier is used.
 Icon sizes: 12, 16, 20, 24, 32.
 
@@ -107,3 +107,13 @@ focus handling.
 Known limit: the open list of a native `<select>` is drawn by the operating
 system; only its closed control is custom-styled. Replacing it with a custom
 listbox would change keyboard and test behaviour, so it was not done.
+
+## Phone conversation
+
+The reader has one scroll area between its header and read-only tools. The safe-area insets protect the outer controls. A shortened visual viewport constrains the app and its sheets while an on-screen keyboard is open. Browser pinch zoom remains available outside the photo surface.
+
+Automatic uses the viewing device and falls back to neutral. Android places tails at the beginning of a run. iPhone places them at the end and uses a chevron and a shorter top bar. Modern keeps its side rule. Runs require the same known sender, the same resolved day and a gap of zero to five minutes. A system event or an uncertain time starts a new run.
+
+Keep the date chip outside the text flow so a message cannot pass behind it. The time and action menu share the final line when they fit and wrap when needed. Sender labels remain available for groups and unaligned direct messages. The empty alignment state has no outgoing bubbles. The archive has no composer, presence indicators, invented delivery ticks or remote link previews.
+
+The waveform uses peak absolute PCM samples in 56 bins across all channels. The optional decode step is limited to tracks up to two minutes and four MiB. It skips unsupported codecs and leaves silent samples flat. Native audio controls are available independently.

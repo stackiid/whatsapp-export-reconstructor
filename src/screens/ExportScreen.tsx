@@ -79,7 +79,7 @@ export default function ExportScreen() {
   const entriesById = useApp((s) => s.entriesById);
   const setScreen = useApp((s) => s.setScreen);
   const appTheme = useApp((s) => s.theme);
-  const appAppearance = useApp((s) => s.appearance);
+  const appAppearance = useApp((s) => s.appearance === "modern" ? "modern" : "faithful");
   const meId = useApp((s) => s.meId);
   const selectedIds = useApp((s) => s.selectedIds);
   const conversations = useApp((s) => s.conversations);

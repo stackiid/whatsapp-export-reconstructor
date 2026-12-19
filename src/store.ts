@@ -91,7 +91,8 @@ export type Screen =
   | "about"
   | "notfound";
 
-export type Appearance = "faithful" | "modern";
+import type { Appearance } from "@/core/reader";
+export type { Appearance };
 export type Theme = "light" | "dark";
 export type StorageMode = "memory" | "indexeddb";
 
@@ -230,6 +231,8 @@ interface AppState extends SessionData, Choices {
   screen: Screen;
   previousScreen: Screen;
   theme: Theme;
+  themePreference: Theme | "system";
+  originalText: boolean;
   appearance: Appearance;
   storageMode: StorageMode;
   storageAvailable: boolean;
@@ -278,7 +281,7 @@ interface AppState extends SessionData, Choices {
   toast: { text: string; tone: "ok" | "warn" | "danger" } | null;
 
   setScreen: (screen: Screen) => void;
-  setTheme: (theme: Theme) => void;
+  setTheme: (theme: Theme | "system") => void;
   setAppearance: (appearance: Appearance) => void;
   setStorageMode: (mode: StorageMode) => Promise<void>;
   setLimits: (limits: Partial<ResourceLimits>) => void;
@@ -374,7 +377,9 @@ export const useApp = create<AppState>()((set, get) => ({
   screen: "landing",
   previousScreen: "landing",
   theme: "light",
-  appearance: "faithful",
+  themePreference: "system",
+  originalText: false,
+  appearance: "automatic",
   storageMode: "memory",
   storageAvailable: false,
   storagePreferenceReady: false,
@@ -418,7 +423,8 @@ export const useApp = create<AppState>()((set, get) => ({
 
   setScreen: (screen) => set((s) => ({ screen, previousScreen: s.screen, reviewAttachmentId: null })),
   reviewAttachment: (id) => set((s) => ({ screen: "gallery", previousScreen: s.screen, reviewAttachmentId: id })),
-  setTheme: (theme) => set({ theme }),
+  setTheme: (themePreference) => set({themePreference, theme: themePreference === "system"
+    ? (globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light") : themePreference }),
   setAppearance: (appearance) => set({ appearance }),
 
   setStorageMode: async (mode) => {

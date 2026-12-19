@@ -19,8 +19,11 @@ test("measures initial load and opens a 1,000-record synthetic chat", async ({ p
   const started = await page.evaluate(() => performance.now());
   await page.getByTestId("file-input").setInputFiles({ name: "example.zip", mimeType: "application/zip", buffer });
   await expect(page.getByRole("button", { name: /Search this conversation/i })).toBeVisible();
+  await expect(page.locator('[data-record="1000"]')).toBeInViewport();
+  const importMs = Math.round((await page.evaluate(() => performance.now())) - started);
+  await page.getByRole("button", { name: "Jump", exact: true }).click();
+  await page.getByRole("button", { name: "First message", exact: true }).click();
   await expect(page.getByText(/1,?000 records reconstructed from Example/)).toBeVisible();
   await expect(page.getByText("Record 1", { exact: true })).toBeVisible();
-  const importMs = Math.round((await page.evaluate(() => performance.now())) - started);
   process.stdout.write(`BASELINE ${JSON.stringify({ profile: info.project.name, ...timing, importMs })}\n`);
 });

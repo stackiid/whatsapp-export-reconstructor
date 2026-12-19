@@ -142,9 +142,10 @@ describe("Phase 2 screens with imported data", () => {
     expect(html).toContain('aria-label="Message actions"');
     expect(html).toContain('aria-label="Pinned message"');
     expect(html).toContain('aria-label="Favorite message"');
-    expect(html).toContain("First message");
-    expect(html).toContain("Latest");
-    expect(html).toContain("Marked (2)");
+    expect(html).toContain("Jump");
+    expect(html).not.toContain("Latest");
+    expect(html).toContain("Saved");
+    expect(html).toContain('class="saved-count"');
     expect(html).toContain('aria-label="Open analytics"');
   });
 

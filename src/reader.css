@@ -1,0 +1,592 @@
+/* The visual viewport shrinks above an on-screen keyboard. */
+.app-bg.viewport-shell,
+.sheet-layer {
+  height: var(--view-height, 100dvh);
+  top: var(--view-top, 0px);
+}
+.app-bg.viewport-shell {
+  position: relative;
+}
+.sheet-layer {
+  bottom: auto;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.sheet-layer .sheet-in {
+  max-height: calc(var(--view-height, 100dvh) - max(10px, env(safe-area-inset-top)));
+}
+.sheet-layer .sheet-in > header {
+  min-height: 0;
+  max-height: 38%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.sheet-layer .sheet-in > .thin-scroll:last-child {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+.sheet-layer .sheet-in > .thin-scroll {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.reader-preferences,
+.reader-options {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.reader-preferences fieldset {
+  min-width: 0;
+}
+.reader-preferences legend {
+  font-weight: 600;
+  font-size: 0.875rem;
+  margin-bottom: 6px;
+}
+.reader-preferences fieldset > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.reader-preferences fieldset button,
+.reader-options > button,
+.reader-preferences label {
+  background: var(--surface-2);
+  min-height: 44px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+.reader-preferences fieldset button {
+  flex: 1 1 70px;
+}
+.reader-preferences fieldset:first-child button {
+  flex-basis: 38%;
+}
+.reader-preferences fieldset button[aria-pressed="true"] {
+  background: var(--action);
+  color: var(--on-action);
+}
+.reader-preferences label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: pointer;
+}
+.reader-preferences input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--action);
+  flex: none;
+}
+.reader-options > button {
+  text-align: left;
+  background: transparent;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.reader-options {
+  gap: 4px;
+}
+.reader-options > button:hover {
+  background: var(--surface-2);
+}
+.phone-reader {
+  --gutter: max(6px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --fs-chat: 1rem;
+  --fs-xs: 0.75rem;
+
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  color: var(--chat-text);
+  background: var(--surface);
+}
+.reader-top,
+.reader-tools,
+.identity-prompt {
+  flex: none;
+  padding-inline: var(--gutter);
+  background: var(--surface);
+}
+.reader-top {
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--line);
+}
+.phone-title,
+.selection-actions,
+.reader-tools,
+.identity-prompt {
+  display: flex;
+  align-items: center;
+  max-width: 1120px;
+  width: 100%;
+  margin-inline: auto;
+}
+.phone-title {
+  min-height: 56px;
+  gap: 0;
+  line-height: 1.25;
+}
+.phone-title button,
+.reader-tools button,
+.selection-actions button,
+.identity-prompt button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 500;
+  border-radius: 12px;
+  transition: background-color 0.15s;
+}
+.phone-title button,
+.selection-actions button,
+.identity-prompt button {
+  min-width: 44px;
+}
+.phone-title button:hover,
+.reader-tools button:hover,
+.identity-prompt button:hover,
+.selection-actions button:hover {
+  background: var(--surface-2);
+}
+.phone-title .phone-identity {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+  font-size: 1rem;
+}
+.phone-avatar {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+.phone-identity small {
+  font-size: 0.75rem;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.phone-reader[data-style="iphone"] {
+  --fs-chat: 1.0625rem;
+}
+[data-style="iphone"] .phone-title {
+  min-height: 52px;
+}
+[data-style="iphone"] .phone-avatar {
+  width: 34px;
+  height: 34px;
+}
+[data-style="iphone"] .phone-title > button:not(.phone-identity) {
+  color: var(--brand);
+}
+[data-style="iphone"] .sheet-in {
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+}
+[data-style="iphone"] .reader-options > button {
+  text-align: center;
+  color: var(--brand);
+}
+.identity-prompt {
+  justify-content: center;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: 0.8125rem;
+}
+.identity-prompt button:first-child {
+  flex: 1;
+  font-weight: 600;
+}
+.selection-actions {
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  justify-content: space-evenly;
+}
+.selection-actions button {
+  padding: 0 6px;
+  color: var(--brand);
+}
+.selection-actions strong {
+  padding: 0 5px;
+}
+.reader-tools {
+  justify-content: space-evenly;
+  border-top: 1px solid var(--line);
+  padding-block: 4px calc(4px + env(safe-area-inset-bottom));
+}
+.reader-tools button {
+  flex: 1;
+  flex-direction: column;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  gap: 3px;
+  position: relative;
+  min-width: 0;
+  min-height: 50px;
+  overflow-wrap: anywhere;
+  padding: 3px 1px;
+  color: var(--text-2);
+}
+.reader-tools .latest {
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+  font-weight: 600;
+}
+.reader-tools .saved-count {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 5px);
+  border-radius: 99px;
+  min-width: 16px;
+  background: var(--action);
+  color: var(--on-action);
+  font-size: 11px;
+  padding: 1px 3px;
+}
+.phone-reader .wallpaper {
+  padding-inline: var(--gutter);
+  scrollbar-gutter: stable;
+}
+.phone-reader [data-intro] .system-chip {
+  max-width: min(95%, 520px);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  padding: 8px 12px;
+}
+.phone-reader [data-intro] .hint {
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+.phone-reader [data-intro] .btn {
+  font-size: 0.75rem;
+  min-height: 36px;
+}
+.phone-reader [data-intro] .mt-2 {
+  margin-block: 5px;
+}
+.phone-reader .date-chip,
+.sticky-day button {
+  font-size: 0.75rem;
+  color: var(--chat-text);
+  font-weight: 500;
+  background: var(--chat-chip);
+  padding: 4px 11px;
+  border-radius: 9px;
+  box-shadow: var(--shadow-1);
+}
+.sticky-day {
+  text-align: center;
+  background: var(--wallpaper);
+  padding-block: 4px;
+  flex: none;
+}
+.phone-reader .message-row {
+  margin-block: 2px;
+  min-width: 0;
+}
+.phone-reader .message-row[data-start="true"] {
+  margin-top: 7px;
+}
+.message-row[data-selected="true"] {
+  background: color-mix(in srgb, var(--action) 23%, transparent);
+}
+.message-row > button {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 50%;
+  align-self: center;
+}
+.phone-reader .bubble {
+  max-width: min(84%, 620px);
+  padding: 5px 8px 4px;
+  min-width: 0;
+  -webkit-touch-callout: none;
+}
+.phone-reader:not([data-style="modern"]) .bubble {
+  border-radius: 9px;
+}
+.phone-reader .bubble-body {
+  display: flow-root;
+  line-height: 1.32;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.phone-reader .bubble-body > [dir="auto"] {
+  unicode-bidi: plaintext;
+}
+.phone-reader .bubble-meta {
+  float: right;
+  flex-wrap: wrap;
+  max-width: 100%;
+  align-items: center;
+  min-height: 1.125rem;
+  line-height: 1.2;
+  gap: 3px;
+  margin: 0.25rem 0 0 0.4rem;
+  white-space: normal;
+  font-size: 0.6875rem;
+}
+.phone-reader .bubble-meta button {
+  margin: -5px 0 -5px -4px;
+  padding-bottom: 4px;
+}
+.phone-reader .sender-name {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  max-width: 100%;
+}
+[data-theme="dark"] .phone-reader .sender-name {
+  filter: brightness(1.65) saturate(0.75);
+}
+.phone-reader .reader-url {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.phone-reader .deletion {
+  font-style: italic;
+  color: var(--chat-meta);
+}
+.phone-reader .bubble-out .deletion {
+  color: var(--chat-meta-out);
+}
+.deletion svg {
+  margin-right: 6px;
+}
+.message-row .bubble-in {
+  --fill: var(--bubble-in);
+}
+.message-row .bubble-out {
+  --fill: var(--bubble-out);
+}
+:is([data-style="android"], [data-style="neutral"]) [data-start="true"] .bubble-in {
+  border-top-left-radius: 0;
+}
+:is([data-style="android"], [data-style="neutral"]) [data-start="true"] .bubble-out {
+  border-top-right-radius: 0;
+}
+:is([data-style="android"], [data-style="neutral"]) [data-start="true"] .bubble:not(.sticker)::before,
+[data-style="iphone"] [data-end="true"] .bubble:not(.sticker)::before {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 13px;
+  top: 0;
+  left: -7px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  background: var(--fill);
+}
+.phone-reader .message-row .bubble-out:not(.sticker)::before {
+  left: auto;
+  right: -7px;
+  transform: scaleX(-1);
+}
+.phone-reader[data-style="iphone"] .bubble {
+  border-radius: 16px;
+  padding: 6px 10px 5px;
+  max-width: min(82%, 620px);
+}
+[data-style="iphone"] [data-end="true"] .bubble:not(.sticker)::before {
+  top: auto;
+  bottom: 0;
+  left: -5px;
+  width: 15px;
+  height: 17px;
+  clip-path: polygon(35% 0, 100% 60%, 100% 84%, 60% 98%, 0 100%, 29% 79%, 36% 54%);
+}
+[data-style="iphone"] [data-end="true"] .bubble-out:not(.sticker)::before {
+  left: auto;
+  right: -5px;
+}
+.phone-reader .bubble.sticker {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.bubble.sticker .bubble-meta,
+.bubble.sticker .sender-name {
+  border-radius: 10px;
+  padding: 3px 7px;
+  background: var(--fill);
+}
+.voice-note {
+  color: var(--band-ink);
+}
+.voice-note svg {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin-bottom: 8px;
+  color: var(--brand-soft);
+}
+.voice-note [role="group"] {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.voice-note button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 24px;
+  padding: 4px 10px;
+}
+.voice-note button[aria-pressed="true"] {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+[aria-label="Media viewer"] {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+[aria-label="Media viewer"] > div:not([data-photo]) {
+  align-items: safe center;
+}
+[aria-label="Media viewer"] > div:not([data-photo]) > .max-w-md {
+  max-width: calc(100% - 76px);
+  padding: 8px;
+}
+[aria-label="Media viewer"] > div:not([data-photo]) > video {
+  max-width: calc(100% - 76px);
+}
+@media (max-width: 480px) {
+  .phone-title button {
+    min-width: 40px;
+  }
+  .phone-title .phone-identity {
+    gap: 6px;
+  }
+  .phone-reader .wallpaper {
+    scrollbar-gutter: auto;
+  }
+  .sheet-in > header,
+  .sheet-in > .thin-scroll {
+    padding: 12px;
+  }
+  .phone-reader .sheet-in .btn {
+    white-space: normal;
+    height: auto;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 349px) {
+  .phone-avatar {
+    display: none;
+  }
+  .phone-reader .bubble {
+    max-width: 87%;
+  }
+}
+@media (max-height: 500px) {
+  .phone-title,
+  [data-style="iphone"] .phone-title {
+    min-height: 44px;
+  }
+  .reader-tools,
+  .reader-tools button {
+    padding-block: 0;
+    min-height: 44px;
+  }
+  .reader-tools {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .reader-tools button {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .sticky-day {
+    display: none;
+  }
+  .phone-reader .match-controls {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+  .sheet-layer .sheet-in > header {
+    padding-block: 6px;
+  }
+  [aria-label="Media viewer"] > footer {
+    padding-block: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-reader *,
+  [aria-label="Media viewer"] * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.reader-secondary {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.reader-secondary .chat-search {
+  font-size: max(1rem, 16px);
+}
+.reader-secondary .back-chevron {
+  display: none;
+}
+[data-appearance="iphone"] .reader-secondary .back-chevron {
+  display: inline;
+  color: var(--brand);
+}
+[data-appearance="iphone"] .reader-secondary .back-arrow {
+  display: none;
+}
+[data-style="iphone"] .reader-tools button {
+  color: var(--brand);
+}
+@media (max-width: 520px) {
+  .reader-tools:has(.latest) button {
+    font-size: 0.6875rem;
+  }
+  .reader-tools:has(.latest) button[aria-label="Settings"] {
+    flex: 1.1;
+  }
+}
+@media (max-height: 500px) and (max-width: 549px) {
+  .reader-tools button {
+    flex-direction: column;
+    gap: 1px;
+  }
+}
+html[style*="--view-height"] .reader-secondary header p,
+html[style*="--view-height"] .reader-secondary + nav {
+  display: none;
+}
+html[style*="--view-height"] .reader-secondary header > div {
+  padding-block: 4px;
+}
+html[style*="--view-height"] .viewport-shell main:has(.chat-search) + nav {
+  display: none;
+}
+.reader-secondary header {
+  max-height: 55%;
+  overflow: auto;
+}
+[data-style="iphone"] .phone-identity small {
+  font-weight: 400;
+}
+.phone-reader .bubble .bubble-body > .deletion {
+  font-size: 0.9375rem;
+}
+.phone-reader .bubble-meta .tabular-nums {
+  overflow-wrap: anywhere;
+}
+
+.image-space {
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--chat-meta) 9%, transparent);
+}

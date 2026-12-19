@@ -6,7 +6,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Phase 7 is ready for review.** See the [first import report](docs/reports/phase-07-import.md) and [offline phone and desktop comparison](docs/reports/phase-07-comparison.html) in the complete project ZIP. Browser checks use synthetic exports. Physical-device checks and publication are pending.
+**Phase 8 is ready for review.** Open the [phone reader report](docs/reports/phase-08-reader.md) and the [interactive comparison](docs/reports/phase-08-comparison.html) in the full project ZIP. The comparison uses synthetic exports in two versions of this app.
 
 ---
 
@@ -23,7 +23,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | Missing media | Omitted, missing and ambiguous items have separate states. A file can remain linked even when its preview is unsupported. |
 | Reader | Jump by record number, date or mark. A sliding window of up to 96 messages keeps the top message in place as images load. |
 | Search | Search one or all open chats. Combine quoted phrases with sender, date, type, attachment filename and media status. Cancel counting, browse 50 results per page and return to the same match. |
-| Views | WhatsApp-faithful and Modern presentations, light and dark themes, same normalized data |
+| Views | Automatic, Android, iPhone and Modern reading styles. System, Light and Dark themes are independent of the export format. |
 | Gallery | Find links and documents in context without web previews. Compare candidates, link or undo a file, inspect unused files, download originals or save a counts-only summary. |
 | Export | Review every selected record, then save TXT, JSON, CSV, HTML, SVG, PNG, Image PDF, ZIP or a documentation bundle. Print a text transcript through the browser. |
 | Redaction | Share a redacted copy starts with media off. Preview names, phones, emails, phrases, file names, records, dates and attachments. Detected protected values block downloads. |
@@ -83,6 +83,17 @@ Choose **Storage** from the home menu, or **Settings → View storage**, to insp
 
 **Source code** downloads a buildable snapshot from the same host on request. It contains the allowlisted source, license, lockfile, tests, workflows, public assets and build tools. The full phase ZIP also contains the project documentation, historical reports and comparison files. Keep the other files in the production directory alongside the inlined page so the source download works.
 
+### Reading on a phone
+
+1. Open a chat at its newest record. Choose **Which participant are you?** or tap the title, then select **This is me** beside your name. Dismiss the prompt to keep everything on the left.
+2. Choose **Conversation options** in the top bar to change the style, theme or **View original text**. Automatic uses the device reading the file. These choices stay in this session. A style change never changes the export’s origin, date order or message text.
+3. Use **Jump → First message** for the beginning. Scroll up to see **Latest**. The reader remembers where you left off when you open search or the gallery. On returning to a chat, **Resume reading** takes you to the remembered record when one is available.
+4. Press and hold a message or choose **Message actions → Select for export**. Add messages with their selection controls. Copy the selected text with or without its source sender and time, or choose **Export selected**. Review personal details before sharing.
+5. Choose **Message actions → Bookmark** and return using **Saved**. Expand **Original text** in the message actions to inspect the transcript lines. The reader also shows literal formatting markers on highlighted matches so the source offsets stay accurate.
+6. Open a photo to swipe between images or pinch to zoom. The arrows step through all linked attachments. Tap the zoom percentage to reset. Choose **Play video inline** to watch in place. For voice notes, use the playback timeline to seek and choose **1×**, **1.5×** or **2×**. The waveform depends on successful local audio decoding. If the browser cannot play a linked file, use **Download original**.
+
+The bottom bar is read-only. You cannot send messages. Reading styles are separate from the two existing HTML export templates. Android, iPhone and Automatic default to the standard export template. Modern defaults to the Modern export template.
+
 ### Finding a message
 
 - Choose **Jump** to enter a record number or pick a day. The calendar uses the source clock. Confirm ambiguous dates in **Review transcript** to include them.
@@ -137,6 +148,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
+- [Phase 8 phone reader](docs/reports/phase-08-reader.md) and [screen comparison](docs/reports/phase-08-comparison.html)
 - [Phase 7 mobile website and first import](docs/reports/phase-07-import.md) and [screen comparison](docs/reports/phase-07-comparison.html)
 - [Phase 6 exports and sharing](docs/reports/phase-06-export.md) and [screen comparison](docs/reports/phase-06-comparison.html)
 - [Phase 5 navigation, search and statistics](docs/reports/phase-05-navigation.md) and [screen comparison](docs/reports/phase-05-comparison.html)

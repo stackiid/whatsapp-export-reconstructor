@@ -6,7 +6,7 @@ import { diagnosticsText, type LinkChoice } from "@/core/mediaLinks";
 import { BROWSER_RENDERABLE } from "@/core/signatures";
 import type { ArchiveEntry, ChatAttachment, ChatDocument } from "@/core/types";
 import { CategoryGlyph, DownloadOriginal, MediaViewer, useLazyObjectUrl, type ViewerItem } from "@/components/messages";
-import { IconArrowLeft } from "@/components/icons";
+import { IconChevronLeft, IconArrowLeft } from "@/components/icons";
 
 const pageSize = 24;
 const labels = {
@@ -334,7 +334,7 @@ function Gallery({ doc }: { doc: ChatDocument }) {
     "Unused files": usage.unreferenced.length,
   };
   return (
-    <div className="flex h-full min-h-0 flex-col text-[14px] text-[var(--text)]">
+    <div className="reader-secondary flex h-full min-h-0 flex-col text-[14px] text-[var(--text)]">
       <header className="safe-top flex-none border-b border-[var(--line)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-4xl items-center gap-2 px-3 py-2">
           <button
@@ -343,7 +343,7 @@ function Gallery({ doc }: { doc: ChatDocument }) {
             aria-label="Back to conversation"
             onClick={() => setScreen("conversation")}
           >
-            <IconArrowLeft size={20} />
+            <IconArrowLeft className="back-arrow" size={20} /><IconChevronLeft className="back-chevron" size={20} />
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[16px] font-semibold">Media, links and documents</h1>

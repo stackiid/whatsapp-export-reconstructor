@@ -98,6 +98,9 @@ test.describe("import to export workflow", () => {
     await importFixture(page);
     await page.getByRole("button", { name: /^Trip group/ }).click();
     await expect(page.getByText("Alice Nakamura added +44 7700 900123")).toBeVisible();
+    await page.getByRole("button", {name:"Jump",exact:true}).click();
+    await page.getByLabel("Record number").fill("2");
+    await page.getByRole("button",{name:"Go",exact:true}).click();
     const image = page.locator('img[alt*="IMG-20240512-WA0001.jpg"]');
     await image.scrollIntoViewIfNeeded();
     await expect(image).toBeVisible();
@@ -431,6 +434,9 @@ storageTest("renamed TXT and chosen JPEG work offline, reopening saves only the 
   await page.getByTestId("file-input").setInputFiles(firstTxt);
   const jpeg = await sharp({ create: { width: 36, height: 24, channels: 3, background: "#32a064" } }).jpeg().toBuffer();
   await page.getByTestId("companions").setInputFiles({ name: "IMG-20240512-WA0001.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  await page.getByRole("button", {name:"Jump",exact:true}).click();
+    await page.getByLabel("Record number").fill("2");
+    await page.getByRole("button",{name:"Go",exact:true}).click();
   const image = page.locator('img[alt*="IMG-20240512-WA0001.jpg"]');
   await image.scrollIntoViewIfNeeded();
   await expect(image).toHaveJSProperty("naturalWidth", 36);
@@ -457,7 +463,7 @@ test("cancel a large TXT while parsing and retry the same file", async ({ page }
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Import cancelled" })).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText(/35,?000 records reconstructed/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-reader][data-total="35000"] [data-record="35000"]')).toBeInViewport({ timeout: 30_000 });
 });
 
 test("mix a dropped TXT and ZIP with failed input and a true duplicate", async ({ page }) => {

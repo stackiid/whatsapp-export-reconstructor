@@ -2,6 +2,7 @@ import { config } from "@fortawesome/fontawesome-svg-core";
 import "@fortawesome/fontawesome-svg-core/styles.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faBookmark, faEllipsis, faEllipsisVertical, faCopy, faBan,
   faArrowLeft,
   faArrowRight,
   faArrowUpFromBracket,
@@ -114,3 +115,9 @@ export const IconArrowLeft = make(faArrowLeft);
 export const IconArrowRight = make(faArrowRight);
 export const IconFileWarning = make(faFileCircleExclamation);
 export const IconChart = make(faChartSimple);
+
+export const IconBookmark = make(faBookmark);
+export const IconMore = make(faEllipsis);
+export const IconOverflow = make(faEllipsisVertical);
+export const IconCopy = make(faCopy);
+export const IconBan = make(faBan);

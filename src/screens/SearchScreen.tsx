@@ -15,7 +15,7 @@ import {
 } from "@/core/search";
 import type { MessageType } from "@/core/types";
 import { CategoryGlyph, accentFor } from "@/components/messages";
-import { IconAlert, IconArrowLeft, IconClose, IconFilter, IconSearch } from "@/components/icons";
+import { IconAlert, IconChevronLeft, IconArrowLeft, IconClose, IconFilter, IconSearch } from "@/components/icons";
 import { Callout, Highlight, Sheet, Switch } from "@/components/ui";
 
 const TYPE_OPTIONS: { value: MessageType; label: string }[] = [
@@ -177,12 +177,12 @@ export default function SearchScreen() {
     (filters.searchFilenames ? 0 : 1);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="reader-secondary flex h-full min-h-0 flex-col">
       <header className="z-20 flex-none border-b border-[var(--line)] bg-[var(--surface)] safe-top">
         <div className="mx-auto max-w-[1120px] px-3 py-2.5">
           <div className="flex items-center gap-2">
             <button type="button" className="icon-btn" onClick={back} aria-label="Back to conversation">
-              <IconArrowLeft />
+              <IconArrowLeft className="back-arrow" size={20} /><IconChevronLeft className="back-chevron" size={20} />
             </button>
             <div className="relative min-w-0 flex-1">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)]">

@@ -155,3 +155,18 @@ BENCH_OUT=docs/reports/phase-07-browser.json node scripts/measure-import.mjs
 The mobile test uses 360 × 640 for the picker and 320 × 740 for reflow. It checks an offline file selection, a multi-chat list with private previews, the active transcript’s date choices, invalid or empty files, a TXT one byte above the limit, keyboard focus, 200% root text size and reduced motion. The storage test uses a temporary persistent WebKit profile to exercise IndexedDB file storage. The source ZIP check downloads the served artifact and verifies its CRC, path, file list and sample contents.
 
 The measurement script uses a 360 px Chromium viewport. It reports cold in-browser imports, the JS heap before, during and after clearing, and 20 stops during parsing. The first run uses a file selection and the others retry that same source. The script measures event-to-DOM and next animation frame separately. These timings exclude OS picker latency. Browser emulation cannot establish physical presentation, native file-picker behavior or assistive technology support. Repeat on mid-range hardware and test the actual export menus before release.
+
+## Phase 8 phone reader
+
+Run the following from the project directory with the project’s Node version and Playwright browsers installed.
+
+```sh
+npm run check
+npm run test:e2e -- --workers=2 --grep 'phone styles|long press selects|photo swipe|library offers|voice playback'
+VITE_TEST_BASE_PATH=/WhatsApp-Export-Reconstructor/ npm run test:e2e:subpath -- --workers=2
+node scripts/measure-navigation.mjs docs/reports/phase-08-browser.json
+```
+
+The phone tests use synthetic inputs and the production build. They check four widths, landscape, both themes, reduced motion, 200% root text, profile changes, the visible viewport above a simulated keyboard, clipboard contents, playback controls and synthetic pointer events. The browser measurement alternates between **Jump → First message** and **Latest**. Its timing includes opening the Jump sheet.
+
+For the next device pass, open the same permission-cleared test transcript in the native app and the reader. Record the app version, OS version, day, logical screen width, text size and theme. Choose the same participant and final visible record. Compare labels, tails, captions and timestamp wrapping. Repeat in landscape with the real keyboard and with larger text. Do not add private transcripts or identifying screenshots to this repository.

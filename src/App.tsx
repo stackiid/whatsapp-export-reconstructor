@@ -1,3 +1,4 @@
+import { resolveStyle } from "@/core/reader";
 import { useEffect, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useApp, type Screen } from "@/store";
@@ -78,11 +79,36 @@ export default function App() {
     void initializeStoragePreference();
   }, [initializeStoragePreference]);
 
+  const preference=useApp(s=>s.themePreference);
+  useEffect(()=>{
+    if(preference!=="system" || !window.matchMedia) return;
+    const colors=window.matchMedia("(prefers-color-scheme: dark)");
+    const refresh=()=>useApp.setState({theme:colors.matches?"dark":"light"});
+    refresh();
+    colors.addEventListener("change",refresh);
+    return ()=>colors.removeEventListener("change",refresh);
+  },[preference]);
+  useEffect(()=>{
+    const view=window.visualViewport;
+    if(!view) return;
+    const adjust=()=>{
+      const style=document.documentElement.style;
+      if(view.scale>1.01 || view.height>=window.innerHeight-2){
+        style.removeProperty("--view-height"); style.removeProperty("--view-top");
+      }else{
+        style.setProperty("--view-height",view.height+"px"); style.setProperty("--view-top",view.offsetTop+"px");
+      }
+    };
+    adjust();
+    view.addEventListener("resize",adjust);
+    view.addEventListener("scroll",adjust);
+    return ()=>{view.removeEventListener("resize",adjust);view.removeEventListener("scroll",adjust)};
+  },[]);
   // Reflect theme and presentation mode on the root element for CSS variables.
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
-    root.dataset.appearance = appearance;
+    root.dataset.appearance = resolveStyle(appearance,navigator.userAgent,navigator.maxTouchPoints);
     root.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", theme === "dark" ? "#111b21" : "#fcf5eb");
@@ -126,14 +152,14 @@ export default function App() {
   const fullHeight = FULL_HEIGHT.includes(screen);
 
   return (
-    <div className="app-bg flex h-[100dvh] overflow-hidden">
+    <div className="viewport-shell app-bg flex h-[100dvh] overflow-hidden">
       {hasSession ? <SideRail current={screen} /> : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <main key={screen} className={cn("min-h-0 flex-1", fullHeight ? "overflow-hidden" : "thin-scroll overflow-y-auto")}>
           {fullHeight ? <div className="h-full">{renderScreen(screen)}</div> : renderScreen(screen)}
         </main>
-        {hasSession ? <TabBar current={screen} /> : null}
+        {hasSession && screen !== "conversation" ? <TabBar current={screen} /> : null}
       </div>
 
       {toast ? (

@@ -1,12 +1,13 @@
+import { ReaderPreferences } from "@/components/ReaderPreferences";
 import { CompanionPicker, DeleteSavedCopy, SourceControls } from "@/components/SourceControls";
 import { useEffect, useState } from "react";
 import { cn } from "@/utils/cn";
-import { useActiveDoc, useApp, type Appearance, type Theme } from "@/store";
+import { useActiveDoc, useApp } from "@/store";
 import { registry } from "@/core/resources";
 import { formatBytes } from "@/core/archive";
 import { readStorageUsage, type StorageUsage } from "@/core/workspace";
 import { IconAlert, IconArrowLeft, IconCheck, IconCode, IconLock, IconShield, IconTrash } from "@/components/icons";
-import { Callout, Divider, KeyValue, Segmented, Sheet, Stat } from "@/components/ui";
+import { Callout, Divider, KeyValue, Sheet, Stat } from "@/components/ui";
 
 function SettingsHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
@@ -146,10 +147,6 @@ export function StorageView() {
 }
 
 export default function SettingsScreen() {
-  const theme = useApp((s) => s.theme);
-  const setTheme = useApp((s) => s.setTheme);
-  const appearance = useApp((s) => s.appearance);
-  const setAppearance = useApp((s) => s.setAppearance);
   const source = useApp((s) => s.archives.find((a) => a.id === s.activeArchiveId));
   const saved = useApp((s) => s.savedFileName);
   const remove = useApp((s) => s.removeArchive);
@@ -177,29 +174,8 @@ export default function SettingsScreen() {
       <main className="mx-auto max-w-[880px] space-y-4 px-3 py-4">
         <section className="card p-4">
           <span className="label">Appearance</span>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Segmented
-              label="Theme"
-              value={theme}
-              options={[
-                { value: "light", label: "Light" },
-                { value: "dark", label: "Dark" },
-              ]}
-              onChange={(value) => setTheme(value as Theme)}
-            />
-            <Segmented
-              label="Presentation"
-              value={appearance}
-              options={[
-                { value: "faithful", label: "WhatsApp-faithful" },
-                { value: "modern", label: "Modern" },
-              ]}
-              onChange={(value) => setAppearance(value as Appearance)}
-            />
-          </div>
-          <p className="hint mt-2">
-            Both presentations read the same normalized records. Changing appearance never edits message content, timestamps or attachment status.
-          </p>
+          <ReaderPreferences />
+          <p className="hint mt-2">Styles change how you read the chat. The original text, dates and attachment status stay the same.</p>
         </section>
 
         <section className="card p-4">

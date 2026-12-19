@@ -57,10 +57,11 @@ try {
       let peak = 0;
       for (let i = 0; i < 20; i++) {
         const start = performance.now();
-        button(i % 2 === 0 ? "Latest" : "First message").click();
+        if(i%2===0){button("Jump").click();await frame();}
+        button(i % 2 === 0 ? "First message" : "Latest").click();
         await frame();
         await frame();
-        const row = document.querySelector('[data-record="' + (i % 2 === 0 ? n : 1) + '"]');
+        const row = document.querySelector('[data-record="' + (i % 2 === 0 ? 1 : n) + '"]');
         if (!row) throw Error("Target is missing");
         const rect = row.getBoundingClientRect(),
           root = document.querySelector("[data-reader]").getBoundingClientRect();
