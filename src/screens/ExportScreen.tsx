@@ -1,3 +1,4 @@
+import {useLayoutEffect} from "react";
 import type { PrintData } from "@/core/export/print";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExportReview, PrintReview, RecordReview, type ExportPart } from "./ExportReview";
@@ -79,6 +80,14 @@ export default function ExportScreen() {
   const entriesById = useApp((s) => s.entriesById);
   const setScreen = useApp((s) => s.setScreen);
   const appTheme = useApp((s) => s.theme);
+  const exportPane = useRef<HTMLDivElement>(null);
+  const sourceId=useApp(s=>s.activeConversationId);
+  useLayoutEffect(()=>{
+    const node=exportPane.current;
+    if(!sourceId||!node)return;
+    node.scrollTop=useApp.getState().exportScroll[sourceId]??0;
+    return ()=>{useApp.setState(s=>s.indexes[sourceId]?{exportScroll:{...s.exportScroll,[sourceId]:node.scrollTop}}:{})};
+  },[sourceId]);
   const appAppearance = useApp((s) => s.appearance === "modern" ? "modern" : "faithful");
   const meId = useApp((s) => s.meId);
   const selectedIds = useApp((s) => s.selectedIds);
@@ -500,7 +509,7 @@ export default function ExportScreen() {
         </div>
       </header>
 
-      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
+      <div ref={exportPane} data-export-scroll="" className="thin-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid max-w-[1120px] gap-5 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           {/* ------------------------------------------------------ controls */}
           <div className="min-w-0 space-y-4">

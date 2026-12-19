@@ -1,3 +1,4 @@
+import {ChatFilters} from "@/components/ChatFilters";
 import { TranscriptReview } from "@/components/TranscriptReview";
 import { hasChanges, reviewKey } from "@/core/review";
 import type { PerSourceOverride } from "@/core/pipeline";
@@ -601,6 +602,7 @@ function ConversationCard({ row, doc, previews, details, onOpen }: {
   row: LibraryRow; doc: ChatDocument; previews: boolean; details: boolean; onOpen: () => void;
 }) {
   const initials = doc.title.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join("");
+  const resume=useApp(s=>s.anchors[doc.id]?.messageId ?? s.marks[doc.id]?.readingPosition);
   const last = previews && doc.messages[doc.messages.length - 1];
   return (
     <button type="button" className="card chat-choice" onClick={onOpen}>
@@ -620,6 +622,7 @@ function ConversationCard({ row, doc, previews, details, onOpen }: {
           {row.mediaCount > 0 && <> · {row.mediaCount} media matched</>}
           {doc.importSummary.attachmentsMissing > 0 && <> · {doc.importSummary.attachmentsMissing} missing</>}
         </span>
+        <span className="hint block truncate"><bdi>{row.archiveName}</bdi>{row.marked?" · Marked":""}{resume?" · Resume":""}</span>
         {details && <span className="hint mt-1 block">
           {row.archiveName} · {row.firstDate ?? "—"} → {row.lastDate ?? "—"}
           {doc.importSummary.attachmentsOmitted > 0 && <> · {doc.importSummary.attachmentsOmitted} omitted</>}
@@ -650,7 +653,7 @@ export function LibraryView() {
   const storageMode = useApp((s) => s.storageMode);
   const importedCount = archives.filter((a) => a.status === "imported").length;
   const [grouped, setGrouped] = useState(false);
-  const [previews, setPreviews] = useState(false);
+  const previews = useApp(s=>s.showPreviews);
   const [details, setDetails] = useState(false);
 
   const archiveInfo = useMemo<LibraryArchiveInfo[]>(
@@ -663,9 +666,10 @@ export function LibraryView() {
   const rows = useMemo(() => sortRows(filterRows(buildLibraryRows(conversations, archiveInfo, marks), filter), sort), [conversations, archiveInfo, marks, filter, sort]);
   const docById = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations]);
   const platforms = useMemo(() => [...new Set(conversations.map((c) => c.sourcePlatform))].sort(), [conversations]);
-  const filtersActive = filter.platform !== "all" || filter.health !== "all" || filter.text.trim() !== "";
+  const filtersActive = (filter.category??"All")!=="All" || filter.platform !== "all" || filter.health !== "all" || filter.text.trim() !== "";
 
   const open = (id: string) => {
+    useApp.setState({listScroll: null});
     setActiveConversation(id);
     setScreen("conversation");
   };
@@ -689,10 +693,11 @@ export function LibraryView() {
               <label htmlFor="lib-text" className="hint mb-1 block">
                 Filter by title, participant or archive
               </label>
-              <input id="lib-text" type="search" className="input" value={filter.text} onChange={(e) => setFilter({ text: e.target.value })} placeholder="Find a conversation" />
+              <input id="lib-text" type="search" autoComplete="off" spellCheck={false} className="input" value={filter.text} onChange={(e) => setFilter({ text: e.target.value })} placeholder="Find a conversation" />
             </div>
+          <ChatFilters/>
           <div className="list-options">
-            <button type="button" className="chip" aria-pressed={previews} onClick={() => setPreviews((v) => !v)}>
+            <button type="button" className="chip" aria-pressed={previews} onClick={() => useApp.setState({showPreviews:!previews})}>
               {previews ? "Hide previews" : "Show previews"}
             </button>
             <button type="button" className="chip" onClick={() => setScreen("review")}>
@@ -771,7 +776,7 @@ export function LibraryView() {
         ))}
         {rows.length === 0 ? (
           <Callout tone="warn" title="No conversation matches these filters">
-            <button type="button" className="btn btn-outline btn-sm mt-2" onClick={() => setFilter({ platform: "all", health: "all", text: "" })}>
+            <button type="button" className="btn btn-outline btn-sm mt-2" onClick={() => setFilter({ platform: "all", health: "all", text: "",category:"All" })}>
               Clear filters
             </button>
           </Callout>

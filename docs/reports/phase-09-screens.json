@@ -1,0 +1,309 @@
+{
+  "metrics": [
+    {
+      "phase": 9,
+      "width": 390,
+      "height": 844,
+      "view": "library",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 390,
+      "height": 844,
+      "view": "reader",
+      "list": 0,
+      "reader": 390,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 390,
+      "height": 844,
+      "view": "search",
+      "list": 0,
+      "reader": 0,
+      "panel": 390,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 390,
+      "height": 844,
+      "view": "media",
+      "list": 0,
+      "reader": 0,
+      "panel": 390,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 390,
+      "height": 844,
+      "view": "export",
+      "list": 0,
+      "reader": 0,
+      "panel": 390,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 390,
+      "height": 844,
+      "view": "library",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 390,
+      "height": 844,
+      "view": "reader",
+      "list": 0,
+      "reader": 390,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 390,
+      "height": 844,
+      "view": "search",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 390,
+      "height": 844,
+      "view": "media",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 390,
+      "height": 844,
+      "view": "export",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1366,
+      "height": 850,
+      "view": "library",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1366,
+      "height": 850,
+      "view": "reader",
+      "list": 355,
+      "reader": 947,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1366,
+      "height": 850,
+      "view": "search",
+      "list": 355,
+      "reader": 517,
+      "panel": 430,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1366,
+      "height": 850,
+      "view": "media",
+      "list": 355,
+      "reader": 517,
+      "panel": 430,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1366,
+      "height": 850,
+      "view": "export",
+      "list": 355,
+      "reader": 517,
+      "panel": 430,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1366,
+      "height": 850,
+      "view": "library",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1366,
+      "height": 850,
+      "view": "reader",
+      "list": 0,
+      "reader": 1110,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1366,
+      "height": 850,
+      "view": "search",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1366,
+      "height": 850,
+      "view": "media",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1366,
+      "height": 850,
+      "view": "export",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1024,
+      "height": 768,
+      "view": "library",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1024,
+      "height": 768,
+      "view": "reader",
+      "list": 307,
+      "reader": 661,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1024,
+      "height": 768,
+      "view": "search",
+      "list": 307,
+      "reader": 661,
+      "panel": 480,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1024,
+      "height": 768,
+      "view": "media",
+      "list": 307,
+      "reader": 661,
+      "panel": 480,
+      "overflow": []
+    },
+    {
+      "phase": 9,
+      "width": 1024,
+      "height": 768,
+      "view": "export",
+      "list": 307,
+      "reader": 661,
+      "panel": 480,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1024,
+      "height": 768,
+      "view": "library",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1024,
+      "height": 768,
+      "view": "reader",
+      "list": 0,
+      "reader": 768,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1024,
+      "height": 768,
+      "view": "search",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1024,
+      "height": 768,
+      "view": "media",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    },
+    {
+      "phase": 8,
+      "width": 1024,
+      "height": 768,
+      "view": "export",
+      "list": 0,
+      "reader": 0,
+      "panel": 0,
+      "overflow": []
+    }
+  ],
+  "errors": [],
+  "date": "2026-12-16",
+  "units": "CSS pixels",
+  "browser": "Chromium 158.0.8127.0 on Linux",
+  "method": "Five views of ten synthetic ZIPs, same order and viewport. List and panel columns measure the Phase 9 workspace elements. Zero means the corresponding element was absent. The tablet panel covers part of the reader. Overflow checks compare scrollWidth against clientWidth with a 1 px tolerance."
+}

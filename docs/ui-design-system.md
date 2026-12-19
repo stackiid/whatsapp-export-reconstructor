@@ -117,3 +117,11 @@ Automatic uses the viewing device and falls back to neutral. Android places tail
 Keep the date chip outside the text flow so a message cannot pass behind it. The time and action menu share the final line when they fit and wrap when needed. Sender labels remain available for groups and unaligned direct messages. The empty alignment state has no outgoing bubbles. The archive has no composer, presence indicators, invented delivery ticks or remote link previews.
 
 The waveform uses peak absolute PCM samples in 56 bins across all channels. The optional decode step is limited to tracks up to two minutes and four MiB. It skips unsupported codecs and leaves silent samples flat. Native audio controls are available independently.
+
+## Responsive archive workspace
+
+The threshold is based on available CSS pixels. Below 860 px, the reader and each tool occupy their own view. At 860–1239 px the navigation rail and the list remain available while search, media or export overlays the reader. The covered conversation is inert. From 1240 px the tool gets its own column. Participant details use a focus-contained side sheet on wider windows. The backdrop, Back and Escape dismiss it.
+
+Use the same chat row model on the import list and in the workspace. The date comes from the last source record when that record has a resolved date. The resume indicator identifies a local record. The counts refer to imported records and linked files. Excerpts require an explicit choice. Keep the actual archive filename available even for a renamed chat.
+
+The active conversation and the applied category have distinct selected states. Visible controls accompany keyboard shortcuts. Gallery grids size only the list of cards. Each image uses the whole width of its own cell. The reader tracks a record and its vertical offset when a pane changes width. Native scroll areas handle the other panes independently.

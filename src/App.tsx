@@ -1,3 +1,5 @@
+import Workspace from "./screens/Workspace";
+import {useArchiveRoutes} from "@/components/navigation";
 import { resolveStyle } from "@/core/reader";
 import { useEffect, useState } from "react";
 import { cn } from "@/utils/cn";
@@ -130,17 +132,8 @@ export default function App() {
     };
     apply();
     setHashReady(true);
-    window.addEventListener("hashchange", apply);
-    return () => window.removeEventListener("hashchange", apply);
   }, [setScreen]);
-
-  useEffect(() => {
-    if (!hashReady || screen === "notfound") return;
-    const target = SCREEN_TO_HASH[screen] ?? "/";
-    if (window.location.hash.replace(/^#/, "") !== target) {
-      window.location.hash = target;
-    }
-  }, [screen, hashReady]);
+  useArchiveRoutes(screen,HASH_TO_SCREEN,SCREEN_TO_HASH,hashReady);
 
   useEffect(() => {
     if (!toast) return;
@@ -150,16 +143,17 @@ export default function App() {
 
   const hasSession = hasChats && screen !== "importing";
   const fullHeight = FULL_HEIGHT.includes(screen);
+  const workspace = hasSession && (screen==="conversation" || screen==="search" || screen==="gallery" || screen==="export");
 
   return (
     <div className="viewport-shell app-bg flex h-[100dvh] overflow-hidden">
-      {hasSession ? <SideRail current={screen} /> : null}
+      {hasSession && !workspace ? <SideRail current={screen} /> : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <main key={screen} className={cn("min-h-0 flex-1", fullHeight ? "overflow-hidden" : "thin-scroll overflow-y-auto")}>
-          {fullHeight ? <div className="h-full">{renderScreen(screen)}</div> : renderScreen(screen)}
+        <main key={workspace?"workspace":screen} className={cn("min-h-0 flex-1", fullHeight ? "overflow-hidden" : "thin-scroll overflow-y-auto")}>
+          {workspace?<Workspace screen={screen} panel={screen==="conversation"?null:renderScreen(screen)} />:fullHeight ? <div className="h-full">{renderScreen(screen)}</div> : renderScreen(screen)}
         </main>
-        {hasSession && screen !== "conversation" ? <TabBar current={screen} /> : null}
+        {hasSession && !workspace ? <TabBar current={screen} /> : null}
       </div>
 
       {toast ? (

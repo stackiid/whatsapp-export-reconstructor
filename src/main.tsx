@@ -4,6 +4,7 @@ import "@fontsource-variable/figtree/wght.css";
 import "./index.css";
 import "./home.css";
 import "./reader.css";
+import "./workspace.css";
 import App from "./App";
 
 createRoot(document.getElementById("root")!).render(

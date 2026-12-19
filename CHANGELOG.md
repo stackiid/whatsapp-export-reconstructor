@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Phase 9 · 16 December 2026
+
+- Added a responsive chat list and navigation rail. Larger windows keep search, attachments and export beside the conversation.
+- Added filters for groups, marks and linked files, archive names, optional last-message previews and a local resume marker.
+- Added keyboard navigation and anonymous browser history entries. Back closes the top sheet and returns through search results.
+- Preserved reading position, selection, search filters and panel scroll when browsing. Improved focus return, actionable labels and the clear-search control.
+- Added browser coverage and an offline gallery measurement for 2,000 synthetic image files.
+
 ### Phase 8 · 16 December 2026
 
 - Choose a phone reading style independently of the export source. Follow the system theme or select a fixed one.

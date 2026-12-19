@@ -39,7 +39,8 @@ import { ActivityCalendar } from "./ActivityCalendar";
 
 export default function Conversation() {
   const id = useApp((s) => s.activeConversationId);
-  return <Reader key={id} />;
+  const context=useApp(s=>s.searchView.inContext);
+  return <Reader key={id+String(context)} />;
 }
 
 function Reader() {
@@ -50,6 +51,7 @@ function Reader() {
   const heldMarks = useApp((s) => s.heldMarks);
   const setScreen = useApp((s) => s.setScreen);
   const search = useApp((s) => s.searchView);
+  const reading=useApp(s=>s.screen==="conversation");
   const openMatch = useApp((s) => s.openMatch);
   const index = useActiveIndex();
   const style = useApp((s) =>
@@ -212,10 +214,10 @@ function Reader() {
             <button
               type="button"
               className="phone-identity"
-              aria-label="Conversation details and participants"
+              
               onClick={() => setPeopleSheet(true)}
             >
-              <span className="phone-avatar" aria-hidden="true">
+              <span className="sr-only">Conversation details and participants</span><span className="phone-avatar" aria-hidden="true">
                 {doc.kind === "group" ? <IconUsers size={20} /> : Array.from(doc.title)[0]?.toUpperCase()}
               </span>
               <span className="min-w-0">
@@ -268,7 +270,7 @@ function Reader() {
         <div className="identity-prompt" role="status">
           <button
             type="button"
-            aria-label="Resume reading"
+            
             onClick={() => {
               setResumeDismissed(doc.id);
               jumpTo(resumeId!);
@@ -281,7 +283,7 @@ function Reader() {
           </button>
         </div>
       ) : null}
-      {search.inContext && search.result ? (
+      {reading && search.inContext && search.result ? (
         <nav
           aria-label="Search matches"
           className="match-controls flex flex-none flex-wrap items-center justify-center gap-x-1 border-b border-[var(--line)] bg-[var(--brand-soft)] px-1 py-1 text-[12px]"
@@ -314,7 +316,7 @@ function Reader() {
             </button>
           ) : null}
         </nav>
-      ) : readerHighlight.length > 0 ? (
+      ) : reading && readerHighlight.length > 0 ? (
         <div className="flex-none border-b border-[var(--line)] bg-[var(--brand-soft)] px-3 py-1.5" role="status">
           <div className="mx-auto flex max-w-[1120px] items-center gap-2 text-[12px]">
             <span className="min-w-0 truncate">Highlighting search matches: {readerHighlight.join(", ")}</span>
@@ -327,7 +329,7 @@ function Reader() {
 
       {currentDay ? (
         <div className="sticky-day">
-          <button type="button" onClick={() => setDaySheet(true)} aria-label="Jump to another date">
+          <button type="button" onClick={() => setDaySheet(true)} aria-label={`Jump to another date · ${formatDayLabel(currentDay)}`}>
             {formatDayLabel(currentDay)}
           </button>
         </div>
@@ -447,7 +449,7 @@ function Reader() {
       </div>
 
       <div className="reader-tools" role="group" aria-label="Conversation controls">
-        <button type="button" aria-label="Search this conversation" onClick={() => setScreen("search")}>
+        <button type="button" aria-label="Search this conversation" aria-keyshortcuts="Control+Shift+f Meta+Shift+f" onClick={() => setScreen("search")}>
           <IconSearch size={20} />
           Search
         </button>
@@ -503,6 +505,7 @@ function Reader() {
       <Sheet open={menu} onClose={() => setMenu(false)} title="Conversation options">
         <div className="reader-options">
           <ReaderPreferences />
+          <button type="button" onClick={()=>{setMenu(false);window.dispatchEvent(new Event("reader-shortcuts"))}}>Keyboard shortcuts</button>
           <button
             type="button"
             onClick={() => {
@@ -756,7 +759,7 @@ function Reader() {
         title="Participants"
         description="Names come from the export. Optional labels stay in this tab and appear only in this chat."
       >
-        <ul className="space-y-2">
+        <ul className="space-y-2" data-people="">
           {doc.participants.map((participant) => (
             <li
               key={participant.id}

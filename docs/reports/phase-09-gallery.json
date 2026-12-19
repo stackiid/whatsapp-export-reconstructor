@@ -1,0 +1,16 @@
+{
+  "browser": "158.0.8127.0",
+  "node": "v22.24.0",
+  "platform": "linux",
+  "profile": "Pixel 7 emulation, offline after load, one sample. Repeated 40 x 30 PNG with 2,000 unique filenames. Elapsed times include automation.",
+  "count": 2000,
+  "zipBytes": 644131,
+  "importMs": 1048,
+  "galleryFirstDecodeMs": 171,
+  "initial": 24,
+  "expanded": 48,
+  "restoredScrollPx": 840,
+  "cleared": true,
+  "requests": 0,
+  "errors": []
+}

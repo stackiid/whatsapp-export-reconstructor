@@ -3,7 +3,7 @@ import "@fortawesome/fontawesome-svg-core/styles.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBookmark, faEllipsis, faEllipsisVertical, faCopy, faBan,
-  faArrowLeft,
+  faEye, faEyeSlash, faKeyboard, faFolderOpen, faArrowLeft,
   faArrowRight,
   faArrowUpFromBracket,
   faBars,
@@ -121,3 +121,8 @@ export const IconMore = make(faEllipsis);
 export const IconOverflow = make(faEllipsisVertical);
 export const IconCopy = make(faCopy);
 export const IconBan = make(faBan);
+
+export const IconEye = make(faEye);
+export const IconEyeSlash = make(faEyeSlash);
+export const IconKeyboard = make(faKeyboard);
+export const IconFolder = make(faFolderOpen);

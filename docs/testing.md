@@ -170,3 +170,24 @@ node scripts/measure-navigation.mjs docs/reports/phase-08-browser.json
 The phone tests use synthetic inputs and the production build. They check four widths, landscape, both themes, reduced motion, 200% root text, profile changes, the visible viewport above a simulated keyboard, clipboard contents, playback controls and synthetic pointer events. The browser measurement alternates between **Jump → First message** and **Latest**. Its timing includes opening the Jump sheet.
 
 For the next device pass, open the same permission-cleared test transcript in the native app and the reader. Record the app version, OS version, day, logical screen width, text size and theme. Choose the same participant and final visible record. Compare labels, tails, captions and timestamp wrapping. Repeat in landscape with the real keyboard and with larger text. Do not add private transcripts or identifying screenshots to this repository.
+
+## Phase 9 workspace
+
+Start with the phone layout. Open three synthetic chats with two and three participants, one ZIP with an image and one link. In a wide window, filter by speaker or filename and check the four category buttons. A reading position alone must leave Marked empty. Save a message, switch chats, resize and return. Compare the first visible record and its pixel offset. Check the selected records and the gallery tab. In search, open filters and use browser Back to close the sheet, then follow a hit and return to the results. Check Forward, reload and the explicit restore option.
+
+Run these from the repository root after installing dependencies and Playwright browsers. Use an idle machine for timing. Use the repository name planned for the release when testing a deployment.
+
+```sh
+npm run check
+npm run test:e2e -- --grep workspace
+VITE_TEST_BASE_PATH=/WhatsApp-Export-Reconstructor/ npm run test:e2e:subpath
+BENCH_OUT=phase-09-node.json npm run test:bench
+BENCH_OUT=phase-09-browser.json node scripts/measure-import.mjs
+node scripts/measure-navigation.mjs phase-09-navigation.json
+node scripts/measure-gallery.mjs phase-09-gallery.json
+node scripts/measure-export.mjs phase-09-export.json
+```
+
+The gallery benchmark builds 2,000 uniquely named copies of a small generated image. It checks the linked count, first decoded thumbnail, initial and expanded list size, scroll restoration and clearing. It does not simulate 2,000 high-resolution photographs.
+
+Before public release, repeat the import-to-export journey with real touch input on Android Chrome and iPhone Safari. Repeat with TalkBack, VoiceOver and a desktop screen reader. Record the versions, device, theme and text size, focus order, chart table access, progress announcements and any missed content. Use only synthetic or permission-cleared test data. Compare zoom at 200% with a 320 px layout. Record browser zoom separately from enlarged root text. Run the full browser matrix on the actual release revision.

@@ -69,7 +69,7 @@ test("1,201 hits across two chats, page versus all, cross-chat navigation and ex
   await expect(middle).toBeFocused();
   expect(Math.abs((await page.locator("[data-results]").evaluate((el) => el.scrollTop)) - scroll)).toBeLessThan(2);
   await button(page, "Back to conversation").click();
-  await expect(button(page, "Conversation details and participants")).toContainText("East");
+  await expect(page.getByRole("button", {name: /Conversation details and participants/})).toContainText("East");
   expect(page.url()).not.toContain("route");
 });
 
@@ -129,13 +129,13 @@ test("month navigation, first record on a repeated day, offline links and docume
   await button(page, "2020-01-13, 2 records, open first record").click();
   await expect(page.locator('[data-record="1"] .flash-target')).toBeInViewport();
   await button(page, "Open media gallery").click();
-  await button(page, "Links").click();
+  await page.getByRole("button",{name:/^Links [0-9]/}).click();
   await expect(page.locator('a[href*="example.invalid"]')).toHaveCount(0);
-  await page.getByText("https://example.invalid/notes", { exact: true }).click();
+  await page.locator("[data-gallery-scroll]").getByText("https://example.invalid/notes", { exact: true }).click();
   await expect(page.locator('[data-record="31"]')).toBeInViewport();
   await button(page, "Open media gallery").click();
-  await button(page, "Documents").click();
-  await page.getByText("agenda.pdf", { exact: true }).click();
+  await page.getByRole("button",{name:/^Documents [0-9]/}).click();
+  await page.locator("[data-gallery-scroll]").getByText("agenda.pdf", { exact: true }).click();
   await expect(page.locator('[data-record="32"]')).toBeInViewport();
   expect(requests).toEqual([]);
 });
@@ -204,7 +204,7 @@ test("same participant, separate alignment and intact mixed-script highlighting"
     .getByTestId("file-input")
     .setInputFiles([transcript("East", src), transcript("West", src + "\n13/05/2024, 10:02 - Noor: End")]);
   await page.getByRole("button", { name: /^East direct/ }).click();
-  await button(page, "Conversation details and participants").click();
+  await page.getByRole("button", {name: /Conversation details and participants/}).click();
   await page.getByRole("listitem").filter({has:page.getByLabel("Local label for Noor")}).getByRole("button",{name:"This is me"}).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".bubble-out")).toHaveCount(1);
@@ -228,7 +228,7 @@ test("a scoped export contains every hit from just that chat, with original name
   await openApp(page);
   await page.getByTestId("file-input").setInputFiles([transcript("East", lines(600)), transcript("West", lines(601))]);
   await page.getByRole("button", { name: /^West direct/ }).click();
-  await button(page, "Conversation details and participants").click();
+  await page.getByRole("button", {name: /Conversation details and participants/}).click();
   await page.getByLabel("Local label for Noor").fill("Local only");
   await page.keyboard.press("Escape");
   await jump(page, 1);

@@ -6,7 +6,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Phase 8 is ready for review.** Open the [phone reader report](docs/reports/phase-08-reader.md) and the [interactive comparison](docs/reports/phase-08-comparison.html) in the full project ZIP. The comparison uses synthetic exports in two versions of this app.
+**Phase 9 is ready for review.** See the [workspace report](docs/reports/phase-09-workspace.md) and [interactive comparison](docs/reports/phase-09-comparison.html) in the complete project ZIP. Both versions use the same synthetic exports. Publication is pending.
 
 ---
 
@@ -21,6 +21,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | Reconstruction | Multiline bodies, sender names, system events, group events with actors, attachment references |
 | Media | Photos, GIFs, stickers, voice notes, audio, video and documents. Automatic matching uses a path or a unique filename within the source. |
 | Missing media | Omitted, missing and ambiguous items have separate states. A file can remain linked even when its preview is unsupported. |
+| Workspace | One view on phones. Wider windows show a chat list, reader and optional search, media or export panel. |
 | Reader | Jump by record number, date or mark. A sliding window of up to 96 messages keeps the top message in place as images load. |
 | Search | Search one or all open chats. Combine quoted phrases with sender, date, type, attachment filename and media status. Cancel counting, browse 50 results per page and return to the same match. |
 | Views | Automatic, Android, iPhone and Modern reading styles. System, Light and Dark themes are independent of the export format. |
@@ -31,6 +32,23 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 | Multi-archive | Mixed ZIP and TXT batches, SHA-256 duplicate detection up to 64 MiB when available, health reports, cancellation and retry |
 | Storage | Memory by default. Save one original source after confirmation. Opening a different chat leaves that copy unchanged. |
 | Limits | 64 MiB default ZIP size, 64 MiB per-entry uncompressed size, 256 MiB total uncompressed size, 32 MiB text file size |
+
+## Moving between conversations
+
+Open multiple files and pick a chat. On a wide screen the list stays on the left. **Groups** uses the conversation type, **Marked** includes chats with a pin, bookmark or favorite, and **With media** includes chats with linked files. The list search matches titles, participants and source filenames. Use the conversation search for message content.
+
+Message excerpts start hidden. **Show previews** displays an excerpt of each final record. **Hide previews** removes these excerpts from the list. Chat names, filenames and the active conversation remain visible. Return to the import screen before sharing a screen that needs to hide the chat itself.
+
+| In the reader | Shortcut |
+| --- | --- |
+| Find a chat | Ctrl or Command + K |
+| Search messages | Ctrl or Command + Shift + F |
+| Switch between filtered chats | Alt + Up or Down |
+| Next or previous match | F3 or Shift + F3 |
+| Close a sheet or return from a panel | Esc |
+| Show keyboard shortcuts outside a text field | ? |
+
+The reader menu offers the keyboard guide. Browser Back closes the top sheet first. In-memory history remembers the active chat within the tab. Reloading returns to the import page for a transient chat. If you enabled saving, use the explicit restore control there.
 
 ## What it cannot do
 
@@ -148,6 +166,7 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 
 ## Documentation
 
+- [Phase 9 workspace](docs/reports/phase-09-workspace.md) and [screen comparison](docs/reports/phase-09-comparison.html)
 - [Phase 8 phone reader](docs/reports/phase-08-reader.md) and [screen comparison](docs/reports/phase-08-comparison.html)
 - [Phase 7 mobile website and first import](docs/reports/phase-07-import.md) and [screen comparison](docs/reports/phase-07-comparison.html)
 - [Phase 6 exports and sharing](docs/reports/phase-06-export.md) and [screen comparison](docs/reports/phase-06-comparison.html)

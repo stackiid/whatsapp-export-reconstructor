@@ -260,6 +260,10 @@ interface AppState extends SessionData, Choices {
   searchHistory: string[];
   librarySort: LibrarySort;
   libraryFilter: LibraryFilter;
+  showPreviews:boolean;
+  listScroll:number|null;
+  galleryViews: Record<string,{tab:string;category:string;counts:boolean;limit:number;scroll:number}>;
+  exportScroll:Record<string,number>;
 
   importing: boolean;
   stages: StageState[];
@@ -403,6 +407,7 @@ export const useApp = create<AppState>()((set, get) => ({
   searchHistory: [],
   librarySort: "import-date",
   libraryFilter: EMPTY_LIBRARY_FILTER,
+  showPreviews:false, listScroll:null, galleryViews:{}, exportScroll:{},
 
   importing: false,
   stages: initialStages(),
@@ -421,7 +426,10 @@ export const useApp = create<AppState>()((set, get) => ({
   viewerAttachmentId: null,
   toast: null,
 
-  setScreen: (screen) => set((s) => ({ screen, previousScreen: s.screen, reviewAttachmentId: null })),
+  setScreen: (screen) => set((s) => screen===s.screen?{}:({
+    screen, previousScreen:s.screen,reviewAttachmentId:null,viewerAttachmentId:null,
+    ...(screen==="library" || screen==="landing" ? {showPreviews:false}:{}),
+  })),
   reviewAttachment: (id) => set((s) => ({ screen: "gallery", previousScreen: s.screen, reviewAttachmentId: id })),
   setTheme: (themePreference) => set({themePreference, theme: themePreference === "system"
     ? (globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light") : themePreference }),
@@ -677,8 +685,8 @@ export const useApp = create<AppState>()((set, get) => ({
     persistHistory(get);
   },
 
-  setLibrarySort: (sort) => set({ librarySort: sort }),
-  setLibraryFilter: (filter) => set((s) => ({ libraryFilter: { ...s.libraryFilter, ...filter } })),
+  setLibrarySort: (sort) => set({ librarySort: sort, listScroll: 0 }),
+  setLibraryFilter: (filter) => set((s) => ({ listScroll:0, libraryFilter: { ...s.libraryFilter, ...filter } })),
 
   initializeStoragePreference: async () => {
     if (get().storagePreferenceReady) return;
@@ -1029,14 +1037,15 @@ export const useApp = create<AppState>()((set, get) => ({
       ? (conversations.find((d) => d.sourceArchiveId === nextArchiveId)?.id ?? null)
       : state.activeConversationId;
     const choices = { ...state.choices },
+      galleryViews = { ...state.galleryViews }, exportScroll = {...state.exportScroll},
       anchors = { ...state.anchors };
     for (const id of gone) {
       delete choices[id];
-      delete anchors[id];
+      delete anchors[id]; delete galleryViews[id]; delete exportScroll[id];
     }
     set({
       choices,
-      anchors,
+      anchors, galleryViews, exportScroll,
       searchView: freshSearch(),
       readerHighlight: [],
       filters: EMPTY_FILTERS,
@@ -1339,6 +1348,7 @@ export const useApp = create<AppState>()((set, get) => ({
       filters: EMPTY_FILTERS,
       searchScope: "active",
       libraryFilter: EMPTY_LIBRARY_FILTER,
+  showPreviews:false, listScroll:null, galleryViews:{}, exportScroll:{},
       flashMessageId: null,
       rememberSearches: false,
       toast: null,

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, useLayoutEffect } from "react";
 import { useApp } from "@/store";
 import { formatBytes } from "@/core/archive";
 import { archiveUsage, linkLabel, manualLink, mediaScope } from "@/core/associate";
@@ -226,8 +226,9 @@ function saveCounts(summary: string) {
 export default function GalleryScreen() {
   const doc = useApp((s) => s.conversations.find((d) => d.id === s.activeConversationId));
   const setScreen = useApp((s) => s.setScreen);
+  const focus = useApp((s) => s.reviewAttachmentId);
   return doc ? (
-    <Gallery key={doc.id} doc={doc} />
+    <Gallery key={doc.id + ":" + (focus ?? "")} doc={doc} />
   ) : (
     <div className="mx-auto max-w-lg p-6 text-center">
       <h1 className="text-[20px] font-semibold">No media to show</h1>
@@ -246,10 +247,20 @@ function Gallery({ doc }: { doc: ChatDocument }) {
   const index = useApp((s) => s.indexes[doc.id]);
   const links = index.links;
   const focus = useApp((s) => s.reviewAttachmentId);
-  const [tab, setTab] = useState<Tab>(focus ? "Review attachments" : "Linked");
-  const [counts, setCounts] = useState(false);
-  const [category, setCategory] = useState("All");
-  const [limit, setLimit] = useState(pageSize);
+  const [saved] = useState(()=>focus?undefined:useApp.getState().galleryViews[doc.id]);
+  const [tab, setTab] = useState<Tab>(focus ? "Review attachments" : tabs.find(t=>t===saved?.tab)??"Linked");
+  const [counts, setCounts] = useState(saved?.counts??false);
+  const [category, setCategory] = useState(saved?.category??"All");
+  const [limit, setLimit] = useState(saved?.limit??pageSize);
+  const container=useRef<HTMLDivElement>(null);
+  const position=useRef(saved?.scroll??0);
+  const view=useRef({tab,counts,category,limit});
+  useLayoutEffect(()=>{
+    if(view.current.tab!==tab || view.current.category!==category || view.current.counts!==counts)position.current=0;
+    view.current={tab,counts,category,limit};
+    if(container.current)container.current.scrollTop=position.current;
+  },[tab,counts,category,limit]);
+  useLayoutEffect(()=>()=>{useApp.setState(s=>s.indexes[doc.id]?{galleryViews:{...s.galleryViews,[doc.id]:{...view.current,scroll:position.current}}}:{})},[doc.id]);
   const [viewer, setViewer] = useState<string | null>(null);
   const go = (messageId: string) => {
     setViewer(null);
@@ -359,7 +370,7 @@ function Gallery({ doc }: { doc: ChatDocument }) {
           {tabs.map((t) => (
             <button
               type="button"
-              aria-label={t}
+              aria-label={`${heading[t]} ${numbers[t]}${t===heading[t]?"":" · "+t}`}
               aria-pressed={tab === t}
               key={t}
               className="min-h-11 flex-1 border-b-2 border-transparent text-[12px] font-semibold text-[var(--text-3)] aria-pressed:border-[var(--brand)] aria-pressed:text-[var(--brand)]"
@@ -375,7 +386,7 @@ function Gallery({ doc }: { doc: ChatDocument }) {
           ))}
         </nav>
       </header>
-      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto" key={tab + counts}>
+      <div ref={container} data-gallery-scroll="" onScroll={e=>{position.current=e.currentTarget.scrollTop}} className="thin-scroll min-h-0 flex-1 overflow-y-auto" key={tab + counts}>
         <div className="mx-auto max-w-4xl space-y-3 px-3 pb-12 pt-4">
           {counts ? (
             <section aria-label="Attachment counts" className="card space-y-2 p-3">
@@ -489,10 +500,10 @@ function Gallery({ doc }: { doc: ChatDocument }) {
                     <button
                       type="button"
                       key={a.id}
-                      aria-label={`Open ${entry?.name}`}
                       className="min-w-0 text-start"
                       onClick={() => setViewer(a.id)}
                     >
+                      <span className="sr-only">Open </span>
                       <Thumbnail entry={entry} />
                       <p className="mt-1 truncate" dir="auto">
                         {entry?.name}

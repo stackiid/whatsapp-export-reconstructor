@@ -25,6 +25,7 @@ export interface LibraryRow {
   platform: ChatDocument["sourcePlatform"];
   messageCount: number;
   mediaCount: number;
+  marked?: boolean;
   archiveId?: string;
   archiveName: string;
   importedAt?: string;
@@ -34,19 +35,23 @@ export interface LibraryRow {
   lastDate?: string;
 }
 
+export const CHAT_FILTERS = ["All","Groups","Marked","With media"] as const;
+export type ChatFilter = typeof CHAT_FILTERS[number];
 export interface LibraryFilter {
+  category?: ChatFilter;
   platform: "all" | ChatDocument["sourcePlatform"];
   health: "all" | LibraryHealth;
   text: string;
 }
 
-export const EMPTY_LIBRARY_FILTER: LibraryFilter = { platform: "all", health: "all", text: "" };
+export const EMPTY_LIBRARY_FILTER: LibraryFilter = { category: "All", platform: "all", health: "all", text: "" };
 
 export function buildLibraryRows(conversations: ChatDocument[], archives: LibraryArchiveInfo[], marks: MarksState): LibraryRow[] {
   const archiveByConversation = new Map<string, LibraryArchiveInfo>();
   for (const a of archives) for (const id of a.conversationIds) archiveByConversation.set(id, a);
   return conversations.map((doc) => {
     const archive = archiveByConversation.get(doc.id);
+    const saved = marks[doc.id];
     return {
       conversationId: doc.id,
       title: doc.title,
@@ -55,6 +60,7 @@ export function buildLibraryRows(conversations: ChatDocument[], archives: Librar
       platform: doc.sourcePlatform,
       messageCount: doc.importSummary.messageCount,
       mediaCount: doc.importSummary.attachmentsLinked,
+      marked: !!(saved?.pins.length || saved?.favorites.length || saved?.bookmarks.length),
       archiveId: archive?.id,
       archiveName: archive?.fileName ?? doc.importSummary.sourceFileName,
       importedAt: archive?.importedAt,
@@ -88,6 +94,9 @@ export function sortRows(rows: LibraryRow[], sort: LibrarySort): LibraryRow[] {
 export function filterRows(rows: LibraryRow[], filter: LibraryFilter): LibraryRow[] {
   const needle = filter.text.trim().toLocaleLowerCase();
   return rows.filter((r) => {
+    if (filter.category==="Groups" && r.kind!=="group")return false;
+    if (filter.category==="Marked" && !r.marked)return false;
+    if (filter.category==="With media" && !r.mediaCount)return false;
     if (filter.platform !== "all" && r.platform !== filter.platform) return false;
     if (filter.health !== "all" && r.health !== filter.health) return false;
     if (needle && !`${r.title} ${r.participants} ${r.archiveName}`.toLocaleLowerCase().includes(needle)) return false;

@@ -214,7 +214,7 @@ test("library offers resume, keyboard resize keeps search visible and returning 
   await expect(page.locator('[data-record="85"]')).toBeInViewport();
   await button(page, "Back to conversation library").click();
   await enter();
-  await button(page, "Resume reading").click();
+  await page.getByRole("button",{name:/^Resume reading/}).click();
   await expect(button(page, "Latest")).toBeVisible();
   await frame(page);
   const row = () =>

@@ -1,3 +1,4 @@
+import {useLayerBack} from "./navigation";
 import {
   useEffect,
   useRef,
@@ -72,6 +73,7 @@ export function Sheet({
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   useEscape(open, onClose);
+  useLayerBack(open, onClose);
 
   useEffect(() => {
     if (!open) return;

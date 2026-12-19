@@ -213,7 +213,7 @@ test("marked messages and printable Unicode text share the very same selection",
   await button(page, "Bookmark").click();
   await page.keyboard.press("Escape");
   await button(page, "Export conversation").click();
-  await button(page, "Marked").click();
+  await page.getByRole("region", {name: "Export panel"}).getByRole("button", {name: "Marked", exact: true}).click();
   await page.getByRole("button", { name: /^Print \/ Save/ }).click();
   await button(page, "Prepare print preview").click();
   const printed = page.locator(".print-only");

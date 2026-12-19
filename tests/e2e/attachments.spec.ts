@@ -72,9 +72,9 @@ test("review equal-size candidates, preserve original bytes, and undo a choice",
   await expect(page.getByText("File added by you", { exact: true })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Attachment views" })
-    .getByRole("button", { name: "Linked", exact: true })
+    .getByRole("button", { name: /^Linked [0-9]/ })
     .click();
-  const open = page.getByRole("button", { name: "Open recovered.png", exact: true });
+  const open = page.locator("[data-gallery-scroll]").getByRole("button", { name: /^Open recovered\.png/ });
   await expect(open.locator("img")).toBeVisible();
   await page.evaluate(() => {
     const active = new Set<string>();

@@ -1,3 +1,4 @@
+import {useLayerBack} from "./navigation";
 import { VoiceNote } from "./VoiceNote";
 import { fragments } from "@/core/reader";
 import { IconArrowLeft, IconBan, IconCheck } from "./icons";
@@ -304,7 +305,7 @@ export function MediaBlock({
       ) : kind === "image" && !failed ? (
         <div
           aria-label={entry.name}
-          className="image-space"
+          role="img" className="image-space"
           style={{
             width: Math.min(dimensions?.width ?? 280, sticker ? 170 : 620),
             aspectRatio: dimensions ? dimensions.width + "/" + dimensions.height : "4 / 3",
@@ -633,6 +634,22 @@ export function MediaViewer({
   onClose: () => void;
   onGoToMessage?: (messageId: string) => void;
 }) {
+  useLayerBack(true,onClose);
+  const frame=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const trigger=document.activeElement;
+    const node=frame.current;
+    if(!node)return;
+    node.querySelector("button")?.focus({preventScroll:true});
+    const trap=(event:KeyboardEvent)=>{
+      if(event.key!=="Tab")return;
+      const controls=[...node.querySelectorAll<HTMLElement>("button:not(:disabled),audio,video")];
+      const first=controls[0],last=controls[controls.length-1];
+      if(document.activeElement===(event.shiftKey?first:last)){event.preventDefault();(event.shiftKey?last:first)?.focus()}
+    };
+    node.addEventListener("keydown",trap);
+    return ()=>{node.removeEventListener("keydown",trap);if(trigger instanceof HTMLElement && trigger.isConnected)trigger.focus({preventScroll:true})}
+  },[]);
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const touches = useRef(new Map<number, { x: number; y: number }>());
@@ -710,7 +727,7 @@ export function MediaViewer({
       className="overlay-in fixed inset-0 z-[60] flex flex-col bg-[rgba(11,20,26,0.96)]"
       role="dialog"
       aria-modal="true"
-      aria-label="Media viewer"
+      ref={frame} aria-label="Media viewer"
     >
       <header className="flex flex-none items-center gap-3 px-3 py-2.5 text-[var(--band-ink)] safe-top">
         <button

@@ -86,6 +86,13 @@ export default function SearchScreen() {
     filters.mediaState !== "any" ||
     !filters.includeSystemEvents
   );
+  useLayoutEffect(()=>{
+    const pane=scroller.current;
+    return ()=>{
+      const latest=useApp.getState();
+      if(pane && !latest.searchView.inContext && latest.searchView.result===results && results)latest.updateSearch({scrollTop:pane.scrollTop});
+    };
+  },[results]);
   const first = view.page * PAGE_SIZE;
   const hits = useMemo(() => results?.hits.slice(first, first + PAGE_SIZE) ?? progress?.hits ?? [], [results, first, progress]);
   const pages = Math.ceil((results?.hits.length ?? 0) / PAGE_SIZE);
@@ -202,7 +209,7 @@ export default function SearchScreen() {
               {filters.query ? (
                 <button
                   type="button"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)] hover:text-[var(--text)]"
+                  className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-[var(--text-3)] hover:text-[var(--text)]"
                   onClick={() => {
                     setFilters({ query: "" });
                   }}
