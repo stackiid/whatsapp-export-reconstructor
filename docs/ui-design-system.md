@@ -90,10 +90,11 @@ colour in a class, a `--brand` fill, or a non-standard container width.
 
 ## Icons
 
-Font Awesome Free, solid family, through `@fortawesome/react-fontawesome`.
-`src/components/icons.tsx` keeps the original `IconX` export names, so screens
-are unchanged. Icons are decorative (`aria-hidden`); icon-only buttons carry
-`aria-label`. FA's stylesheet is imported and runtime injection disabled.
+Font Awesome Free Solid uses an embedded WOFF2 from the pinned npm package.
+The decorative icons in src/components/icons.tsx are hidden from assistive technology.
+Icon-only controls have an accessible name. The app icon and dropdown chevrons
+use locally rasterized artwork from the same family. The home illustration,
+audio waveform, charts and SVG export documents remain scalable graphics.
 
 ## Components
 
@@ -120,7 +121,7 @@ The waveform uses peak absolute PCM samples in 56 bins across all channels. The 
 
 ## Responsive archive workspace
 
-The threshold is based on available CSS pixels. Below 860 px, the reader and each tool occupy their own view. At 860–1239 px the navigation rail and the list remain available while search, media or export overlays the reader. The covered conversation is inert. From 1240 px the tool gets its own column. Participant details use a focus-contained side sheet on wider windows. The backdrop, Back and Escape dismiss it.
+Only the chat reader shows the navigation rail and chat list, starting at 860 CSS pixels. Search, media and export each have a full page. Returning restores the reading position and keyboard focus. Participant details open in a sheet that stays the same height as results change. The search field remains visible while scrolling. The backdrop, Back and Escape dismiss the sheet.
 
 Use the same chat row model on the import list and in the workspace. The date comes from the last source record when that record has a resolved date. The resume indicator identifies a local record. The counts refer to imported records and linked files. Excerpts require an explicit choice. Keep the actual archive filename available even for a renamed chat.
 

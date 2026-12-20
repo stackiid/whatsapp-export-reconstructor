@@ -14,6 +14,8 @@ import { downloadBlob } from "@/core/export/raster";
 import type { ChatDocument, DateOrder, Platform } from "@/core/types";
 import {
   IconAlert,
+  IconAudio,
+  IconGear,
   IconArchive,
   IconArrowRight,
   IconChart,
@@ -567,19 +569,12 @@ function DetectionCard({
 function CategoryIcon({ category }: { category: string }) {
   if (category === "image") return <IconImage size={16} />;
   if (category === "video") return <IconVideo size={16} />;
-  if (category === "audio") return <IconAudioIcon />;
+  if (category === "audio") return <IconAudio size={16} />;
   if (category === "sticker") return <IconSticker size={16} />;
   if (category === "document") return <IconDoc size={16} />;
   return <IconLayers size={16} />;
 }
 
-function IconAudioIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-      <path d="M4 12v1.5M8 8.5v7M12 6v12M16 9.5v5M20 11.5v2" />
-    </svg>
-  );
-}
 
 /* ----------------------------------------------------------------- library */
 
@@ -609,7 +604,7 @@ function ConversationCard({ row, doc, previews, details, onOpen }: {
       <span className="list-avatar" aria-hidden="true">{initials || "?"}</span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2">
-          <bdi className="text-[16px] font-semibold">{row.title}</bdi>
+          <bdi title={row.title} className="min-w-0 truncate text-[16px] font-semibold">{row.title}</bdi>
           <span className="hint">{doc.kind}</span>
           {doc.historyScope === "partial" && <span className="tag tag-warn">Partial history</span>}
           {doc.detection.dateOrderAmbiguous && <span className="tag tag-warn">Check dates</span>}
@@ -622,7 +617,7 @@ function ConversationCard({ row, doc, previews, details, onOpen }: {
           {row.mediaCount > 0 && <> · {row.mediaCount} media matched</>}
           {doc.importSummary.attachmentsMissing > 0 && <> · {doc.importSummary.attachmentsMissing} missing</>}
         </span>
-        <span className="hint block truncate"><bdi>{row.archiveName}</bdi>{row.marked?" · Marked":""}{resume?" · Resume":""}</span>
+        <span title={row.archiveName} className="hint block truncate"><bdi>{row.archiveName}</bdi>{row.marked?" · Marked":""}{resume?" · Resume":""}</span>
         {details && <span className="hint mt-1 block">
           {row.archiveName} · {row.firstDate ?? "—"} → {row.lastDate ?? "—"}
           {doc.importSummary.attachmentsOmitted > 0 && <> · {doc.importSummary.attachmentsOmitted} omitted</>}
@@ -685,6 +680,7 @@ export function LibraryView() {
     <div>
       <FlowHeader
         title="Reconstructed conversations"
+        action={<button type="button" className="icon-btn ml-auto" aria-label="Settings" title="Settings" onClick={() => setScreen("settings")}><IconGear size={20} /></button>}
         subtitle={`${conversations.length} conversation${conversations.length === 1 ? "" : "s"} from ${importedCount} archive${importedCount === 1 ? "" : "s"}`}
       />
       <main className="chat-library mx-auto max-w-[880px] space-y-3 px-3 py-3 sm:px-5">

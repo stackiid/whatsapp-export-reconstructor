@@ -5,7 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/utils/cn";
-import { IconAlert, IconCheck, IconClose, IconInfo } from "./icons";
+import { IconSpinner, IconAlert, IconCheck, IconClose, IconInfo } from "./icons";
 
 /* ------------------------------------------------------------------ reveal */
 
@@ -94,7 +94,7 @@ export function Sheet({
       }
     };
     panel.addEventListener("keydown", contain);
-    (controls()[0] ?? panel).focus();
+    (panel.querySelector<HTMLElement>("[data-initial-focus]") ?? controls()[0] ?? panel).focus({preventScroll:true});
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -279,7 +279,7 @@ export function Switch({ checked, onChange, label, description }: { checked: boo
 /* ------------------------------------------------------------------- misc */
 
 export function Spinner({ size = 18 }: { size?: number }) {
-  return <span className="spinner" style={{ width: size, height: size }} role="status" aria-label="Working" />;
+  return <span className="spinner" role="status" aria-label="Working"><IconSpinner size={size} /></span>;
 }
 
 export function Divider({ label }: { label?: string }) {

@@ -14,6 +14,9 @@ import { findOriginalRanges } from "@/core/search";
 import { Highlight } from "@/components/ui";
 import type { ArchiveEntry, ChatAttachment, ChatMessage } from "@/core/types";
 import {
+  IconSpinner,
+  IconAudio,
+  IconMore,
   IconAlert,
   IconArrowRight,
   IconClose,
@@ -30,37 +33,24 @@ import {
 
 export const ACCENTS = ["#0f766e", "#b45309", "#1d4ed8", "#be123c", "#15803d", "#0e7490", "#9a3412", "#4d7c0f"];
 
-export function accentFor(participantId: string | undefined, participants: { id: string }[]): string {
+// Bright names on a dark bubble, deeper fills behind white avatar initials.
+const DARK_NAMES = ["#54d8c6", "#ffbb78", "#9bbbff", "#ff94ae", "#73dd96", "#72ddf5", "#ffa078", "#b4db78"];
+export function accentFor(participantId: string | undefined, participants: { id: string }[], darkTextSurface = false): string {
   if (!participantId) return "var(--text-3)";
   const index = participants.findIndex((p) => p.id === participantId);
-  return ACCENTS[(index < 0 ? 0 : index) % ACCENTS.length];
+  const palette = darkTextSurface ? DARK_NAMES : ACCENTS;
+  return palette[Math.max(index, 0) % palette.length];
 }
 
 export function CategoryGlyph({ category, size = 18 }: { category: string; size?: number }) {
   if (category === "image") return <IconImage size={size} />;
   if (category === "video") return <IconVideo size={size} />;
-  if (category === "audio") return <AudioGlyph size={size} />;
+  if (category === "audio") return <IconAudio size={size} />;
   if (category === "sticker") return <IconSticker size={size} />;
   if (category === "document") return <IconDoc size={size} />;
   return <IconDoc size={size} />;
 }
 
-function AudioGlyph({ size = 18 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M4 12v1.5M8 8.5v7M12 6v12M16 9.5v5M20 11.5v2" />
-    </svg>
-  );
-}
 
 type PreviewMode = "thumbnail" | "image" | "file";
 function usePreview(entry: ArchiveEntry | undefined, enabled: boolean, mode: PreviewMode) {
@@ -157,7 +147,7 @@ export function DownloadOriginal({
           dark ? "bg-[rgba(255,255,255,0.12)] text-[var(--band-ink)]" : "btn-outline",
         )}
       >
-        <IconDownload size={16} /> {compact ? null : busy ? "Preparing file" : "Download original"}
+        {busy ? <span className="spinner"><IconSpinner size={16} /></span> : <IconDownload size={16} />} {compact ? null : busy ? "Preparing file" : "Download original"}
       </button>
       {failed ? (
         <span role="alert" className="text-[12px]">
@@ -603,7 +593,7 @@ export function MessageRow({
                 aria-label="Message actions"
                 aria-haspopup="dialog"
               >
-                ⋯
+                <IconMore size={12} />
               </button>
             ) : null}
           </span>
@@ -924,7 +914,7 @@ function ViewerBody({
   if (!url) {
     return (
       <div className="flex items-center gap-2.5 text-[14px] text-[var(--band-ink-2)]">
-        <span className="spinner" style={{ borderColor: "rgba(255,255,255,0.25)", borderTopColor: "#fff" }} /> Reading
+        <span className="spinner"><IconSpinner size={16} /></span> Reading
         file from archive
       </div>
     );

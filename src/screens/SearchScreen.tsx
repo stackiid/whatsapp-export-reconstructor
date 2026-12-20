@@ -16,7 +16,7 @@ import {
 import type { MessageType } from "@/core/types";
 import { CategoryGlyph, accentFor } from "@/components/messages";
 import { IconAlert, IconChevronLeft, IconArrowLeft, IconClose, IconFilter, IconSearch } from "@/components/icons";
-import { Callout, Highlight, Sheet, Switch } from "@/components/ui";
+import { Spinner, Callout, Highlight, Sheet, Switch } from "@/components/ui";
 
 const TYPE_OPTIONS: { value: MessageType; label: string }[] = [
   { value: "text", label: "Text" },
@@ -34,6 +34,7 @@ const TYPE_OPTIONS: { value: MessageType; label: string }[] = [
 
 export default function SearchScreen() {
   const doc = useActiveDoc();
+  const darkSurface = useApp((s) => s.theme === "dark");
   const index = useActiveIndex();
   const filters = useApp((s) => s.filters);
   const conversations = useApp((s) => s.conversations);
@@ -325,7 +326,7 @@ export default function SearchScreen() {
                   ) : (
                     <>
                       <span role="status">
-                        Counting… {(progress?.count ?? 0).toLocaleString()} found · {(progress?.scanned ?? 0).toLocaleString()}{" "}
+                        <Spinner size={16} /> Counting… {(progress?.count ?? 0).toLocaleString()} found · {(progress?.scanned ?? 0).toLocaleString()}{" "}
                         scanned
                       </span>
                       <button className="btn btn-sm btn-outline" type="button" onClick={stop}>
@@ -473,7 +474,7 @@ export default function SearchScreen() {
                           <div className="flex items-baseline justify-between gap-3">
                             <span
                               className="truncate text-[14px] font-semibold"
-                              style={{ color: accentFor(message.senderId, hitDoc.participants) }}
+                              style={{ color: accentFor(message.senderId, hitDoc.participants, darkSurface) }}
                             >
                               {message.senderName ? (
                                 <bdi>

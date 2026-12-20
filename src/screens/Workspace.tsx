@@ -203,7 +203,7 @@ function ChatList({ shortcuts }: { shortcuts: () => void }) {
               </span>
               <span className="desk-row-text">
                 <span className="desk-heading">
-                  <bdi>{doc.title}</bdi>
+                  <bdi title={doc.title}>{doc.title}</bdi>
                   {date ? (
                     <time dateTime={date}>
                       {date.slice(8)}{" "}
@@ -267,6 +267,7 @@ function Rail({ screen }: { screen: Screen }) {
         <button
           key={id}
           type="button"
+          data-open-tool={"rail-" + id}
           aria-label={label}
           title={label}
           aria-current={screen === id ? "page" : undefined}
@@ -303,27 +304,29 @@ export default function Workspace({ screen, panel }: { screen: Screen; panel: Re
   const [help, setHelp] = useState(false);
   const active = useApp((s) => s.activeConversationId);
   const isPanel = screen !== "conversation";
-  const overlay = mode === "split" && isPanel;
   const back = () => {
     const s = useApp.getState();
     if (s.screen === "search") s.leaveSearch();
     else s.setScreen("conversation");
   };
-  const lastTrigger = useRef<HTMLElement | null>(null);
-  const previousPanel = useRef(false);
+  // Leaving Chat unmounts the trigger. Restore focus by its stable tool key.
+  const lastTrigger = useRef<string | undefined>(undefined);
+  const previousPanel = useRef<Screen | null>(null);
   const side = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    const elem = document.activeElement;
     if (isPanel) {
-      if (elem instanceof HTMLElement && elem.closest(".desk-reader,.desk-rail")) lastTrigger.current = elem;
-      if (screen !== "search") side.current?.querySelector("button")?.focus({ preventScroll: true });
+      if (screen !== "search" && previousPanel.current !== screen)
+        side.current?.querySelector("button")?.focus({ preventScroll: true });
     } else if (previousPanel.current) {
-      if (lastTrigger.current?.isConnected) lastTrigger.current.focus({ preventScroll: true });
+      const tool = previousPanel.current;
+      const selector = lastTrigger.current === "rail-" + tool && mode !== "single" ? "rail-" + tool : tool;
+      const target = document.querySelector<HTMLElement>('[data-open-tool="' + selector + '"]');
+      if (target) target.focus({ preventScroll: true });
       else keyboardFocus(".phone-identity");
-      lastTrigger.current = null;
+      lastTrigger.current = undefined;
     }
-    previousPanel.current = isPanel;
-  }, [screen, isPanel]);
+    previousPanel.current = isPanel ? screen : null;
+  }, [screen, isPanel, mode]);
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || document.querySelector('[role="dialog"]')) return;
@@ -336,7 +339,7 @@ export default function Workspace({ screen, panel }: { screen: Screen; panel: Re
           s.setScreen("library");
           keyboardFocus("#lib-text");
         } else {
-          if (overlay) back();
+          if (isPanel) back();
           keyboardFocus(".desk-query input");
         }
       } else if (command && event.shiftKey && key === "f") {
@@ -378,21 +381,27 @@ export default function Workspace({ screen, panel }: { screen: Screen; panel: Re
       window.removeEventListener("keydown", handle);
       window.removeEventListener("reader-shortcuts", shortcuts);
     };
-  }, [mode, isPanel, overlay]);
+  }, [mode, isPanel]);
   return (
-    <div className="desk" data-mode={mode} data-panel={isPanel ? screen : undefined}>
-      {mode !== "single" ? (
+    <div
+      className="desk"
+      onFocusCapture={(event) => {
+        if (!isPanel) lastTrigger.current = event.target.dataset.openTool;
+      }}
+      data-mode={mode}
+      data-panel={isPanel ? screen : undefined}
+    >
+      {!isPanel && mode !== "single" ? (
         <>
           <Rail screen={screen} />
           <ChatList shortcuts={() => setHelp(true)} />
         </>
       ) : null}
-      {mode !== "single" || !isPanel ? (
-        <section className="desk-reader" aria-label="Conversation reader" inert={overlay}>
+      {!isPanel ? (
+        <section className="desk-reader" aria-label="Conversation reader">
           <Conversation />
         </section>
       ) : null}
-      {overlay ? <div aria-hidden="true" className="desk-shade" onClick={back} /> : null}
       {isPanel ? (
         <section
           ref={side}

@@ -234,12 +234,12 @@ export default function SettingsScreen() {
             <NumberField label="Max entries" value={limits.maxEntries} min={100} max={200000} step={500} onChange={(v) => setLimits({ maxEntries: Math.round(v) })} />
             <NumberField label="Max nesting depth" value={limits.maxNestingDepth} min={1} max={6} onChange={(v) => setLimits({ maxNestingDepth: Math.round(v) })} />
             <NumberField label="Max per-file size (MiB)" value={limits.maxEntryUncompressedBytes / 1048576} min={10} max={4096} onChange={(v) => setLimits({ maxEntryUncompressedBytes: Math.round(v * 1048576) })} />
-            <NumberField label="Max total uncompressed (MiB)" value={limits.maxTotalUncompressedBytes / 1048576} min={100} max={8192} step={100} onChange={(v) => setLimits({ maxTotalUncompressedBytes: Math.round(v * 1048576) })} />
+            <NumberField label="Max total uncompressed (MiB)" value={limits.maxTotalUncompressedBytes / 1048576} min={100} max={8192} step={1} onChange={(v) => setLimits({ maxTotalUncompressedBytes: Math.round(v * 1048576) })} />
             <NumberField label="Max compression ratio" value={limits.maxCompressionRatio} min={10} max={2000} step={10} onChange={(v) => setLimits({ maxCompressionRatio: Math.round(v) })} />
             <NumberField label="Max text file size (MiB)" value={limits.maxTextBytes / 1048576} min={4} max={512} onChange={(v) => setLimits({ maxTextBytes: Math.round(v * 1048576) })} />
           </div>
           <p className="hint mt-2">
-            The default archive cap is 64 MiB. SHA-256 duplicate detection also stops at 64 MiB, so raising the archive limit does not raise the hashing limit. Path traversal, absolute paths, decompression bombs, duplicate names and active content (HTML/SVG/script) are checked regardless of these numbers.
+            The default ZIP limit is 2 GB (2,048 MiB). Larger archives are read in sections. Duplicate detection by SHA-256 is available up to 64 MiB. Path traversal, absolute paths, decompression bombs, duplicate names and active content (HTML/SVG/script) are checked regardless of these numbers.
           </p>
         </section>
 
@@ -541,7 +541,7 @@ export function AboutView() {
         ]}
       />
       <p className="mt-2 text-[12px] text-[var(--text-3)]">
-        Font Awesome Free SVG icons by Fonticons, Inc. (CC BY 4.0). The rendering code is MIT licensed.
+        Font Awesome Free Solid by Fonticons, Inc. (SIL OFL 1.1). The app icon and select arrows use adapted Font Awesome artwork (CC BY 4.0).
       </p>
 
       <H>Fonts</H>

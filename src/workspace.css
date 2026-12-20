@@ -8,7 +8,6 @@
   position: relative;
   --rail-width: 64px;
   --list-width: clamp(309px, 26vw, 436px);
-  --pane-width: clamp(398px, 31.5vw, 530px);
   --desk-active: color-mix(in srgb, var(--brand-bright) 13%, var(--surface));
   --desk-fill: #f5f6f6;
   --line: #e6e9e9;
@@ -17,6 +16,9 @@
   --desk-fill: #202c33;
   --line: #303c43;
   --desk-active: #243d37;
+}
+[data-theme="dark"] .desk-chat[aria-current="true"] {
+  --text-3: #b9c4ca;
 }
 .desk-reader,
 .desk-panel,
@@ -27,36 +29,12 @@
   flex: none;
 }
 .desk-reader,
-.desk[data-mode="single"] .desk-panel {
-  flex: 1;
-}
 .desk-panel {
-  width: var(--pane-width);
-  max-width: 100%;
-  background: var(--surface);
-  border-left: 1px solid var(--line);
-}
-.desk[data-mode="single"] .desk-panel {
-  border: 0;
+  flex: 1;
 }
 .desk[data-mode="split"] {
   --rail-width: 56px;
   --list-width: clamp(276px, 30vw, 328px);
-}
-.desk[data-mode="split"] .desk-panel {
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: min(480px, calc(100% - var(--list-width) - var(--rail-width)));
-  box-shadow: -10px 0 32px #111b211e;
-  z-index: 31;
-}
-.desk-shade {
-  position: absolute;
-  inset: 0 0 0 calc(var(--rail-width) + var(--list-width));
-  background: #121a2330;
-  z-index: 30;
 }
 .desk-rail {
   width: var(--rail-width);
@@ -258,6 +236,7 @@
   filter: brightness(0.83);
 }
 .desk-row-text {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   flex: 1;
   display: grid;
@@ -267,6 +246,7 @@
 .desk-heading,
 .desk-source,
 .desk-stats {
+  min-width: 0;
   display: flex;
   gap: 6px;
   align-items: center;
@@ -294,7 +274,9 @@
   font-variant-numeric: tabular-nums;
 }
 .desk-heading time,
+.desk-source > span,
 .desk-stats span {
+  white-space: nowrap;
   flex: none;
 }
 .desk-stats {
@@ -392,35 +374,6 @@
 .desk:not([data-mode="single"]) .phone-reader .bubble {
   max-width: min(84%, 620px);
 }
-.desk:not([data-mode="single"]) .desk-panel > div > header {
-  background: var(--surface);
-}
-.desk:not([data-mode="single"]) .desk-panel > div > header > div:first-child {
-  padding: 10px 12px;
-}
-.desk:not([data-mode="single"]) .desk-panel [data-export-scroll] > div:first-child {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-}
-.desk:not([data-mode="single"]) .desk-panel [data-export-scroll] .lg\:sticky {
-  position: static;
-}
-.desk:not([data-mode="single"]) [data-export-scroll] .sm\:grid-cols-2 {
-  grid-template-columns: minmax(0, 1fr);
-}
-.desk:not([data-mode="single"]) [data-export-scroll] .card {
-  min-width: 0;
-  padding: 14px;
-}
-.desk:not([data-mode="single"]) .desk-panel [aria-label="Attachment views"] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.desk:not([data-mode="single"]) [data-gallery-scroll] .grid-cols-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.desk:not([data-mode="single"]) [data-results] > div {
-  padding: 12px;
-}
 .desk-panel .btn {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -435,6 +388,7 @@
 }
 .desk .sheet-in:has([data-people]) {
   border: 0;
+  height: min(92dvh, var(--view-height, 100dvh));
 }
 @media (min-width: 860px) {
   .desk .sheet-layer:has([data-people]) {
@@ -473,4 +427,32 @@
   .desk * {
     transition: none !important;
   }
+}
+
+.people-filter {
+  position: sticky;
+  top: -1rem;
+  z-index: 1;
+  background: var(--surface);
+  margin: -1rem -2px 12px;
+  padding: 14px 2px 9px;
+  border-bottom: 1px solid var(--line);
+}
+.people-filter .desk-query { margin: 0; }
+.people-filter p { margin: 9px 5px 0; color: var(--text-2); font-size: .8125rem; }
+.people-empty { text-align: center; padding: 2rem 0; color: var(--text-2); }
+[data-people] li:has([aria-pressed="true"]) { background: var(--desk-active); border-color: var(--brand); }
+[data-people] .chip { min-height: 40px; }
+[data-people] .input { background-color: var(--surface); }
+.sheet-in:has([data-people]) .thin-scroll { scroll-padding-top: 100px; }
+@media (max-width: 380px) {
+  [data-people] li { gap: 8px; padding-inline: 8px; }
+  [data-people] li > span[aria-hidden] { display: none; }
+  .people-filter .desk-query { gap: 8px; padding-right: 2px; }
+}
+@media (max-height: 480px) {
+  .sheet-in:has([data-people]) header { padding-block: 4px; }
+  .sheet-in:has([data-people]) header p { display: none; }
+  .people-filter { padding-block: 5px; }
+  .people-filter p { margin-top: 3px; }
 }

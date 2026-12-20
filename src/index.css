@@ -255,18 +255,29 @@ textarea {
   border: 0;
 }
 
-/* Font Awesome icons inherit colour and sit on the text baseline. */
-.svg-inline--fa {
-  display: inline-block;
-  flex: none;
-  height: 1em;
-  overflow: visible;
-  vertical-align: -0.125em;
+/* Font Awesome Free Solid, bundled locally with the app. */
+@font-face {
+  font-family: "FA Solid";
+  src: url("@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2") format("woff2");
+  font-weight: 900;
+  font-display: block;
 }
-.svg-inline--fa.fa-fw {
+.fa-glyph {
+  display: inline-block;
+  font: 900 1em/1 "FA Solid";
   width: 1.25em;
   text-align: center;
+  flex: none;
+  vertical-align: -0.075em;
+  pointer-events: none;
+  -webkit-font-smoothing: antialiased;
 }
+.fa-glyph::before {content: attr(data-symbol)}
+button:enabled, a[href], summary, select:enabled, [role="button"]:not([aria-disabled="true"]),
+[role="link"], [role="tab"]:not([aria-disabled="true"]), input:is([type="button"],[type="submit"],[type="checkbox"],[type="radio"],[type="range"],[type="file"]):enabled,
+label:has(input:is([type="checkbox"],[type="radio"],[type="file"]):enabled),
+input:enabled::file-selector-button { cursor: pointer }
+button:disabled, select:disabled, [aria-disabled="true"] { cursor: not-allowed }
 
 /* ------------------------------------------------------------- surfaces */
 .app-bg {
@@ -515,14 +526,14 @@ select.input,
   -webkit-appearance: none;
   padding-right: 42px;
   cursor: pointer;
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b6268' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAALVBMVEVMaXFbYmhbYWdbYWlaY2laYmhZYmhaYWhbYWdZYGdaYGZbYWdcYmlaY2ZbYmi0FIZzAAAADnRSTlMA/PtcVeRY41FKV1lQUj7jlsYAAAAJcEhZcwAACxMAAAsTAQCanBgAAAB2SURBVDiN7ZDJDoAgDEQHpCwu/f/PNVQJhEUunoxzIO28aRMK/HpNgdze8z1RkIKY9dpyq5gpBbhNRM5OyiOW2na48ldjdGyWkleWqRMzw0xWmpajNLsc2R5wJDDkwCZfl6c6SpIMD+dzYswhiScOeOfu+39LJ6kMBaQzX6HWAAAAAElFTkSuQmCC");
   background-repeat: no-repeat;
   background-position: right 14px center;
   background-size: 14px 14px;
 }
 [data-theme="dark"] select.input,
 [data-theme="dark"] .select {
-  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2392a1aa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAALVBMVEVMaXGRoKqSoKmSoKmToquSoaqQoqqSoKmQoKqSoaqQoaiSoqiSoauSoKmSoarhhRYAAAAADnRSTlMA/PtcVeRY41FXSlBSWa7VyjIAAAAJcEhZcwAACxMAAAsTAQCanBgAAAB2SURBVDiN7ZBLDoAgDEQHpICovf9xDVUC4SMbV8ZZkHbetAkFfr2mQG7r+Z4oSEHMem25VcyUAtwmImcn5R5LbTtc+asxOjZLySvL1ImZYSYrTctRml2ObA84Ehhy4JCvy1MdJUmGh/M5MeaQxBMHvHP3/b+lE6bdBaSLJZdbAAAAAElFTkSuQmCC");
 }
 select option {
   background: var(--surface);
@@ -781,11 +792,8 @@ button.date-chip:hover {
   100% { transform: translateX(320%); }
 }
 .spinner {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--brand) 25%, transparent);
-  border-top-color: var(--brand);
+  display: inline-flex;
+  color: inherit;
   animation: spin 720ms linear infinite;
 }
 @keyframes spin {
@@ -1081,3 +1089,18 @@ mark.hit {
   }
 }
 
+
+#route-progress {
+  position: fixed; inset: 0 0 auto; height: 4px; z-index: 100;
+  background: var(--brand-soft); pointer-events: none;
+  animation: show-progress 1ms var(--grace,120ms) both;
+}
+#route-progress::after {
+  content: ""; display: block; width: 32%; height: 100%;
+  background: var(--brand); animation: travel-progress 1s ease-in-out infinite;
+}
+@keyframes show-progress { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes travel-progress { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner, #route-progress::after { animation: none; }
+}

@@ -6,9 +6,9 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Release candidate 1.0.0-rc.1** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
+**Version 10.1.0** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
 
-The planned [GitHub Pages address](https://stackiid.github.io/whatsapp-export-reconstructor/) requires a separate publication decision. To use this version now, see [Quick start](#quick-start). The full release ZIP includes the [verification report](docs/reports/phase-10-release.md) and [visual comparison](docs/reports/phase-10-comparison.html).
+The planned [GitHub Pages address](https://stackiid.github.io/whatsapp-export-reconstructor/) requires a separate publication decision. To use this version now, see [Quick start](#quick-start). The full release ZIP includes the [verification report](docs/reports/phase-10.1-reader.md) and [visual comparison](docs/reports/phase-10.1-comparison.html).
 
 Use only invented examples in public issues. Never share a chat, private media, identifying filenames, real screenshots or browser traces. See [Contributing](CONTRIBUTING.md) and [Reporting sensitive issues](SECURITY.md).
 
@@ -25,7 +25,7 @@ Use only invented examples in public issues. Never share a chat, private media, 
 | Reconstruction | Multiline bodies, sender names, system events, group events with actors, attachment references |
 | Media | Photos, GIFs, stickers, voice notes, audio, video and documents. Automatic matching uses a path or a unique filename within the source. |
 | Missing media | Omitted, missing and ambiguous items have separate states. A file can remain linked even when its preview is unsupported. |
-| Workspace | One view on phones. Wider windows show a chat list, reader and optional search, media or export panel. |
+| Workspace | One view on phones. Wider windows show the list and navigation rail in Chat only. Search, Media and Export have their own pages. |
 | Reader | Jump by record number, date or mark. A sliding window of up to 96 messages keeps the top message in place as images load. |
 | Search | Search one or all open chats. Combine quoted phrases with sender, date, type, attachment filename and media status. Cancel counting, browse 50 results per page and return to the same match. |
 | Views | Automatic, Android, iPhone and Modern reading styles. System, Light and Dark themes are independent of the export format. |
@@ -35,7 +35,7 @@ Use only invented examples in public issues. Never share a chat, private media, 
 | Analytics | Open the first record of a day. Check the imported period, partial histories and uncertain dates. Every chart has a table alternative. |
 | Multi-archive | Mixed ZIP and TXT batches, SHA-256 duplicate detection up to 64 MiB when available, health reports, cancellation and retry |
 | Storage | Memory by default. Save one original source after confirmation. Opening a different chat leaves that copy unchanged. |
-| Limits | 64 MiB default ZIP size, 64 MiB per-entry uncompressed size, 256 MiB total uncompressed size, 32 MiB text file size |
+| Limits | 2 GiB default ZIP size, 64 MiB per-entry uncompressed size, 4 GiB total uncompressed size, 32 MiB text file size |
 
 ## Moving between conversations
 
@@ -107,9 +107,15 @@ Choose **Storage** from the home menu, or **Settings → View storage**, to insp
 
 **Source code** downloads a buildable snapshot from the same host on request. It contains the allowlisted source, license, lockfile, tests, workflows, public assets and build tools. The full phase ZIP also contains the project documentation, historical reports and comparison files. Keep the other files in the production directory alongside the inlined page so the source download works.
 
+### Large ZIP archives
+
+The initial ZIP limit is 2,147,483,648 bytes. Files above 64 MiB stay file-backed while the reader inspects their directory and entry headers. It reads transcripts and requested media as needed. Use standard single-disk ZIP32 archives with stored or DEFLATE entries. Large compressed ZIPs require browser support for raw DEFLATE streams. The directory can be up to 32 MiB. Password-protected and multi-volume files are unsupported.
+
+The per-file, transcript, count and expansion limits still apply. A large ZIP can include media that exceeds the per-file limit. Check the import review for skipped items. Large exports, optional storage and previews also depend on available memory and browser quota.
+
 ### Reading on a phone
 
-1. Open a chat at its newest record. Choose **Which participant are you?** or tap the title, then select **This is me** beside your name. Dismiss the prompt to keep everything on the left.
+1. Open a chat at its newest record. Choose **Which participant are you?** or tap the title. Search for your name, local label or phone digits, then choose **This is me**. If only a name appears in the export, search by name. Dismiss the prompt to keep everything on the left.
 2. Choose **Conversation options** in the top bar to change the style, theme or **View original text**. Automatic uses the device reading the file. These choices stay in this session. A style change never changes the export’s origin, date order or message text.
 3. Use **Jump → First message** for the beginning. Scroll up to see **Latest**. The reader remembers where you left off when you open search or the gallery. On returning to a chat, **Resume reading** takes you to the remembered record when one is available.
 4. Press and hold a message or choose **Message actions → Select for export**. Add messages with their selection controls. Copy the selected text with or without its source sender and time, or choose **Export selected**. Review personal details before sharing.
@@ -173,6 +179,8 @@ release.json       approved public addresses for the Pages build
 
 ## Documentation
 
+- [Phase 10.1 reader updates](docs/reports/phase-10.1-reader.md) and [screen comparison](docs/reports/phase-10.1-comparison.html)
+- [Phase 10 release](docs/reports/phase-10-release.md) and [screen comparison](docs/reports/phase-10-comparison.html)
 - [Phase 9 workspace](docs/reports/phase-09-workspace.md) and [screen comparison](docs/reports/phase-09-comparison.html)
 - [Phase 8 phone reader](docs/reports/phase-08-reader.md) and [screen comparison](docs/reports/phase-08-comparison.html)
 - [Phase 7 mobile website and first import](docs/reports/phase-07-import.md) and [screen comparison](docs/reports/phase-07-comparison.html)
@@ -204,7 +212,7 @@ Chat content stays in tab memory by default. The production browser test turns t
 
 ## Bundled assets
 
-The app bundles Figtree Variable and Noto Naskh Arabic under SIL OFL 1.1. Download checksums use `@noble/hashes` under MIT. Font Awesome Free solid SVG icons by Fonticons, Inc. use CC BY 4.0. The rendering code uses MIT. HTML and SVG exports and the fallback 404 page use system fonts. See [third-party notices](public/THIRD-PARTY-NOTICES.md) for the dependency inventory. After a dependency change, run `npm run notices`, review the result and run `npm run verify:notices`.
+The app bundles Figtree Variable and Noto Naskh Arabic under SIL OFL 1.1. Download checksums use `@noble/hashes` under MIT. Font Awesome Free Solid by Fonticons, Inc. is an embedded webfont under SIL OFL 1.1. The comments mark and dropdown chevrons are adapted Font Awesome PNGs under CC BY 4.0. HTML and SVG exports and the fallback 404 page use system fonts. See [third-party notices](public/THIRD-PARTY-NOTICES.md) for the dependency inventory. After a dependency change, run `npm run notices`, review the result and run `npm run verify:notices`.
 
 ## License
 

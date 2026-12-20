@@ -27,7 +27,7 @@ import { EMPTY_RULES, rulesActive, REDACTED_SOURCE, type RedactionRules } from "
 import { renderSvgPages } from "@/core/export/svg";
 import { downloadBlob } from "@/core/export/raster";
 import { IconAlert, IconArrowLeft, IconCheck, IconClose, IconDownload, IconDoc, IconLayers } from "@/components/icons";
-import { Callout, Divider, Progress, Segmented, Sheet, Switch } from "@/components/ui";
+import { Callout, Divider, Progress, Segmented, Sheet, Spinner, Switch } from "@/components/ui";
 
 function describeRules(r: RedactionRules, participantTotal: number): string[] {
   const out: string[] = [];
@@ -1045,7 +1045,7 @@ export default function ExportScreen() {
                   disabled={disabled}
                   onClick={() => void run("generate")}
                 >
-                  <IconDownload size={16} />{" "}
+                  {busy === "generate" ? <Spinner size={16} /> : <IconDownload size={16} />}{" "}
                   {busy === "generate"
                     ? "Generating…"
                     : format === "print"
@@ -1061,7 +1061,7 @@ export default function ExportScreen() {
                     disabled={disabled}
                     onClick={() => void run("preview")}
                   >
-                    <IconLayers size={16} /> {busy === "preview" ? "Rendering…" : "Preview layout"}
+                    {busy === "preview" ? <Spinner size={16} /> : <IconLayers size={16} />} {busy === "preview" ? "Rendering…" : "Preview layout"}
                   </button>
                 )}
                 {busy ? (

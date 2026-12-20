@@ -203,3 +203,10 @@ Before public release, repeat the import-to-export journey with real touch input
 - `tests/e2e/import-flow.spec.ts` returns to the reader with Back after offline import. The test waits for the chat route and rendered record count before one reload. The saved TXT must reopen without the loose JPEG.
 - `tests/e2e/export-review.spec.ts` checks the downloaded HTML for accidental release tags. `attachments.spec.ts` checks both failure modes for video preview and compares the original download.
 - `npm run build:pages` produces a strict public build. Compare it with `dist-subpath` following [Deployment](deployment.md). Keep root output stable until browser tests finish. Do not use a real conversation as a test fixture.
+
+## Version 10.1
+
+- The reader-polish browser suite imports a long synthetic title with 78 senders. It checks name and date bounds, the active chat rail, Search, Settings, Home, accessible participant filtering, local labels and reduced screen heights.
+- The reader-polish unit suite covers a virtual ZIP at the exact 2 GiB boundary and one byte over it, plus stored and compressed member checks. The release report also describes a separate file-backed browser run using a sparse ZIP.
+- When checking the loader, delay delivery immediately before the module in the single-file build. The opening status must be visible before the module arrives and disappear at the first application render. Slow down the CPU, import a chat and return Home. The progress bar must clear when each route paints. Never add a fixed delay to the operation itself.
+- For manual participant checks, import a synthetic group, scroll to the last member, then type part of a formatted number. Confirm the top match is visible above a phone keyboard. Select the participant, close the sheet and check that the correct messages align to the right.

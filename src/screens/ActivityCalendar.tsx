@@ -1,3 +1,4 @@
+import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { useMemo, useState } from "react";
 import type { CountRow } from "@/core/analytics";
 
@@ -51,7 +52,7 @@ export function ActivityCalendar({
               disabled={pos <= 0}
               onClick={() => setSelected(months[pos - 1])}
             >
-              ‹
+              <IconChevronLeft size={16} />
             </button>
             <select
               aria-label="Month with imported records"
@@ -72,7 +73,7 @@ export function ActivityCalendar({
               disabled={pos === months.length - 1}
               onClick={() => setSelected(months[pos + 1])}
             >
-              ›
+              <IconChevronRight size={16} />
             </button>
           </div>
           <p

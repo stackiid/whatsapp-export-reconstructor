@@ -1,4 +1,4 @@
-/* Public website and first import. Layout follows the available pane, including the rail. */
+/* Public website and first import. Layout follows the viewport. */
 .home {
   container: welcome / inline-size;
   overflow-wrap: anywhere;
@@ -41,10 +41,10 @@
   font-weight: 670;
   letter-spacing: -0.045em;
 }
-.home-logo svg,
-.home-local svg,
-.source-link svg,
-.home-pick svg {
+.home-logo .fa-glyph,
+.home-local .fa-glyph,
+.source-link .fa-glyph,
+.home-pick .fa-glyph {
   flex: none;
 }
 .home button,
@@ -184,7 +184,7 @@
   padding-block: 9px;
   overflow-wrap: anywhere;
 }
-.home-return svg {
+.home-return .fa-glyph {
   flex: none;
 }
 .home-note {
@@ -324,12 +324,11 @@
   display: none;
 }
 .home-faq summary::after {
-  content: "+";
-  font-size: 1.5rem;
-  line-height: 1;
+  content: "\2b";
+  font: 900 1.05rem/1 "FA Solid";
 }
 .home-faq details[open] summary::after {
-  content: "−";
+  content: "\f068";
 }
 .home-faq details[open] {
   padding-bottom: 18px;
@@ -404,9 +403,9 @@
     font-size: 1.125rem;
     gap: 6px;
   }
-  .home-logo svg {
+  .home-logo .fa-glyph {
+    font-size: 25px !important;
     width: 34px;
-    height: 34px;
   }
   .home-hero {
     grid-template-columns: 100%;
@@ -484,7 +483,8 @@
   .home-logo {
     font-size: 1rem;
   }
-  .home-logo svg {
+  .home-logo .fa-glyph {
+    font-size: 21px !important;
     width: 29px;
   }
   .home-local {
@@ -571,4 +571,56 @@
 }
 [data-intro] .btn {
   min-height: 44px;
+}
+
+/* The first viewport includes the header. Keep the guide in normal document flow. */
+.home-fold {
+  height: 100vh;
+  height: var(--view-height, 100dvh);
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.home-logo .fa-glyph { color: var(--brand); height: auto; }
+.home-fold .home-hero {
+  min-height: 0;
+  padding-block: clamp(16px, 4.4dvh, 60px);
+  grid-template-rows: minmax(0, 1fr);
+  overflow-y: auto;
+}
+.home-fold .home-copy { align-self: safe center; min-width: 0; }
+.home-fold .archive-art { height: 100%; min-height: 0; max-height: 640px; }
+.home-return button { max-width: 100%; }
+.storage-wait {
+  display: flex; gap: 8px; align-items: center; color: var(--text-2);
+  margin-top: 12px; animation: show-progress 1ms 150ms both;
+}
+@media (max-height: 800px) {
+  .home-fold .home-header { min-height: 72px; }
+  .home-fold .home-lead { margin-block: 16px 22px; }
+  .home-fold h1 { font-size: clamp(2.25rem, min(5.09cqw, 9dvh), 4.5rem); }
+}
+@container welcome (max-width: 740px) {
+  .home-fold .home-hero { grid-template-rows: auto minmax(0, 1fr); padding-block: clamp(18px,4dvh,38px) 12px; }
+  .home-fold h1 { font-size: clamp(2rem, min(10.4cqw, 5.9dvh), 3.5rem); }
+  .home-fold .home-header { min-height: 64px; }
+  .home-fold .home-return { margin-top: 12px; }
+  .home-fold .home-pick .btn { min-height: 52px; }
+  .home-fold .home-lead { margin-block: 14px 18px; }
+}
+@media (max-height: 645px) {
+  .home-fold .home-header { min-height: 56px; }
+  .home-fold .home-hero { padding-block: 12px; }
+  .home-fold .home-lead { font-size: 1rem; margin-block: 10px 14px; }
+  .home-fold .home-pick .btn { min-height: 46px; padding-block: 8px; }
+  .home-fold .home-return, .home-fold .home-local { margin-top: 8px; }
+  .home-fold h1 { font-size: clamp(1.875rem,min(8.5cqw,7.3dvh),3rem); }
+}
+@media (max-height: 500px) and (min-width: 520px) {
+  .home-fold .home-hero { grid-template-columns: 1.6fr 1fr; grid-template-rows: minmax(0,1fr); }
+  .home-fold h1 { font-size: clamp(1.5rem, 6.7dvh, 2rem); max-width: 18em; }
+  .home-fold .home-lead, .home-fold .drop-note { display: none; }
+  .home-fold .home-pick { margin-top: 12px; }
+  .home-fold .home-local, .home-fold .home-return { justify-content: flex-start; }
 }

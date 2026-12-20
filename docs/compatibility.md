@@ -64,10 +64,10 @@ Vocabulary used across the documentation:
 
 ## Archive size and hashing
 
-- Default ZIP limit is 64 MiB. A direct TXT has a separate 32 MiB limit. The per-file and total limits also apply to loose companions.
+- Default ZIP limit is 2 GiB. ZIPs above 64 MiB use file slices and require ordinary single-disk ZIP32, a directory up to 32 MiB and stored or DEFLATE entries. DEFLATE needs raw decompression streams. A direct TXT has a separate 32 MiB limit. The per-file and total limits also apply to loose companions.
 - The inventory allows up to 20,000 files and nesting depth 3. The compression ratio check remains 200 to 1 for entries above 1 MiB.
 - Default per-entry uncompressed limit: 64 MiB.
-- Default total uncompressed limit: 256 MiB.
+- Default total uncompressed limit is 4 GiB. Nested ZIP buffers have a separate combined 256 MiB limit.
 - Default conversation text limit: 32 MiB.
-- Whole-buffer SHA-256 hashing limit: 64 MiB. Files above this hashing limit are not hash-deduplicated. The default archive limit currently aligns with the hashing limit.
+- Whole-buffer SHA-256 hashing limit: 64 MiB. Files above this hashing limit are not hash-deduplicated.
 - These are conservative application limits, not a claim that every browser or mobile device can safely process an archive at the boundary. Browser memory and large-archive responsiveness remain **unverified** until real-device Playwright/manual measurements are recorded. Users who raise limits in Settings accept additional browser memory risk.

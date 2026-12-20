@@ -7,7 +7,7 @@
  */
 
 import { readEntry } from "./archive";
-import type JSZip from "jszip";
+import type { ArchiveContainer } from "./archive";
 import type { ArchiveEntry } from "./types";
 
 /** Some media engines never emit an error for a truncated MP4. Inspect only
@@ -71,7 +71,7 @@ export class ResourceRegistry {
     for (const [id, file] of files) this.loose.set(id, file);
   }
 
-  private zips = new Map<string, JSZip>();
+  private zips = new Map<string, ArchiveContainer>();
   private urls = new Map<string, CacheRecord>();
   private queue = new PreviewQueue();
   private previews = new Map<string, Preview>();
@@ -163,11 +163,11 @@ export class ResourceRegistry {
     return `${archiveId ?? ""}|${containerPath}`;
   }
 
-  registerContainer(containerPath: string, zip: JSZip, archiveId?: string): void {
+  registerContainer(containerPath: string, zip: ArchiveContainer, archiveId?: string): void {
     this.zips.set(ResourceRegistry.key(archiveId, containerPath), zip);
   }
 
-  private zipFor(entry: ArchiveEntry): JSZip | undefined {
+  private zipFor(entry: ArchiveEntry): ArchiveContainer | undefined {
     return this.zips.get(ResourceRegistry.key(entry.archiveId, entry.containerPath));
   }
 
@@ -201,7 +201,7 @@ export class ResourceRegistry {
     if (file) return file.slice(0, file.size, entry.mime ?? "application/octet-stream");
     const zip = this.zipFor(entry);
     if (!zip) return null;
-    // JSZip stores entries under the path relative to their own container.
+    // ArchiveContainer stores entries under the path relative to their own container.
     const relative = entry.containerPath ? entry.path.slice(entry.containerPath.length + 2) : entry.path;
     const resolved = zip.file(relative);
     if (!resolved) return null;

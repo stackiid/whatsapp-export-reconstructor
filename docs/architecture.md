@@ -64,7 +64,7 @@ Saved sources retain their original file. Applied review settings are stored in 
 
 ### Integrity and health
 
-`core/integrity.ts` provides whole-buffer SHA-256 over Web Crypto for files up to 64 MiB. Larger files are not hash-deduplicated. The default archive size limit is also 64 MiB. A hash identifies bytes; it
+`core/integrity.ts` provides whole-buffer SHA-256 over Web Crypto for files up to 64 MiB. Larger files are not hash-deduplicated. The default archive size limit is 2 GiB. Above 64 MiB, core/largeZip.ts reads the directory and local headers through Blob slices, streaming compressed members on demand. Full member reads verify declared size and CRC. Only the needed prefix is retained during media checks. A hash identifies bytes; it
 does not prove authorship, authenticity or admissibility. `core/health.ts` builds
 the Archive Health Report from inventory metadata and measured counts. Duplicate
 files are "probable": same uncompressed size and same CRC-32 from the ZIP

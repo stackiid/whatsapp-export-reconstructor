@@ -7,7 +7,7 @@ const os: any = (globalThis as any).process.getBuiltinModule("node:os");
 
 function dist(files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dist-"));
-  for (const [name, content] of Object.entries({ "assets/a.js": "", "icon.svg": "<svg/>", ...files })) {
+  for (const [name, content] of Object.entries({ "assets/a.js": "", "icon.png": "<svg/>", ...files })) {
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     fs.writeFileSync(path.join(dir, name), content);
   }
@@ -15,7 +15,7 @@ function dist(files: Record<string, string>): string {
 }
 
 const GOOD_INDEX = '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"></head><body><script type="module" src="./assets/a.js"></script></body></html>';
-const GOOD_MANIFEST = JSON.stringify({ start_url: "./", scope: "./", icons: [{ src: "./icon.svg" }] });
+const GOOD_MANIFEST = JSON.stringify({ start_url: "./", scope: "./", icons: [{ src: "./icon.png" }] });
 
 describe("verify-dist", () => {
   it("passes a clean build and reports size information", () => {
@@ -29,7 +29,7 @@ describe("verify-dist", () => {
   it("fails on missing local scripts, social images and manifest icons under a project base", () => {
     const d = dist({
       "index.html": GOOD_INDEX.replace("a.js", "absent.js?v=2").replace("</head>", '<meta property="og:image" content="./preview.png"></head>'),
-      "manifest.webmanifest": GOOD_MANIFEST.replace("icon.svg", "logo.svg"),
+      "manifest.webmanifest": GOOD_MANIFEST.replace("icon.png", "logo.svg"),
     });
     const result = scanDist(d, { expectBase: "/repo/" });
     expect(result.errors).toHaveLength(3);
@@ -65,7 +65,7 @@ describe("verify-dist", () => {
   it("flags another-origin loads, source maps, secrets and a root-absolute manifest", () => {
     const d = dist({
       "index.html": GOOD_INDEX.replace("<body>", '<body><script src="https://cdn.example.com/x.js"></script>'),
-      "manifest.webmanifest": JSON.stringify({ start_url: "/", scope: "./", icons: [{ src: "/icon.svg" }] }),
+      "manifest.webmanifest": JSON.stringify({ start_url: "/", scope: "./", icons: [{ src: "/icon.png" }] }),
       "assets/a.js.map": "{}",
       "assets/a.js": 'const k="ghp_' + "a".repeat(36) + '";',
     });
@@ -74,7 +74,7 @@ describe("verify-dist", () => {
     expect(text).toMatch(/source map shipped/);
     expect(text).toMatch(/GitHub token/);
     expect(text).toMatch(/start_url "\/"/);
-    expect(text).toMatch(/icon "\/icon.svg"/);
+    expect(text).toMatch(/icon "\/icon.png"/);
   });
 
   it("warns about unreplaced placeholders and missing 404 or manifest", () => {
@@ -95,7 +95,7 @@ describe("verify-dist", () => {
   it("the repository's own public files pass the subpath and placeholder rules", () => {
     const publicDir = path.join((globalThis as any).process.cwd(), "public");
     const d = dist({ "index.html": GOOD_INDEX });
-    for (const f of ["manifest.webmanifest", "404.html", "icon.svg"]) fs.copyFileSync(path.join(publicDir, f), path.join(d, f));
+    for (const f of ["manifest.webmanifest", "404.html", "icon.png"]) fs.copyFileSync(path.join(publicDir, f), path.join(d, f));
     const r = scanDist(d, { expectBase: "/export-reconstructor/" });
     expect(r.errors).toEqual([]);
   });

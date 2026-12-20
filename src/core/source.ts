@@ -3,11 +3,10 @@ import { MAX_HASH_BYTES, sha256OfBytes } from "./integrity";
 import { categoryFromExtension, detectSignature, isLikelySticker, mimeFromExtension, MIN_SNIFF_BYTES } from "./signatures";
 import type { ArchiveEntry, ArchiveIntegrity, ArchiveInventory, ResourceLimits } from "./types";
 
-export interface SourceRead {
-  bytes: Uint8Array;
-  integrity: ArchiveIntegrity;
-  text: boolean;
-}
+export type SourceRead = { integrity: ArchiveIntegrity } & (
+  | { bytes: Uint8Array; text: boolean }
+  | { bytes: undefined; text: false }
+);
 
 export function validateSource(file: File, companions: File[], limits: ResourceLimits): boolean {
   if (file.size === 0) throw new ArchiveError("empty-conversation", "The selected file contains zero bytes.");
@@ -36,6 +35,13 @@ export async function readSource(
 ): Promise<SourceRead> {
   const text = validateSource(file, companions, limits);
   check();
+  // Leave large ZIPs file-backed. A 2 GiB buffer would exhaust many phones
+  // before the first entry was checked. Loose transcripts still need decoding.
+  if (!text && file.size > MAX_HASH_BYTES) {
+    return { text: false, bytes: undefined, integrity: known ?? {
+      unavailableReason: "Above the separate 64 MiB SHA-256 limit. Duplicate detection is unavailable.",
+    } };
+  }
   const chunkSize = 1024 * 1024;
   const bytes = file.size <= chunkSize ? new Uint8Array(await file.arrayBuffer()) : new Uint8Array(file.size);
   for (let offset = 0; file.size > chunkSize && offset < file.size; offset += chunkSize) {

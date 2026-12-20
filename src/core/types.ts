@@ -114,11 +114,11 @@ export interface ResourceLimits {
 }
 
 export const DEFAULT_LIMITS: ResourceLimits = {
-  maxArchiveBytes: 64 * 1024 * 1024,
+  maxArchiveBytes: 2 * 1024 ** 3,
   maxEntries: 20_000,
   maxNestingDepth: 3,
   maxEntryUncompressedBytes: 64 * 1024 * 1024,
-  maxTotalUncompressedBytes: 256 * 1024 * 1024,
+  maxTotalUncompressedBytes: 4 * 1024 ** 3,
   maxCompressionRatio: 200,
   maxTextBytes: 32 * 1024 * 1024,
 };

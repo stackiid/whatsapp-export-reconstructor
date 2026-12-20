@@ -7,6 +7,11 @@
  */
 
 import JSZip from "jszip";
+import { FileMember, FileZip } from "./largeZip";
+import { MAX_HASH_BYTES } from "./integrity";
+
+export type ArchiveContainer = JSZip | FileZip;
+type Member = JSZip.JSZipObject | FileMember;
 import {
   DEFAULT_LIMITS,
   type ArchiveEntry,
@@ -55,7 +60,8 @@ interface JSZipObjectWithInternal {
   internalStream?: (type: "uint8array") => JSZipStreamLike<Uint8Array>;
 }
 
-function internalSizes(entry: JSZip.JSZipObject): { compressed?: number; uncompressed?: number; crc32?: number } {
+function internalSizes(entry: Member): { compressed?: number; uncompressed?: number; crc32?: number } {
+  if (entry instanceof FileMember) return entry.sizes;
   const internal = entry as unknown as JSZipObjectWithInternal;
   return {
     compressed: internal._data?.compressedSize,
@@ -95,12 +101,20 @@ export function extensionOf(name: string): string {
  * Never accept a stream that exceeds its reservation or the caller's smaller cap.
  * Header reads stop at the first usable prefix and never accumulate a whole file. */
 export function readEntry(
-  entry: JSZip.JSZipObject, limit: number, options: {
+  entry: Member, limit: number, options: {
     shouldCancel?: () => boolean;
     signal?: AbortSignal;
     prefix?: number;
   } = {},
 ): Promise<Uint8Array> {
+  if (entry instanceof FileMember) {
+    return entry.extract(limit, options.prefix, () => {
+      if (options.signal?.aborted || options.shouldCancel?.()) throw new ArchiveError("cancelled", "Import cancelled.");
+    }).catch(error => {
+      if (error instanceof ArchiveError) throw error;
+      throw new ArchiveError("corrupt-archive", error instanceof Error ? error.message : "Could not read ZIP member.");
+    });
+  }
   return new Promise((resolve, reject) => {
     const stream = (entry as unknown as JSZipObjectWithInternal).internalStream?.("uint8array");
     if (!stream) return reject(new ArchiveError("corrupt-archive", "Could not read the selected file."));
@@ -136,7 +150,7 @@ export function readEntry(
   });
 }
 
-export async function sniffHeader(zip: JSZip, path: string, want = MIN_SNIFF_BYTES, options: InspectOptions = {}): Promise<Uint8Array | null> {
+export async function sniffHeader(zip: ArchiveContainer, path: string, want = MIN_SNIFF_BYTES, options: InspectOptions = {}): Promise<Uint8Array | null> {
   const entry = zip.file(path);
   if (!entry) return null;
   const size = internalSizes(entry).uncompressed ?? DEFAULT_LIMITS.maxEntryUncompressedBytes;
@@ -178,7 +192,7 @@ export interface InspectOptions {
 export interface InspectResult {
   inventory: ArchiveInventory;
   /** zip instances keyed by container path ("" = the archive the user picked). */
-  zips: Map<string, JSZip>;
+  zips: Map<string, ArchiveContainer>;
 }
 
 /**
@@ -203,9 +217,9 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
     );
   }
 
-  let root: JSZip;
+  let root: ArchiveContainer;
   try {
-    root = await JSZip.loadAsync(options.bytes ?? file, { checkCRC32: false });
+    root = file.size > MAX_HASH_BYTES ? await FileZip.open(file) : await JSZip.loadAsync(options.bytes ?? file, { checkCRC32: false });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (/password|encrypted/i.test(message)) {
@@ -214,15 +228,18 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
     throw new ArchiveError("corrupt-archive", `The ZIP central directory could not be read: ${message}`);
   }
 
-  const zips = new Map<string, JSZip>([["", root]]);
+  const zips = new Map<string, ArchiveContainer>([["", root]]);
   const entries: ArchiveEntry[] = [];
   const nested: ArchiveInventory["nestedArchives"] = [];
   const violations: string[] = [];
   const globalFlags = new Set<EntryFlag>();
   let totalUncompressed = 0;
+  // Nested JSZip containers retain their bytes. They must not consume the
+  // whole streamed media budget, even when the top-level ZIP is large.
+  let nestedBytes = 0;
   let maxDepth = 0;
 
-  const queue: { zip: JSZip; containerPath: string; depth: number }[] = [
+  const queue: { zip: ArchiveContainer; containerPath: string; depth: number }[] = [
     { zip: root, containerPath: "", depth: 0 },
   ];
 
@@ -234,7 +251,7 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
     const { zip, containerPath, depth } = queue.shift()!;
     maxDepth = Math.max(maxDepth, depth);
 
-    const pending: JSZip.JSZipObject[] = [];
+    const pending: Member[] = [];
     zip.forEach((_relativePath, entry) => {
       if (entry.dir) return;
       pending.push(entry);
@@ -409,6 +426,11 @@ export async function inspectArchive(file: File, options: InspectOptions = {}): 
           continue;
         }
         try {
+          if (nestedBytes + (uncompressed ?? 0) > 256 * 1024 ** 2) {
+            violations.push("Nested ZIPs exceeded the combined 256 MiB memory budget.");
+            continue;
+          }
+          nestedBytes += uncompressed ?? 0;
           const bytes = await readEntry(entry, uncompressed ?? 0, options);
           if (bytes) {
             const inner = await JSZip.loadAsync(bytes);

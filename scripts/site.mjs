@@ -57,6 +57,16 @@ export function writeSite(dir, config) {
   const read = (name) => readFileSync(join(dir, name), "utf8");
   const put = (name, text) => writeFileSync(join(dir, name), text);
   put("404.html", read("404.html").replace('href="./"', 'href="' + config.base + '#/"'));
+  // Vite puts the large inlined module in the head. Stream the small boot
+  // status first so it can paint while the offline application arrives.
+  const document = read("index.html");
+  const moduleIndex = document.indexOf('<script type="module"');
+  const endHead = document.lastIndexOf("</head>");
+  const endBody = document.lastIndexOf("</body>");
+  if (moduleIndex >= 0 && moduleIndex < endHead && endBody > endHead && document.includes('id="boot"')) {
+    put("index.html", document.slice(0, moduleIndex) + document.slice(endHead, endBody) +
+      document.slice(moduleIndex, endHead) + document.slice(endBody));
+  }
   if (!config.address) {
     rmSync(join(dir, "sitemap.xml"), { force: true });
     return;

@@ -1,3 +1,4 @@
+import { participantMatches } from "@/core/participants";
 import { ReaderPreferences } from "@/components/ReaderPreferences";
 import { grouped, resolveStyle } from "@/core/reader";
 import {
@@ -12,7 +13,7 @@ import {
 } from "@/components/icons";
 import { OriginalLines } from "@/components/TranscriptReview";
 import { CompanionPicker } from "@/components/SourceControls";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useActiveDoc, useActiveIndex, useApp } from "@/store";
 import { formatDayLabel } from "@/core/search";
@@ -29,6 +30,7 @@ import {
   IconMedia,
   IconInfo,
   IconSearch,
+  IconUser,
   IconUsers,
 } from "@/components/icons";
 import { Callout, Divider, KeyValue, Sheet } from "@/components/ui";
@@ -39,19 +41,20 @@ import { ActivityCalendar } from "./ActivityCalendar";
 
 export default function Conversation() {
   const id = useApp((s) => s.activeConversationId);
-  const context=useApp(s=>s.searchView.inContext);
-  return <Reader key={id+String(context)} />;
+  const context = useApp((s) => s.searchView.inContext);
+  return <Reader key={id + String(context)} />;
 }
 
 function Reader() {
   const doc = useActiveDoc();
+  const darkSurface = useApp((s) => s.theme === "dark");
   const entriesById = useApp((s) => s.entriesById);
   const meId = useApp((s) => s.meId);
   const setMe = useApp((s) => s.setMe);
   const heldMarks = useApp((s) => s.heldMarks);
   const setScreen = useApp((s) => s.setScreen);
   const search = useApp((s) => s.searchView);
-  const reading=useApp(s=>s.screen==="conversation");
+  const reading = useApp((s) => s.screen === "conversation");
   const openMatch = useApp((s) => s.openMatch);
   const index = useActiveIndex();
   const style = useApp((s) =>
@@ -94,6 +97,18 @@ function Reader() {
   const [infoSheet, setInfoSheet] = useState(false);
   const [peopleSheet, setPeopleSheet] = useState(false);
   const labels = useApp((s) => s.localLabels);
+  const [personQuery, setPersonQuery] = useState("");
+  const peopleInput = useRef<HTMLInputElement>(null);
+  const matches = useMemo(() => {
+    if (!peopleSheet || !doc) return [];
+    const match = participantMatches(personQuery);
+    return doc.participants.filter((person) => match(person.displayName, labels[person.id]));
+  }, [peopleSheet, doc, labels, personQuery]);
+  const filterPeople = (value: string) => {
+    setPersonQuery(value);
+    const scroller = peopleInput.current?.closest(".thin-scroll");
+    if (scroller) scroller.scrollTop = 0;
+  };
   const setLocalLabel = useApp((s) => s.setLocalLabel);
   const meDismissed = useApp((s) => s.keepLeft);
   const [actionsFor, setActionsFor] = useState<ChatMessage | null>(null);
@@ -211,17 +226,15 @@ function Reader() {
             >
               {style === "iphone" ? <IconChevronLeft size={20} /> : <IconArrowLeft size={20} />}
             </button>
-            <button
-              type="button"
-              className="phone-identity"
-              
-              onClick={() => setPeopleSheet(true)}
-            >
-              <span className="sr-only">Conversation details and participants</span><span className="phone-avatar" aria-hidden="true">
+            <button type="button" className="phone-identity" onClick={() => setPeopleSheet(true)}>
+              <span className="sr-only">Conversation details and participants</span>
+              <span className="phone-avatar" aria-hidden="true">
                 {doc.kind === "group" ? <IconUsers size={20} /> : Array.from(doc.title)[0]?.toUpperCase()}
               </span>
               <span className="min-w-0">
-                <bdi className="block truncate font-semibold">{doc.title}</bdi>
+                <bdi title={doc.title} className="block truncate font-semibold">
+                  {doc.title}
+                </bdi>
                 <small className="block truncate">
                   {doc.kind === "group"
                     ? doc.participants.length + " participants"
@@ -232,7 +245,12 @@ function Reader() {
             <button type="button" aria-label="Open analytics" onClick={() => setScreen("analytics")}>
               <IconChart size={16} />
             </button>
-            <button type="button" aria-label="Open media gallery" onClick={() => setScreen("gallery")}>
+            <button
+              type="button"
+              data-open-tool="gallery"
+              aria-label="Open media gallery"
+              onClick={() => setScreen("gallery")}
+            >
               <IconMedia size={20} />
             </button>
             <button
@@ -270,7 +288,6 @@ function Reader() {
         <div className="identity-prompt" role="status">
           <button
             type="button"
-            
             onClick={() => {
               setResumeDismissed(doc.id);
               jumpTo(resumeId!);
@@ -329,7 +346,11 @@ function Reader() {
 
       {currentDay ? (
         <div className="sticky-day">
-          <button type="button" onClick={() => setDaySheet(true)} aria-label={`Jump to another date · ${formatDayLabel(currentDay)}`}>
+          <button
+            type="button"
+            onClick={() => setDaySheet(true)}
+            aria-label={`Jump to another date · ${formatDayLabel(currentDay)}`}
+          >
             {formatDayLabel(currentDay)}
           </button>
         </div>
@@ -411,7 +432,7 @@ function Reader() {
                   }}
                   showSender={Boolean(showSender)}
                   localLabel={message.senderId ? labels[message.senderId]?.trim() : undefined}
-                  accent={accentFor(message.senderId, doc.participants)}
+                  accent={accentFor(message.senderId, doc.participants, darkSurface)}
                   entriesById={entriesById}
                   flash={flashMessageId === message.id}
                   selectMode={selectMode}
@@ -449,7 +470,13 @@ function Reader() {
       </div>
 
       <div className="reader-tools" role="group" aria-label="Conversation controls">
-        <button type="button" aria-label="Search this conversation" aria-keyshortcuts="Control+Shift+f Meta+Shift+f" onClick={() => setScreen("search")}>
+        <button
+          type="button"
+          data-open-tool="search"
+          aria-label="Search this conversation"
+          aria-keyshortcuts="Control+Shift+f Meta+Shift+f"
+          onClick={() => setScreen("search")}
+        >
           <IconSearch size={20} />
           Search
         </button>
@@ -480,7 +507,12 @@ function Reader() {
             </span>
           ) : null}
         </button>
-        <button type="button" aria-label="Export conversation" onClick={() => setScreen("export")}>
+        <button
+          type="button"
+          data-open-tool="export"
+          aria-label="Export conversation"
+          onClick={() => setScreen("export")}
+        >
           <IconDoc size={20} />
           Export
         </button>
@@ -505,7 +537,15 @@ function Reader() {
       <Sheet open={menu} onClose={() => setMenu(false)} title="Conversation options">
         <div className="reader-options">
           <ReaderPreferences />
-          <button type="button" onClick={()=>{setMenu(false);window.dispatchEvent(new Event("reader-shortcuts"))}}>Keyboard shortcuts</button>
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(false);
+              window.dispatchEvent(new Event("reader-shortcuts"));
+            }}
+          >
+            Keyboard shortcuts
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -755,12 +795,63 @@ function Reader() {
       {/* ------------------------------------------------------- participants */}
       <Sheet
         open={peopleSheet}
-        onClose={() => setPeopleSheet(false)}
+        onClose={() => {
+          setPeopleSheet(false);
+          setPersonQuery("");
+        }}
         title="Participants"
-        description="Names come from the export. Optional labels stay in this tab and appear only in this chat."
+        description="Search by name or number. Labels stay in this tab."
       >
+        {doc.participants.length > 0 && (
+          <div className="people-filter">
+            <div className="desk-query">
+              <IconSearch size={16} />
+              <input
+                type="search"
+                aria-label="Search participants"
+                placeholder="Name or phone number"
+                autoComplete="off"
+                spellCheck={false}
+                dir="auto"
+                ref={peopleInput}
+                data-initial-focus=""
+                value={personQuery}
+                onChange={(event) => filterPeople(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && personQuery) {
+                    event.stopPropagation();
+                    event.preventDefault();
+                    filterPeople("");
+                  }
+                }}
+              />
+              {personQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear participant search"
+                  onClick={() => {
+                    filterPeople("");
+                    peopleInput.current?.focus();
+                  }}
+                >
+                  <IconClose size={16} />
+                </button>
+              )}
+            </div>
+            <p role="status" aria-live="polite">
+              {personQuery.trim() ? matches.length + " of " : ""}
+              {doc.participants.length} participants
+            </p>
+          </div>
+        )}
         <ul className="space-y-2" data-people="">
-          {doc.participants.map((participant) => (
+          {doc.participants.length > 0 && matches.length === 0 && (
+            <li className="people-empty">
+              <strong>No matching participants</strong>
+              <p>Try part of a name or the last few digits.</p>
+            </li>
+          )}
+          {matches.map((participant) => (
             <li
               key={participant.id}
               className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border border-[var(--line)] px-3 py-2.5"
@@ -770,13 +861,19 @@ function Reader() {
                 style={{ background: accentFor(participant.id, doc.participants) }}
                 aria-hidden="true"
               >
-                {participant.displayName.slice(0, 2).toUpperCase()}
+                {/[0-9]/.test(participant.displayName[0] || "") || participant.displayName.startsWith("+") ? (
+                  <IconUser size={16} />
+                ) : (
+                  Array.from(participant.displayName).slice(0, 2).join("").toUpperCase()
+                )}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold">{participant.displayName}</span>
+                <bdi className="block text-[14px] font-semibold [overflow-wrap:anywhere]">
+                  {participant.displayName}
+                </bdi>
                 <span className="block text-[12px] tabular-nums text-[var(--text-3)]">
-                  {participant.messageCount.toLocaleString()} messages · first seen at record #
-                  {(participant.firstSeenSequence ?? 0) + 1}
+                  {participant.messageCount.toLocaleString()} {participant.messageCount === 1 ? "message" : "messages"}{" "}
+                  · first seen at record #{(participant.firstSeenSequence ?? 0) + 1}
                 </span>
               </span>
               <button

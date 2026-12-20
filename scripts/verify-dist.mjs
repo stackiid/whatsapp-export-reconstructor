@@ -144,7 +144,7 @@ export function scanDist(dist, options = {}) {
       "index.html",
       "app-source.zip",
       "manifest.webmanifest",
-      "icon.svg",
+      "icon.png",
       "robots.txt",
       "social-preview.png",
       "social-preview.svg",
@@ -188,7 +188,7 @@ export function scanDist(dist, options = {}) {
         app.id !== "./" ||
         app.scope !== "./" ||
         app.start_url !== "./" ||
-        !app.icons?.some((icon) => icon.src === "./icon.svg")
+        !app.icons?.some((icon) => icon.src === "./icon.png")
       )
         errors.push("Unexpected manifest scope, identity or app icon.");
     }
@@ -199,7 +199,7 @@ export function scanDist(dist, options = {}) {
       "social-preview.png",
       "social-preview.svg",
       "manifest.webmanifest",
-      "icon.svg",
+      "icon.png",
     ]) {
       if (
         found.has(filename) &&

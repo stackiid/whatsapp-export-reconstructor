@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 10.1.0 · 19 December 2026
+
+### Reader and import improvements
+
+- Show the chat rail and list only in Chat. Restore focus to the tool that opened Search, Media or Export. Keep Settings accessible from the conversation library.
+- Keep the header and Home hero in one dynamic viewport. Preserve import, resume, guide and storage controls.
+- Reserve space for dates in chat rows and shorten long titles and filenames with an ellipsis.
+- Find a participant using a name, local label or formatted phone digits. The filter stays visible as the list scrolls.
+- Use a local Font Awesome Free Solid webfont for controls and improve dark-mode sender and date contrast.
+- Tie startup, screen changes and work indicators to loading, rendering and task state. Use hand cursors for available actions.
+- Open standard ZIPs up to 2 GiB by default. Read large archives by file range and verify full member lengths and CRC. Retain per-file, text, nesting, traversal and expansion safeguards.
+
 ## 1.0.0-rc.1 · 16 December 2026
 
 ### Phase 10 · GitHub Pages release candidate

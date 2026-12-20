@@ -1,128 +1,72 @@
-import { config } from "@fortawesome/fontawesome-svg-core";
-import "@fortawesome/fontawesome-svg-core/styles.css";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faBookmark, faEllipsis, faEllipsisVertical, faCopy, faBan,
-  faEye, faEyeSlash, faKeyboard, faFolderOpen, faArrowLeft,
-  faArrowRight,
-  faArrowUpFromBracket,
-  faBars,
-  faBoxArchive,
-  faCalendarDays,
-  faChartSimple,
-  faCheck,
-  faChevronDown,
-  faChevronLeft,
-  faChevronRight,
-  faCircleInfo,
-  faCode,
-  faComments,
-  faDownload,
-  faFileCircleExclamation,
-  faFileLines,
-  faFilter,
-  faGear,
-  faImage,
-  faLayerGroup,
-  faLink,
-  faLock,
-  faMagnifyingGlass,
-  faMagnifyingGlassMinus,
-  faMagnifyingGlassPlus,
-  faMessage,
-  faMicrophone,
-  faMoon,
-  faNoteSticky,
-  faPhotoFilm,
-  faPlay,
-  faRotate,
-  faShieldHalved,
-  faSun,
-  faTableCellsLarge,
-  faTrashCan,
-  faTriangleExclamation,
-  faUsers,
-  faVideo,
-  faWandMagicSparkles,
-  faXmark,
-} from "@fortawesome/free-solid-svg-icons";
-import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-
-/**
- * Interface icons: Font Awesome Free (solid family), bundled from npm.
- *
- * - One family and one sizing rule: `size` is the nominal pixel box, glyphs
- *   render at ~0.88 of it inside a fixed-width frame so columns of icons align.
- * - Icons are decorative (aria-hidden). Any icon-only control must carry its
- *   own aria-label; the icons never provide the accessible name.
- * - Font Awesome's stylesheet is imported here and auto-injection is turned
- *   off, so nothing is written to the page at runtime and no request is made.
- * - Every export name is unchanged from the previous inline-SVG set, so
- *   screens keep importing `IconX` and passing `size` / `className`.
- */
-config.autoAddCss = false;
-
+/** Font Awesome Free 6.7.2 Solid. The local webfont is embedded in the offline build.
+ * Keep decorative glyphs out of accessible names, copied text and search results. */
 interface IconProps {
   size?: number;
   className?: string;
 }
-
-function make(icon: IconDefinition) {
-  return function FaIcon({ size = 20, className }: IconProps) {
-    return <FontAwesomeIcon icon={icon} fixedWidth className={className} style={{ fontSize: size * 0.88 }} aria-hidden="true" focusable="false" />;
+function make(symbol: string, name: string) {
+  return function FaIcon({ size = 20, className = "" }: IconProps) {
+    return (
+      <i
+        aria-hidden="true"
+        className={"fa-glyph fa-" + name + " " + className}
+        data-symbol={symbol}
+        style={{ fontSize: size * 0.88 }}
+      />
+    );
   };
 }
 
-export const IconUpload = make(faArrowUpFromBracket);
-export const IconArchive = make(faBoxArchive);
-export const IconChat = make(faMessage);
-export const IconChats = make(faComments);
-export const IconSearch = make(faMagnifyingGlass);
-export const IconImage = make(faImage);
-export const IconVideo = make(faVideo);
-export const IconAudio = make(faMicrophone);
-export const IconDoc = make(faFileLines);
-export const IconSticker = make(faNoteSticky);
-export const IconUsers = make(faUsers);
-export const IconGear = make(faGear);
-export const IconDownload = make(faDownload);
-export const IconClose = make(faXmark);
-export const IconCheck = make(faCheck);
-export const IconAlert = make(faTriangleExclamation);
-export const IconInfo = make(faCircleInfo);
-export const IconChevronLeft = make(faChevronLeft);
-export const IconChevronRight = make(faChevronRight);
-export const IconChevronDown = make(faChevronDown);
-export const IconSun = make(faSun);
-export const IconMoon = make(faMoon);
-export const IconTrash = make(faTrashCan);
-export const IconGrid = make(faTableCellsLarge);
-export const IconMedia = make(faPhotoFilm);
-export const IconFilter = make(faFilter);
-export const IconCalendar = make(faCalendarDays);
-export const IconShield = make(faShieldHalved);
-export const IconLock = make(faLock);
-export const IconCode = make(faCode);
-export const IconPlay = make(faPlay);
-export const IconRefresh = make(faRotate);
-export const IconLayers = make(faLayerGroup);
-export const IconZoomIn = make(faMagnifyingGlassPlus);
-export const IconZoomOut = make(faMagnifyingGlassMinus);
-export const IconLink = make(faLink);
-export const IconSpark = make(faWandMagicSparkles);
-export const IconMenu = make(faBars);
-export const IconArrowLeft = make(faArrowLeft);
-export const IconArrowRight = make(faArrowRight);
-export const IconFileWarning = make(faFileCircleExclamation);
-export const IconChart = make(faChartSimple);
-
-export const IconBookmark = make(faBookmark);
-export const IconMore = make(faEllipsis);
-export const IconOverflow = make(faEllipsisVertical);
-export const IconCopy = make(faCopy);
-export const IconBan = make(faBan);
-
-export const IconEye = make(faEye);
-export const IconEyeSlash = make(faEyeSlash);
-export const IconKeyboard = make(faKeyboard);
-export const IconFolder = make(faFolderOpen);
+export const IconUpload = make("\ue09a", "arrow-up-from-bracket");
+export const IconArchive = make("\uf187", "box-archive");
+export const IconChat = make("\uf27a", "message");
+export const IconChats = make("\uf086", "comments");
+export const IconSearch = make("\uf002", "magnifying-glass");
+export const IconImage = make("\uf03e", "image");
+export const IconVideo = make("\uf03d", "video");
+export const IconAudio = make("\uf130", "microphone");
+export const IconDoc = make("\uf15c", "file-lines");
+export const IconSticker = make("\uf249", "note-sticky");
+export const IconUsers = make("\uf0c0", "users");
+export const IconGear = make("\uf013", "gear");
+export const IconDownload = make("\uf019", "download");
+export const IconClose = make("\uf00d", "xmark");
+export const IconCheck = make("\uf00c", "check");
+export const IconAlert = make("\uf071", "triangle-exclamation");
+export const IconInfo = make("\uf05a", "circle-info");
+export const IconChevronLeft = make("\uf053", "chevron-left");
+export const IconChevronRight = make("\uf054", "chevron-right");
+export const IconChevronDown = make("\uf078", "chevron-down");
+export const IconSun = make("\uf185", "sun");
+export const IconMoon = make("\uf186", "moon");
+export const IconTrash = make("\uf2ed", "trash-can");
+export const IconGrid = make("\uf009", "table-cells-large");
+export const IconMedia = make("\uf87c", "photo-film");
+export const IconFilter = make("\uf0b0", "filter");
+export const IconCalendar = make("\uf073", "calendar-days");
+export const IconShield = make("\uf3ed", "shield-halved");
+export const IconLock = make("\uf023", "lock");
+export const IconCode = make("\uf121", "code");
+export const IconPlay = make("\uf04b", "play");
+export const IconRefresh = make("\uf2f1", "rotate");
+export const IconLayers = make("\uf5fd", "layer-group");
+export const IconZoomIn = make("\uf00e", "magnifying-glass-plus");
+export const IconZoomOut = make("\uf010", "magnifying-glass-minus");
+export const IconLink = make("\uf0c1", "link");
+export const IconSpark = make("\ue2ca", "wand-magic-sparkles");
+export const IconMenu = make("\uf0c9", "bars");
+export const IconArrowLeft = make("\uf060", "arrow-left");
+export const IconArrowRight = make("\uf061", "arrow-right");
+export const IconFileWarning = make("\ue4eb", "file-circle-exclamation");
+export const IconChart = make("\ue473", "chart-simple");
+export const IconBookmark = make("\uf02e", "bookmark");
+export const IconMore = make("\uf141", "ellipsis");
+export const IconOverflow = make("\uf142", "ellipsis-vertical");
+export const IconCopy = make("\uf0c5", "copy");
+export const IconBan = make("\uf05e", "ban");
+export const IconEye = make("\uf06e", "eye");
+export const IconEyeSlash = make("\uf070", "eye-slash");
+export const IconKeyboard = make("\uf11c", "keyboard");
+export const IconFolder = make("\uf07c", "folder-open");
+export const IconSpinner = make("\uf110", "spinner");
+export const IconUser = make("\uf007", "user");

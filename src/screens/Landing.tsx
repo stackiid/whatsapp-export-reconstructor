@@ -3,8 +3,9 @@ import { useApp } from "@/store";
 import { formatBytes } from "@/core/archive";
 import { DeleteSavedCopy } from "@/components/SourceControls";
 import ArchiveArt from "@/components/ArchiveArt";
-import { Reveal, Sheet } from "@/components/ui";
+import { Reveal, Sheet, Spinner } from "@/components/ui";
 import {
+  IconChats,
   IconArchive,
   IconArrowRight,
   IconCode,
@@ -38,19 +39,7 @@ type Platform = keyof typeof routes;
 function Logo() {
   return (
     <span className="home-logo">
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 44 44"
-        width="42"
-        height="42"
-        fill="none"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      >
-        <path fill="#07594b" stroke="#07594b" d="M14 23q0-9 9-9h8q10 0 10 10v2q0 7-5 9v6l-8-5h-5q-9 0-9-9Z" />
-        <path fill="#25d366" stroke="#104438" d="M3 14Q3 4 13 4h10q10 0 10 10v3q0 10-10 10h-8l-8 6v-8Q3 22 3 17Z" />
-        <path d="M11 13h14m-14 6h9" stroke="#104438" strokeLinecap="round" />
-      </svg>
+      <IconChats size={32} />
       <span>Chat Reconstructor</span>
     </span>
   );
@@ -172,46 +161,49 @@ export default function Landing() {
           event.currentTarget.value = "";
         }}
       />
-      <header className="home-header home-frame safe-top">
-        <Logo />
-        <nav className="desk-links" aria-label="Website">
-          {links}
-        </nav>
-        <div className="home-actions">
-          <button
-            className="icon-btn"
-            type="button"
-            aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-          >
-            {theme === "light" ? <IconMoon size={20} /> : <IconSun size={20} />}
-          </button>
-          <SourceLink />
-          <button
-            ref={menu}
-            className="icon-btn menu-icon"
-            aria-label="Open menu"
-            aria-expanded={open}
-            onClick={() => setOpen(true)}
-          >
-            <IconMenu />
-          </button>
-        </div>
-      </header>
-      <Sheet title="Menu" open={open} onClose={reset} size="sm">
-        <nav className="home-menu" aria-label="Website">
-          {links}
-          <SourceLink />
-          <button onClick={() => setScreen("settings")}>Settings</button>
-        </nav>
-      </Sheet>
-      <div className="home-frame">
-        <section className="home-hero" aria-labelledby="welcome">
+      <div className="home-fold">
+        <header className="home-header home-frame safe-top">
+          <Logo />
+          <nav className="desk-links" aria-label="Website">
+            {links}
+          </nav>
+          <div className="home-actions">
+            <button
+              className="icon-btn"
+              type="button"
+              aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
+              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            >
+              {theme === "light" ? <IconMoon size={20} /> : <IconSun size={20} />}
+            </button>
+            <SourceLink />
+            <button
+              ref={menu}
+              className="icon-btn menu-icon"
+              aria-label="Open menu"
+              aria-expanded={open}
+              onClick={() => setOpen(true)}
+            >
+              <IconMenu />
+            </button>
+          </div>
+        </header>
+        <Sheet title="Menu" open={open} onClose={reset} size="sm">
+          <nav className="home-menu" aria-label="Website">
+            {links}
+            <SourceLink />
+            <button onClick={() => setScreen("settings")}>Settings</button>
+          </nav>
+        </Sheet>
+        <section className="home-hero home-frame" aria-labelledby="welcome">
           <div className="home-copy">
             <h1 id="welcome">
               Read your exported <span>WhatsApp chats</span> again.
             </h1>
-            <p className="home-lead">Open a ZIP or TXT file to read your messages, find photos and play voice notes.</p>
+            <p className="home-lead">
+              Open a ZIP up to {formatBytes(limits.maxArchiveBytes).replace(".0 ", " ")} or a TXT file to read messages,
+              find photos and play voice notes.
+            </p>
             <div className="home-pick">
               <button
                 type="button"
@@ -220,19 +212,7 @@ export default function Landing() {
                 disabled={importing}
                 aria-describedby="local-note"
               >
-                <svg
-                  aria-hidden="true"
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="1.9"
-                >
-                  <path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4" />
-                </svg>
+                <IconUpload size={20} />
                 Import WhatsApp Chat
               </button>
               <span className="drop-note">or drop files here</span>
@@ -240,6 +220,11 @@ export default function Landing() {
             <p id="local-note" className="home-local">
               <IconLock size={16} /> Your files stay on this device.
             </p>
+            {!ready && (
+              <p role="status" className="storage-wait">
+                <Spinner size={16} /> Checking saved chats…
+              </p>
+            )}
             {hasArchives || savedName ? (
               <div className="home-return">
                 {hasArchives && (
@@ -253,7 +238,10 @@ export default function Landing() {
                 )}
                 {savedName && !savedOpen && (
                   <button className="btn btn-outline" onClick={() => void restoreStored()}>
-                    <IconArchive size={16} /> Open saved copy · {savedName}
+                    <IconArchive size={16} /> Open saved copy ·{" "}
+                    <span className="truncate" title={savedName}>
+                      {savedName}
+                    </span>
                   </button>
                 )}
                 <DeleteSavedCopy />
@@ -262,6 +250,8 @@ export default function Landing() {
           </div>
           <ArchiveArt />
         </section>
+      </div>
+      <div className="home-frame">
         <div className="home-note">
           <p>Independent, free and open source. No affiliation with WhatsApp or Meta.</p>
           <button className="home-more" onClick={showGuide}>
