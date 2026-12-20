@@ -448,7 +448,11 @@ storageTest("renamed TXT and chosen JPEG work offline, reopening saves only the 
   await expect(page.getByText(/Saved the TXT only/)).toBeVisible();
   expect(requests).toEqual([]);
   await page.context().setOffline(false);
-  await openApp(page);
+  // Stay in the loaded document until the reader has committed its route.
+  // A goto immediately followed by reload can cancel navigation in WebKit.
+  await page.getByRole("button", { name: "Back" }).first().click();
+  await expect(page).toHaveURL(/#\/chat$/);
+  await expect(page.getByText(/9 records reconstructed/)).toBeVisible();
   await reloadReader(page);
   await page.getByRole("button", { name: /Open saved copy · Trip.txt/ }).click();
   await expect(page.getByRole("button", { name: "Choose companion files" })).toBeVisible();

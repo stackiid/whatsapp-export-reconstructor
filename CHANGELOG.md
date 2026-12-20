@@ -4,7 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 1.0.0-rc.1 · 16 December 2026
+
+### Phase 10 · GitHub Pages release candidate
+
+- Set the verified project path and GitHub Issues destination. Added a public share image, exact metadata, scope checks and recovery from missing nested paths.
+- Updated the reader’s privacy, terms, attribution and license views. Added contribution and privacy reporting guidance and issue templates.
+- Fixed a WebKit navigation race in the offline TXT and JPEG test. Failure handling for structurally truncated MP4 previews preserves original downloads.
+- Added per-browser validation, short-lived synthetic failure context and strict checks on public files. Deployment requires the approved main revision and the configured Pages URL.
+- Updated Vite and esbuild in the development toolchain. Kept the existing runtime dependency set and verified distribution notices.
+- Public launch and physical-device checks are pending. See the [candidate report](docs/reports/phase-10-release.md).
+
+## Earlier development phases
 
 ### Phase 9 · 16 December 2026
 

@@ -1,26 +1,22 @@
 # Release checklist
 
-Recheck every item on the release revision. The [Phase 1 development baseline](reports/phase-01-baseline.md) records earlier results.
+Use a new copy for every revision. Record the version, full SHA, UTC date, reviewer and supporting run links. The [Phase 10 report](reports/phase-10-release.md) distinguishes local evidence from work requiring the public repository and physical devices.
 
-## Must pass before any public release
+## Candidate review
 
-- [ ] `npm ci && npm run check` pass on a normal install
-- [ ] `npm run build` succeeds (`VITE_BASE_PATH=/my-repository/ npm run build` for a project page)
-- [ ] `npm run verify:dist -- dist --base=/my-repository/ --release` reports 0 errors; every warning read
-- [ ] `npx playwright install --with-deps`, then `npm run test:e2e` and `npm run test:e2e:subpath` pass
-- [ ] The network-contract spec passes: no request leaves the page while importing, searching,
-      analysing and exporting
-- [ ] The built site was opened from the real Pages URL and refreshed on a deep link
-- [ ] Maintainer confirmed the WhatsApp terms-of-use review (`reviewedOn` set, `pending` removed)
-- [ ] Maintainer identity and contact placeholders in the Privacy and Terms pages replaced
-- [ ] `robots.txt` and `sitemap.xml` placeholders replaced with the real origin
-- [ ] An actual export from a real device, supplied by its owner, was imported and compared by eye
-- [ ] Keyboard-only and screen-reader pass over import, read, search, analytics, export, redaction
-- [ ] The compatibility matrix in `docs/compatibility.md` reflects what was actually tested
+- [ ] Confirm repository, HTTPS project address, contributor notice, user-facing privacy and terms, third-party notices and support links. Record the maintainer’s terms-of-use review.
+- [ ] Verify a clean locked install, review dependency advisories and warnings, run all checks in [Deployment](deployment.md), and compare both builds. Verify no remote request occurs during local chat processing.
+- [ ] Reopen the release ZIP and in-app source download. Inspect paths, checksums and contents. Exclude personal data, private fixtures, configuration secrets, dependencies, generated traces and browser profiles.
+- [ ] Recheck the [support matrix](compatibility.md) against the available evidence. With consent, run the [private comparison](private-comparison.md) on a device. Record counts, OS, browser, WhatsApp version, locale and format only. Never commit an export.
+- [ ] Review physical Android and iPhone behavior with synthetic data. Record import, navigation, typing, viewport changes, media, export and cleanup. Measure the 1k, 10k, 100k record and 2,000-file cases where supported. Report actual capacity, timings and cancellation behavior.
+- [ ] Check keyboard interaction, 200% zoom, 320 px reflow, light and dark contrast, large text, VoiceOver, TalkBack and a desktop screen reader. Keep automated and manual evidence separate.
+- [ ] Hold publication for unapproved transmission, data loss, false attribution, redaction leakage, broken core flows or missing required evidence.
+- [ ] Obtain the launch decision for the exact revision. Record expected URL, unresolved limitations, first-release shutdown procedure and any prior verified release.
 
-## Review at each release
+## GitHub and live checks
 
-- [ ] Dependency audit: `npm audit` reviewed; no new runtime dependency added without a reason
-- [ ] No new network API, `innerHTML`, `eval`, storage or navigation use (`tests/unit/security.test.ts`)
-- [ ] Performance figures in `docs/reports/performance.md` re-measured if parsing or export changed
-- [ ] `CHANGELOG.md` and the capability statements in `README.md` still describe what the code does
+- [ ] Confirm every job in **Validate project** is green on the approved main SHA. Set the Pages source to GitHub Actions. Dispatch the separate approval workflow and record its URL and result.
+- [ ] From a desktop and physical phone, verify the HTTPS path, title, icon, social card, canonical URL, sitemap, manifest, support link and license downloads.
+- [ ] With artificial content, import ZIP and TXT, inspect ordering, search, jump, view media, download and reopen an export. Check offline operation after the first load. Refresh, explicitly restore a saved test copy, then clear everything and refresh again.
+- [ ] Open a missing nested path and use the recovery button. Check the returned address and import controls.
+- [ ] If a critical check fails, follow [Recovery](deployment.md#recovery). Otherwise record the actual deployed revision and publish its source, release notes and checksum. Only then mark the site **Live**.

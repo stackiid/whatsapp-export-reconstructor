@@ -1,7 +1,7 @@
 {
   "name": "whatsapp-export-reconstructor",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,7 +16,10 @@
     "notices": "node scripts/notices.mjs --write",
     "verify:notices": "node scripts/notices.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run verify:notices && npm run build && npm run verify:dist -- dist",
-    "test:bench": "vitest run tests/perf --testTimeout=120000"
+    "test:bench": "vitest run tests/perf --testTimeout=120000",
+    "build:pages": "node scripts/release.mjs",
+    "verify:pages": "node scripts/release.mjs --verify-only",
+    "social": "node scripts/social-card.mjs"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "5.2.10",
@@ -43,12 +46,13 @@
     "sharp": "^0.35.5",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
-    "vite": "7.3.2",
+    "vite": "7.3.8",
     "vite-plugin-singlefile": "2.3.0",
     "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=22.13.0"
   },
-  "packageManager": "npm@10.9.11"
+  "packageManager": "npm@10.9.11",
+  "license": "MIT"
 }

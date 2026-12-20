@@ -10,6 +10,32 @@ import { readEntry } from "./archive";
 import type JSZip from "jszip";
 import type { ArchiveEntry } from "./types";
 
+/** Some media engines never emit an error for a truncated MP4. Inspect only
+ * the first two box headers, leaving codecs and unfamiliar layouts to the
+ * browser. A zero length extends to EOF. A length of one uses 64 bits. */
+export async function truncatedMp4(blob: Blob) {
+  const view = new DataView(await blob.slice(0, 4096).arrayBuffer());
+  if (view.byteLength < 8 || view.getUint32(4) !== 0x66747970) return false; // ftyp
+  let offset = 0;
+  for (let i = 0; i < 2 && offset < blob.size; i++) {
+    if (offset + 8 > blob.size) return true;
+    if (offset + 8 > view.byteLength) return false;
+    const size = view.getUint32(offset);
+    if (size === 0) return false;
+    if (size === 1) {
+      if (offset + 16 > blob.size) return true;
+      if (offset + 16 > view.byteLength) return false;
+      const extended = view.getBigUint64(offset + 8);
+      if (extended < 16n || extended > BigInt(blob.size - offset)) return true;
+      offset += Number(extended);
+    } else {
+      if (size < 8 || size > blob.size - offset) return true;
+      offset += size;
+    }
+  }
+  return false;
+}
+
 /** Start at most two concurrent preview extractions or image decodes.
  * A queued item checks its consumer again before it allocates a Blob. */
 class PreviewQueue {
@@ -69,6 +95,8 @@ export class ResourceRegistry {
           if (!live()) return null;
           const blob = await this.getBlob(entry);
           if (!blob || !live()) return null;
+          if (mode === "file" && entry.mime === "video/mp4" && (await truncatedMp4(blob))) return null;
+          if (!live()) return null;
           let url = URL.createObjectURL(blob),
             size = blob.size;
           try {

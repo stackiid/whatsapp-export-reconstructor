@@ -202,6 +202,7 @@ test("original media bytes map to records and policy exclusions are counted befo
   await page.getByRole("button", { name: /^HTML/ }).click();
   const html = (await download(page, "Generate HTML")).data.toString();
   expect(html).toContain(jpg.toString("base64"));
+  expect(html).not.toMatch(/rel="canonical"|name="project-repository"|property="og:url"/);
 });
 
 test("marked messages and printable Unicode text share the very same selection", async ({ page }) => {

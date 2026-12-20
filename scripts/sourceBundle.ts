@@ -19,7 +19,7 @@ export function sourceBundle(root: string): Plugin {
       ) {
         throw new Error(`Invalid project source entry: ${file}`);
       }
-      zip.file(file, readFileSync(path), { date: new Date(2000, 0, 1), createFolders: false });
+      zip.file(file, readFileSync(path), { date: new Date(Date.UTC(2000, 0, 1)), createFolders: false });
     }
     return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", compressionOptions: { level: 6 } });
   };

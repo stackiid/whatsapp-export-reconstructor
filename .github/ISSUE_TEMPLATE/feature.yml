@@ -1,0 +1,18 @@
+name: Suggest a feature
+description: Improve the local WhatsApp export reader
+title: "[Feature] "
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      description: "This is a public issue. Use invented examples only. Leave out private files, real names, screenshots, logs and chat text."
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a successful result look like?
+      description: "Include any accessibility, language or offline requirements."
+    validations:
+      required: true

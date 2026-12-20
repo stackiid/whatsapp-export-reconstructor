@@ -6,7 +6,11 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Phase 9 is ready for review.** See the [workspace report](docs/reports/phase-09-workspace.md) and [interactive comparison](docs/reports/phase-09-comparison.html) in the complete project ZIP. Both versions use the same synthetic exports. Publication is pending.
+**Release candidate 1.0.0-rc.1** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
+
+The planned [GitHub Pages address](https://stackiid.github.io/whatsapp-export-reconstructor/) requires a separate publication decision. To use this version now, see [Quick start](#quick-start). The full release ZIP includes the [verification report](docs/reports/phase-10-release.md) and [visual comparison](docs/reports/phase-10-comparison.html).
+
+Use only invented examples in public issues. Never share a chat, private media, identifying filenames, real screenshots or browser traces. See [Contributing](CONTRIBUTING.md) and [Reporting sensitive issues](SECURITY.md).
 
 ---
 
@@ -79,11 +83,13 @@ The tested toolchain is Node 22.24.0 and npm 10.9.11. With nvm, run `nvm install
 npm run check
 npx playwright install --with-deps chromium firefox webkit
 npm run test:e2e -- --workers=2
-npm run test:e2e:subpath
+npm run test:e2e:subpath -- --workers=2
+npm run build:pages
+npm run verify:pages
 npm run test:bench
 ```
 
-See [testing](docs/testing.md) for paths, environment options and what each check covers. Publication requires a separate manual workflow.
+The default build is a local preview. The Pages build reads the public repository and HTTPS address from `release.json` and verifies the distribution. The subpath tests use the same address and path. See [Testing](docs/testing.md) and [Deployment](docs/deployment.md) in the full repository. The in-app source ZIP is a buildable subset that omits the historical reports and documentation directory.
 
 ## Using it
 
@@ -161,7 +167,8 @@ tests/
   unit/            core engine suite
   e2e/             Playwright workflow spec
 docs/              architecture, parser spec, compatibility, export formats, deployment, testing, reports
-public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
+public/            robots.txt, manifest, 404, icons, social preview
+release.json       approved public addresses for the Pages build
 ```
 
 ## Documentation
@@ -181,13 +188,13 @@ public/            robots.txt, sitemap.xml, manifest, 404, icons, social preview
 - [Parser specification & compatibility matrix](docs/parser-specification.md)
 - [Archive inspection report](docs/reports/archive-inspection-report.md)
 - [Export formats](docs/export-formats.md)
-- [Deployment (GitHub Pages, Vercel, Netlify)](docs/deployment.md)
+- [GitHub Pages deployment and rollback](docs/deployment.md)
 - [Testing](docs/testing.md)
 - [Capability and compatibility matrix](docs/compatibility.md)
 - [WhatsApp format support record](docs/whatsapp-format-support.md)
 - [Export schema reference](docs/export-schema.md)
 - [Security review](docs/reports/security-review.md), [accessibility review](docs/reports/accessibility.md), [performance measurements](docs/reports/performance.md)
-- [Release checklist](docs/release-checklist.md) (nothing is signed off)
+- [Release checklist](docs/release-checklist.md)
 - [Earlier phase report and known issues (historical)](docs/reports/phase-report.md)
 - Privacy policy and Terms are in the app under Settings.
 

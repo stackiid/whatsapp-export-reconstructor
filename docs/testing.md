@@ -9,7 +9,9 @@ npm ci
 npm run check
 npx playwright install --with-deps chromium firefox webkit
 npm run test:e2e -- --workers=2
-VITE_TEST_BASE_PATH=/WhatsApp-Export-Reconstructor/ npm run test:e2e:subpath
+npm run test:e2e:subpath -- --workers=2
+npm run build:pages
+npm run verify:pages
 npm run test:bench
 ```
 
@@ -92,7 +94,7 @@ When a real archive becomes available, derive fixtures from it by:
 
 ## Browser checks
 
-Playwright builds and inspects production files before serving them locally. Root uses `dist/` and port 4173. The project-path suite uses `dist-subpath/` and port 4174. Close other servers on those ports first. Set `VITE_TEST_BASE_PATH` to a single repository name wrapped in slashes. The default is `/export-reconstructor/`. In PowerShell, set `$env:VITE_TEST_BASE_PATH = "/WhatsApp-Export-Reconstructor/"` and then run `npm run test:e2e:subpath`.
+Playwright builds and inspects production files before serving them locally. Root uses `dist/` and port 4173. The project-path suite uses `dist-subpath/` and port 4174. Close other servers on those ports first. Set `VITE_TEST_BASE_PATH` to a single repository name wrapped in slashes. The default is `/whatsapp-export-reconstructor/` from `release.json`. Leave the override unset for release testing. A different path tests a local preview without public metadata. In PowerShell, set `$env:VITE_TEST_BASE_PATH = "/whatsapp-export-reconstructor/"` and then run `npm run test:e2e:subpath`.
 
 Use the managed Playwright browsers where available. If the Chromium download is unavailable, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` accepts an existing compatible executable. Record the actual version in the report. Device profiles simulate mobile layout and input on the test host.
 
@@ -105,7 +107,7 @@ Playwright retains traces of failures locally. Use synthetic data only. Keep tra
 
 ## Accessibility
 
-Implemented, not yet audited with tooling:
+Review the automated results for [the reader](reports/phase-09-accessibility.json) and [the release pages](reports/phase-10-accessibility.json). Check these behaviors manually as well.
 
 - semantic landmarks (`header`, `main`, `nav`, `aside`, `footer`), one `h1` per screen
 - `role="status"` live region announcing the current import stage
@@ -117,9 +119,7 @@ Implemented, not yet audited with tooling:
 - alt text on informative images, `aria-hidden` on decorative glyphs
 - no colour-only signalling: every status carries a text label
 
-Remaining work: an axe-core run, a screen-reader pass on iOS/Android, and a
-contrast audit of the dark chat surface. Results must be recorded as measured
-numbers, not estimates.
+Automated scans cover specific screens and viewports. Check actual zoom, contrast across themes and assistive technology on real devices before making accessibility claims.
 
 ## Phase 4 attachment checks
 
@@ -163,7 +163,9 @@ Run the following from the project directory with the project’s Node version a
 ```sh
 npm run check
 npm run test:e2e -- --workers=2 --grep 'phone styles|long press selects|photo swipe|library offers|voice playback'
-VITE_TEST_BASE_PATH=/WhatsApp-Export-Reconstructor/ npm run test:e2e:subpath -- --workers=2
+npm run test:e2e:subpath -- --workers=2
+npm run build:pages
+npm run verify:pages -- --workers=2
 node scripts/measure-navigation.mjs docs/reports/phase-08-browser.json
 ```
 
@@ -180,7 +182,9 @@ Run these from the repository root after installing dependencies and Playwright 
 ```sh
 npm run check
 npm run test:e2e -- --grep workspace
-VITE_TEST_BASE_PATH=/WhatsApp-Export-Reconstructor/ npm run test:e2e:subpath
+npm run test:e2e:subpath -- --workers=2
+npm run build:pages
+npm run verify:pages
 BENCH_OUT=phase-09-node.json npm run test:bench
 BENCH_OUT=phase-09-browser.json node scripts/measure-import.mjs
 node scripts/measure-navigation.mjs phase-09-navigation.json
@@ -191,3 +195,11 @@ node scripts/measure-export.mjs phase-09-export.json
 The gallery benchmark builds 2,000 uniquely named copies of a small generated image. It checks the linked count, first decoded thumbnail, initial and expanded list size, scroll restoration and clearing. It does not simulate 2,000 high-resolution photographs.
 
 Before public release, repeat the import-to-export journey with real touch input on Android Chrome and iPhone Safari. Repeat with TalkBack, VoiceOver and a desktop screen reader. Record the versions, device, theme and text size, focus order, chart table access, progress announcements and any missed content. Use only synthetic or permission-cleared test data. Compare zoom at 200% with a 320 px layout. Record browser zoom separately from enlarged root text. Run the full browser matrix on the actual release revision.
+
+## Phase 10 release verification
+
+- `tests/unit/release.test.ts` verifies HTTPS and repository matching, host and path rejection, separation of public metadata from generated transcripts, approval controls, and bounded checks for malformed MP4 boxes.
+- `tests/e2e/release.spec.ts` checks the rendered version, public support link, canonical URL, social image, privacy and terms, notice file bytes and nested 404 recovery. The missing-path test uses the built 404 page as a synthetic HTTP 404 response.
+- `tests/e2e/import-flow.spec.ts` returns to the reader with Back after offline import. The test waits for the chat route and rendered record count before one reload. The saved TXT must reopen without the loose JPEG.
+- `tests/e2e/export-review.spec.ts` checks the downloaded HTML for accidental release tags. `attachments.spec.ts` checks both failure modes for video preview and compares the original download.
+- `npm run build:pages` produces a strict public build. Compare it with `dist-subpath` following [Deployment](deployment.md). Keep root output stable until browser tests finish. Do not use a real conversation as a test fixture.

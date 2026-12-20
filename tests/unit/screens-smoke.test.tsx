@@ -64,7 +64,8 @@ describe("screens render without crashing", () => {
 
     const privacy = renderToStaticMarkup(<PrivacyView />);
     expect(privacy).toContain("No cookies are set");
-    expect(privacy).toContain("Placeholder for maintainer review");
+    expect(privacy).toContain("Never post a chat");
+    expect(privacy).not.toContain("Placeholder");
 
     const terms = renderToStaticMarkup(<TermsView />);
     expect(terms).toContain("3. No affiliation");
@@ -72,7 +73,9 @@ describe("screens render without crashing", () => {
     expect(terms).toContain("MIT License");
 
     const about = renderToStaticMarkup(<AboutView />);
-    expect(about).toContain("Chats.zip");
+    expect(about).toContain("Synthetic tests");
+    expect(about).toContain("THIRD-PARTY-NOTICES.md");
+    expect(about).not.toContain("Placeholder");
     expect(about).toContain("Open Font License");
   });
 

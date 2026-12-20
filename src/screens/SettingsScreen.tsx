@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { ReaderPreferences } from "@/components/ReaderPreferences";
 import { CompanionPicker, DeleteSavedCopy, SourceControls } from "@/components/SourceControls";
 import { useEffect, useState } from "react";
@@ -9,16 +10,17 @@ import { readStorageUsage, type StorageUsage } from "@/core/workspace";
 import { IconAlert, IconArrowLeft, IconCheck, IconCode, IconLock, IconShield, IconTrash } from "@/components/icons";
 import { Callout, Divider, KeyValue, Sheet, Stat } from "@/components/ui";
 
-function SettingsHeader({ title, onBack }: { title: string; onBack: () => void }) {
+function SettingsHeader({ title, onBack, duplicateTitle = false }: { title: string; onBack: () => void; duplicateTitle?: boolean }) {
+  const Title = duplicateTitle ? "span" : "h1";
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] backdrop-blur-[6px] safe-top">
       <div className="mx-auto flex max-w-[880px] items-center gap-2 px-3 py-2.5">
         <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
           <IconArrowLeft />
         </button>
-        <h1 className="truncate text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
+        <Title aria-hidden={duplicateTitle || undefined} className="truncate text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
           {title}
-        </h1>
+        </Title>
       </div>
     </header>
   );
@@ -183,7 +185,7 @@ export default function SettingsScreen() {
           <div className="mt-3 space-y-3">
             <Callout tone={saved ? "warn" : "brand"} icon={saved ? <IconAlert size={20} /> : <IconLock size={20} />}>
               <p className="break-words font-semibold">{saved ? `Saved on this device · ${saved}` : "Memory only (default)"}</p>
-              <p>Opening another chat leaves the saved copy unchanged. You can save one ZIP with its contents or one TXT without loose attachments. The app does not encrypt browser storage. The browser may clear it.</p>
+              <p>Opening another chat leaves the saved copy unchanged. You can save one ZIP with its contents or one TXT without loose attachments. The app does not encrypt browser storage. Sites under the same origin can share access to this storage, even at different project paths. The browser may clear it.</p>
             </Callout>
             {source ? (
               <>
@@ -349,11 +351,11 @@ function NumberField({
 function LegalShell({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
   return (
     <div>
-      <SettingsHeader title={title} onBack={onBack} />
-      <main className="mx-auto max-w-[760px] space-y-4 px-4 py-5 text-[14px] leading-[1.62] text-[var(--text-2)]">
+      <SettingsHeader title={title} onBack={onBack} duplicateTitle />
+      <article className="mx-auto max-w-[760px] space-y-4 px-4 py-5 text-[14px] leading-[1.62] text-[var(--text-2)]">
         <h1 className="text-[clamp(1.75rem,4.4vw,2.5rem)] text-[var(--text)]">{title}</h1>
         {children}
-      </main>
+      </article>
     </div>
   );
 }
@@ -375,13 +377,25 @@ const UL = ({ items }: { items: React.ReactNode[] }) => (
   </ul>
 );
 
+function Support() {
+  const repo = typeof document === "undefined" ? "" : document.querySelector<HTMLMetaElement>('meta[name="project-repository"]')?.content;
+  return <>
+    <P>WhatsApp Export Reconstructor contributors maintain this independent project.</P>
+    <P>
+      {repo ? <a className="font-semibold underline" href={repo + "/issues"} target="_blank" rel="noopener noreferrer">Open GitHub Issues</a>
+        : "Use the issue tracker of the project repository you obtained this copy from."}
+      {" "}Share only synthetic examples or sanitized diagnostics. Never post a chat, screenshot of a real conversation, filename, phone number or private log.
+    </P>
+  </>;
+}
+
 export function PrivacyView() {
   const setScreen = useApp((s) => s.setScreen);
   const storageMode = useApp((s) => s.storageMode);
   return (
     <LegalShell title="Privacy policy" onBack={() => setScreen(useApp.getState().previousScreen === "landing" ? "landing" : "settings")}>
-      <Callout tone="brand" icon={<IconShield size={20} />} title="This policy describes what the code actually does">
-        It is written from the implementation, not from a template. Current storage mode on this device:{" "}
+      <Callout tone="brand" icon={<IconShield size={20} />} title="Your files stay in this browser">
+        Current storage mode on this device{" "}
         <span className="font-semibold">{storageMode === "memory" ? "memory only" : "IndexedDB opt-in enabled"}</span>.
       </Callout>
 
@@ -399,8 +413,8 @@ export function PrivacyView() {
       <H>Network requests</H>
       <UL
         items={[
-          "The application source contains no configured chat-upload endpoint, remote processing integration, analytics or telemetry client. Static source inspection does not prove runtime network behavior.",
-          "The app is designed to process chat content locally. A real-browser network audit must be completed for the production build before claiming that no unexpected request occurs.",
+          "Your browser requests the app files from the site host. The host can receive connection information such as your IP address, browser and requested path. The reader uses no upload endpoint, analytics or advertising service.",
+          "The reader processes imports, searches and downloads locally. Opening the issue tracker is a separate visit to GitHub. No chat content is added to that link.",
           "Selecting Source code requests a ZIP of the application from this site. It contains project files only. No chat file is sent with that request.",
           "Figtree, Noto Naskh Arabic and Font Awesome Free icons are bundled with the app. No remote font service is required.",
         ]}
@@ -409,11 +423,11 @@ export function PrivacyView() {
       <H>Cookies, storage and analytics</H>
       <UL
         items={[
-          "No cookies are set. No analytics, telemetry, crash reporting or advertising library is included.",
+          "No cookies are set by the reader. It includes no analytics, telemetry, crash reporting or advertising library.",
           "By default the session is memory-only: parsed records and object URLs live for the lifetime of the tab and disappear on reload or close.",
           "Save on this device stores one ZIP or TXT in IndexedDB with reader marks and positions for that source. Replacing a saved copy requires confirmation. Loose companion files stay in memory and must be selected again after reload.",
-          "Optional search history covers all open chats. The app does not encrypt browser storage. Anyone who uses this profile can read it and the browser may clear it.",
-          "Records you mark for text removal in redacted exports are never stored; they exist for the current session only.",
+          "Optional search history covers all open chats. The app does not encrypt browser storage. Sites under the same origin can share access to this storage, even at different project paths. Anyone who uses this profile can read it and the browser may clear it.",
+          "Redaction selections last for the current session. A saved original can still contain the text you chose to remove from a copy.",
           "Delete saved copy removes the saved file and associated state. Clear all data also closes the current session.",
         ]}
       />
@@ -438,20 +452,11 @@ export function PrivacyView() {
 
       <H>Data retention</H>
       <P>
-        Use Clear all data to close the current session and delete the saved copy, reader marks and optional search history from this browser. Your original files remain on your device.
+        Use Clear all data to close the current session and delete the saved copy, reader marks and optional search history from this browser. This leaves original files, previously saved downloads and clipboard contents untouched.
       </P>
 
-      <H>Contact</H>
-      <P>
-        <span className="font-semibold text-[var(--warn)]">Placeholder for maintainer review:</span> no maintainer identity, postal address or contact
-        e-mail has been supplied for this project, so none is published here. Contact details should be added through the public repository's issue
-        tracker before release, and this section reviewed by the maintainer.
-      </P>
-      <Divider />
-      <p className="text-[12px] text-[var(--text-3)]">
-        No claim of legal compliance (GDPR, CCPA or otherwise) is made here; this document is a factual description of implemented behavior and is
-        flagged for maintainer and legal review before public release.
-      </p>
+      <H>Contact and privacy</H>
+      <Support />
     </LegalShell>
   );
 }
@@ -460,8 +465,8 @@ export function TermsView() {
   const setScreen = useApp((s) => s.setScreen);
   return (
     <LegalShell title="Terms & conditions" onBack={() => setScreen(useApp.getState().previousScreen === "landing" ? "landing" : "settings")}>
-      <Callout tone="warn" icon={<IconAlert size={20} />} title="Flagged for maintainer and legal review">
-        No legal entity, jurisdiction or maintainer identity has been supplied. Those placeholders must be filled in before public release.
+      <Callout tone="brand" icon={<IconShield size={20} />} title="Read and share responsibly">
+        Check that you have permission to handle an archive. Review the downloaded copy before sharing it with anyone.
       </Callout>
 
       <H>1. Your responsibility for imported content</H>
@@ -471,7 +476,7 @@ export function TermsView() {
       </P>
 
       <H>2. Permitted use</H>
-      <P>Personal, lawful use: reading, searching, archiving and exporting conversations you are a party to or are authorized to handle.</P>
+      <P>Use this reader to read, search, archive and export conversations you are authorized to handle. Respect the privacy of everyone in them.</P>
 
       <H>3. No affiliation</H>
       <P>
@@ -483,16 +488,15 @@ export function TermsView() {
       <UL
         items={[
           "Only information present in the export, or defensibly derived from it, is reconstructed. Nothing is fetched from WhatsApp.",
-          "Deleted messages, reactions, read receipts, delivery states, original message identifiers and chat backgrounds are not contained in exports and are therefore never shown.",
-          "Attachments referenced as “omitted” cannot be recovered; they are reported missing.",
+          "The reader cannot recover missing message text or infer read receipts, delivery states, reactions or original message identifiers absent from the export.",
+          "The reader identifies omitted attachments separately from missing and ambiguous files. It cannot restore bytes that were left out.",
           "Playback of media depends on your browser's codec support. Opus/OGG, AMR, HEIC and some MP4 profiles may not play in every browser.",
         ]}
       />
 
       <H>5. No warranty of recovery</H>
       <P>
-        There is no guarantee that missing, incomplete or malformed content can be reconstructed. Ambiguous data (for example an undecidable date
-        convention) is surfaced to you rather than silently corrected.
+        There is no guarantee that missing, incomplete or malformed content can be reconstructed. The reader flags ambiguous dates for review. Check records against the source before relying on them.
       </P>
 
       <H>6. Compatibility</H>
@@ -502,7 +506,7 @@ export function TermsView() {
       </P>
 
       <H>7. License</H>
-      <P>The source code is released under the MIT License; see the About screen and the LICENSE file in the repository.</P>
+      <P>The MIT License covers the project code. See LICENSE in the source package. The license grants no rights to private chats.</P>
     </LegalShell>
   );
 }
@@ -511,29 +515,18 @@ export function AboutView() {
   const setScreen = useApp((s) => s.setScreen);
   return (
     <LegalShell title="About & licenses" onBack={() => setScreen(useApp.getState().previousScreen === "landing" ? "landing" : "settings")}>
-      <P>
-        <span className="font-semibold text-[var(--text)]">WhatsApp Export Reconstructor</span> is a frontend-only reader that rebuilds WhatsApp chat
-        exports into a navigable conversation: direct and group chats, multiline bodies, system events, and media matched to the messages that
-        reference them.
-      </P>
-
-      <H>Architecture</H>
-      <UL
-        items={[
-          "Core domain layer (archive, decoding, detection, tokenizer, parser, association, search, export) has no React dependency.",
-          "Feature screens sit on top of a normalized document model (schema v3) that both presentations and every export format read from.",
-          "Media is referenced by entry id and extracted lazily through a resource registry that revokes object URLs when the session is cleared.",
-        ]}
-      />
-
-      <H>Verification status</H>
-      <Callout tone="warn" icon={<IconAlert size={20} />} title="Honest coverage statement">
-        The reference archive supplied for parser verification (<span className="font-semibold">Chats.zip</span>) was not present in this build
-        environment, so no claim is made that a specific real-world corpus has been parsed here. The parser implements the documented Android and iOS
-        export shapes, reports confidence and evidence for every decision, and flags anything it cannot decide. Verification against your own exports
-        is the next step, and results are recorded in the compatibility matrix in the repository docs.
+      <Callout tone="brand" icon={<IconCode size={20} />} title="WhatsApp Export Reconstructor">
+        Version {version} · Free, open source and independent of WhatsApp and Meta.
       </Callout>
-
+      <H>What this reader can verify</H>
+      <P>
+        Open a WhatsApp ZIP or TXT export to read messages, find linked files and save a copy. All processing happens in your browser.
+        Synthetic tests cover Android, iPhone and Web export patterns. A source export may omit messages, attachments or dates.
+        Compare the reconstruction with your original if accuracy matters.
+      </P>
+      <H>Support</H>
+      <Support />
+      <Divider />
       <H>Dependencies</H>
       <KeyValue
         items={[
@@ -542,7 +535,7 @@ export function AboutView() {
           ["JSZip 3.10.2", "MIT or GPL-3.0 (used under MIT)"],
           ["Zustand 5.1.0", "MIT"],
           ["Tailwind CSS 4.1.17", "MIT"],
-          ["Vite 7.3.2", "MIT"],
+          ["Vite 7.3.8", "MIT"],
           ["TypeScript 5.9.3", "Apache-2.0"],
           ["Vitest 4.1.12", "MIT"],
         ]}
@@ -555,13 +548,11 @@ export function AboutView() {
       <p className="text-[12px] text-[var(--text-3)]">Figtree Variable and Noto Naskh Arabic are bundled under the SIL Open Font License 1.1. The print view uses local fonts and system fallback for emoji. Standalone HTML and SVG use the viewer’s fonts.</p>
 
       <H>Project license</H>
-      <P>MIT. A copy is included in the repository as LICENSE.</P>
-
-      <H>Maintainer</H>
-      <P>
-        <span className="font-semibold text-[var(--warn)]">Placeholder:</span> no maintainer identity, repository URL or production domain has been
-        supplied yet. The sitemap, canonical URL and social preview must be updated once the real deployment origin is known.
-      </P>
+      <P>Copyright © 2026 WhatsApp Export Reconstructor contributors. The MIT License is included in the source package.</P>
+      <p className="mt-3 flex flex-wrap gap-3">
+        <a className="btn btn-outline" href="./app-source.zip" download>Download source code</a>
+        <a className="btn btn-outline" href="./THIRD-PARTY-NOTICES.md" download>Third-party notices</a>
+      </p>
       <Divider />
       <button type="button" className="btn btn-outline" onClick={() => setScreen("landing")}>
         Back to import

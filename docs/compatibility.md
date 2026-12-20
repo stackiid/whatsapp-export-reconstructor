@@ -11,6 +11,16 @@ Vocabulary used across the documentation:
 | **Unsupported** | Deliberately not offered. |
 | **Unverified** | Implemented but never run in the environment that matters (a real browser or a production build). |
 
+## Evidence for this release
+
+| Coverage | Status |
+| --- | --- |
+| Device-verified chat exports | None recorded for this candidate. Use the [private comparison procedure](private-comparison.md) with permission. |
+| Fixture-only formats | Android and iPhone TXT patterns, nested ZIP, named media, companion files and partial Web exports. See the [support record](whatsapp-format-support.md) for scope and uncertainty. |
+| Unsupported inputs | Encrypted databases, backups, other messaging services, deleted messages and any media omitted from the supplied files. |
+| Media playback | Decoding depends on the browser and codec. A malformed MP4 can fall back to the unmodified download. |
+| Visual accuracy | The reader reconstructs only evidence in the supplied export. It cannot establish the original app layout, all metadata, or message authenticity. |
+
 ## WhatsApp export formats inspected
 
 | Variant | Status | Evidence |
@@ -46,9 +56,9 @@ Vocabulary used across the documentation:
 
 | Browser | Status |
 | --- | --- |
-| Desktop Chromium, Firefox and WebKit | Production flows tested locally. See [Phase 6 export checks](reports/phase-06-export.md). |
+| Desktop Chromium, Firefox and WebKit | Production flows tested locally. See [Phase 10 release checks](reports/phase-10-release.md). |
 | Pixel 7 and iPhone 13 profiles | Emulated in Chromium and WebKit. Physical phones and native Safari remain unverified. |
-| Project subpath | Local Chromium production preview. Live Pages verification is pending. |
+| Project subpath | Local Chromium production preview at `/whatsapp-export-reconstructor/`. Live Pages verification is pending. |
 | Web Crypto (`crypto.subtle`) | Used for source duplicate detection. Download checksums use a bundled incremental SHA-256 implementation. |
 | IndexedDB | Optional; used only if the user opts in. |
 
