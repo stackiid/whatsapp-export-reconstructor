@@ -215,7 +215,7 @@ test("library offers resume, keyboard resize keeps search visible and returning 
   await button(page, "Back to conversation library").click();
   await enter();
   await page.getByRole("button",{name:/^Resume reading/}).click();
-  await expect(button(page, "Latest")).toBeVisible();
+  await expect(button(page, "Jump to latest message")).toBeVisible();
   await frame(page);
   const row = () =>
     page

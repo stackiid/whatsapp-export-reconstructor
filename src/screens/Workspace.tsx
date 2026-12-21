@@ -287,6 +287,7 @@ function Rail({ screen }: { screen: Screen }) {
       <button
         type="button"
         aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+        className="theme-toggle"
         title="Switch theme"
         onClick={() => useApp.getState().setTheme(theme === "dark" ? "light" : "dark")}
       >

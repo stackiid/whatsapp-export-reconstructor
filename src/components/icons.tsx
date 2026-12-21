@@ -36,6 +36,7 @@ export const IconAlert = make("\uf071", "triangle-exclamation");
 export const IconInfo = make("\uf05a", "circle-info");
 export const IconChevronLeft = make("\uf053", "chevron-left");
 export const IconChevronRight = make("\uf054", "chevron-right");
+export const IconAnglesDown = make("\uf103", "angles-down");
 export const IconChevronDown = make("\uf078", "chevron-down");
 export const IconSun = make("\uf185", "sun");
 export const IconMoon = make("\uf186", "moon");

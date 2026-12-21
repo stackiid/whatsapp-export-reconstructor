@@ -1,3 +1,4 @@
+import { Choice } from "@/components/Choice";
 import { createPortal } from "react-dom";
 import type { PrintData } from "@/core/export/print";
 import { useMemo, useState, useRef } from "react";
@@ -72,21 +73,19 @@ export function RecordReview({ parts, changes = false }: { parts: ExportPart[]; 
   return (
     <div className="min-w-0">
       {parts.length > 1 && (
-        <select
-          className="input mb-2"
-          aria-label="Preview chat"
-          value={index}
-          onChange={(e) => {
-            pick(Number(e.target.value));
+        <Choice
+          label="Preview chat"
+          className="mb-2"
+          value={String(index)}
+          onChange={(value) => {
+            pick(Number(value));
             move(0);
           }}
-        >
-          {parts.map((p, i) => (
-            <option key={p.source.id} value={i}>
-              {i + 1}. {p.source.title} · {number(p.messages.length)}
-            </option>
-          ))}
-        </select>
+          options={parts.map((p, i) => ({
+            value: String(i),
+            label: `${i + 1}. ${p.source.title} · ${number(p.messages.length)}`,
+          }))}
+        />
       )}
       {changes && (
         <div className="mb-3 space-y-1 text-sm wrap-anywhere">

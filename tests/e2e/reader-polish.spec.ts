@@ -119,3 +119,75 @@ test("header and Home hero share one viewport across phones, landscape and deskt
       .toBe(true);
   }
 });
+
+test("the header and footer share a mark, animated navigation and a round theme switch", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openApp(page);
+  const logos = page.locator(".home-logo img");
+  await expect(logos).toHaveCount(2);
+  await expect(logos.first()).toHaveAttribute("src", /^data:image\/png;base64,/);
+  expect(await logos.last().getAttribute("src")).toBe(await logos.first().getAttribute("src"));
+  expect(await page.locator('link[rel="icon"]').getAttribute("href")).toMatch(/^data:image\/png;base64,/);
+  const toggle = page.locator(".theme-toggle");
+  const box = await toggle.boundingBox();
+  expect(box?.width).toEqual(box?.height);
+  expect(box!.width).toBeGreaterThanOrEqual(40);
+  await expect(toggle).toHaveCSS("border-radius", "50%");
+  await toggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  for (const nav of [".desk-links", ".home-foot nav"]) {
+    const link = page.locator(nav).getByRole("button", { name: "Privacy" });
+    expect(await link.evaluate((el) => getComputedStyle(el, "::after").transitionProperty)).toContain("transform");
+    await link.hover();
+    await expect.poll(() => link.evaluate((el) => new DOMMatrix(getComputedStyle(el, "::after").transform).a)).toBe(1);
+  }
+});
+
+test("the double chevron floats above the toolbar without using a slot", async ({ page }) => {
+  await loadGroup(page);
+  await page.setViewportSize({ width: 390, height: 790 });
+  const jump = page.getByRole("button", { name: "Jump to latest message" });
+  const reader = page.locator("[data-reader]");
+  await expect(page.locator('[data-record="78"]')).toBeInViewport();
+  await reader.evaluate((el) => (el.scrollTop = 0));
+  await expect(jump).toBeInViewport();
+  await expect(jump).toHaveText("");
+  await expect(jump.locator(".fa-angles-down")).toBeVisible();
+  await expect(page.locator(".reader-tools .jump-latest")).toHaveCount(0);
+  const arrow = (await jump.boundingBox())!;
+  const pane = (await reader.boundingBox())!;
+  expect(arrow.height).toBe(arrow.width);
+  expect(arrow.y + arrow.height).toBeLessThan(pane.y + pane.height);
+  expect(arrow.x + arrow.width).toBeGreaterThan(pane.x + pane.width - 32);
+  await jump.click();
+  await expect(page.locator('[data-record="78"]')).toBeInViewport();
+  await expect(jump).toHaveCount(0);
+});
+
+test("custom choices support keyboard, touch and dismissal on a narrow screen", async ({ page, isMobile }) => {
+  await loadGroup(page);
+  await page.getByRole("button", { name: "Manage files", exact: true }).click();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.getByText("Sort and filter", { exact: true }).click();
+  const sort = page.getByRole("combobox", { name: "Sort by" });
+  await sort.press("Enter");
+  const popup = page.getByRole("listbox");
+  await expect(popup).toBeInViewport({ ratio: 1 });
+  await expect(popup.getByRole("option", { selected: true })).toHaveText("Import date (newest first)");
+  await sort.press("End");
+  await sort.press("Escape");
+  await expect(popup).toHaveCount(0);
+  await expect(sort).toHaveText("Import date (newest first)");
+  await sort.press("m");
+  await sort.press("Enter");
+  await expect(sort).toHaveText("Message count");
+  const status = page.getByRole("combobox", { name: "Archive status" });
+  await status.click();
+  const option = page.getByRole("option", { name: "Warnings" });
+  if (isMobile) await option.tap();
+  else await option.click();
+  await expect(status).toHaveText("Warnings");
+  await status.click();
+  await page.mouse.click(6, 8);
+  await expect(popup).toHaveCount(0);
+});

@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/store";
 import { formatBytes } from "@/core/archive";
 import { DeleteSavedCopy } from "@/components/SourceControls";
+import mark from "@/brand.png?inline";
 import ArchiveArt from "@/components/ArchiveArt";
 import { Reveal, Sheet, Spinner } from "@/components/ui";
 import {
-  IconChats,
   IconArchive,
   IconArrowRight,
   IconCode,
@@ -39,7 +39,7 @@ type Platform = keyof typeof routes;
 function Logo() {
   return (
     <span className="home-logo">
-      <IconChats size={32} />
+      <img src={mark} width="42" height="42" alt="" />
       <span>Chat Reconstructor</span>
     </span>
   );
@@ -169,7 +169,7 @@ export default function Landing() {
           </nav>
           <div className="home-actions">
             <button
-              className="icon-btn"
+              className="icon-btn theme-toggle"
               type="button"
               aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
               onClick={() => setTheme(theme === "light" ? "dark" : "light")}

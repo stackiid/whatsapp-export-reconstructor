@@ -105,7 +105,10 @@ describe("Phase 2 screens with imported data", () => {
     expect(html).toContain("2 conversations from 2 archives");
     expect(html).toContain("Sort by");
     expect(html).toContain("Import date (newest first)");
-    expect(html).toContain("Message count");
+    expect(html).toContain('aria-label="Sort by"');
+    useApp.getState().setLibrarySort("message-count");
+    expect(ssr(<LibraryView />)).toContain("Message count");
+    useApp.getState().setLibrarySort("import-date");
     expect(html).toContain("Archive status");
     expect(html).toContain("Platform filter");
     expect(html).toContain("Group by archive");

@@ -168,7 +168,8 @@ export function Segmented<T extends string>({
       <div
         role="radiogroup"
         aria-label={label}
-        className="flex gap-1 rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--surface-2)] p-1"
+        className="segmented"
+        data-size={size}
       >
         {options.map((option) => {
           const active = option.value === value;
@@ -181,8 +182,7 @@ export function Segmented<T extends string>({
               onClick={() => onChange(option.value)}
               title={option.hint}
               className={cn(
-                "flex-1 rounded-[var(--radius-pill)] font-semibold transition-[background-color,color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-in-out)]",
-                size === "sm" ? "px-2 py-1.5 text-[12px]" : "px-3 py-2 text-[14px]",
+                "transition-[background-color,color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-in-out)]",
                 active
                   ? "bg-[var(--brand-soft)] text-[var(--brand-ink)] ring-1 ring-[var(--brand)]"
                   : "text-[var(--text-3)] hover:bg-[var(--surface)] hover:text-[var(--text)]",

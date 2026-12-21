@@ -151,8 +151,8 @@
   gap: 4px;
 }
 .chat-filters button {
-  min-height: 36px;
-  padding: 5px 10px;
+  min-height: var(--compact-height);
+  padding: 4px 9px;
   border: 1px solid var(--line-strong);
   border-radius: 24px;
   font-size: 0.8125rem;
@@ -162,9 +162,9 @@
   white-space: normal;
 }
 .desk-list .chat-filters button {
-  min-height: 34px;
+  min-height: var(--compact-height);
   border-color: color-mix(in srgb, var(--text-3) 25%, transparent);
-  padding: 4px 10px;
+  padding: 3px 9px;
 }
 .chat-filters button:hover,
 .desk-chat:hover {
@@ -350,12 +350,12 @@
 }
 .desk:not([data-mode="single"]) .reader-tools {
   gap: 4px;
-  padding: 6px;
-  min-height: 56px;
+  padding: 5px;
+  min-height: 48px;
   max-width: none;
 }
 .desk:not([data-mode="single"]) .reader-tools button {
-  min-height: 44px;
+  min-height: var(--control-height);
   min-width: 44px;
   flex-direction: row;
   gap: 7px;
@@ -442,7 +442,7 @@
 .people-filter p { margin: 9px 5px 0; color: var(--text-2); font-size: .8125rem; }
 .people-empty { text-align: center; padding: 2rem 0; color: var(--text-2); }
 [data-people] li:has([aria-pressed="true"]) { background: var(--desk-active); border-color: var(--brand); }
-[data-people] .chip { min-height: 40px; }
+[data-people] .chip { min-height: var(--compact-height); }
 [data-people] .input { background-color: var(--surface); }
 .sheet-in:has([data-people]) .thin-scroll { scroll-padding-top: 100px; }
 @media (max-width: 380px) {

@@ -1,3 +1,4 @@
+import { Choice } from "@/components/Choice";
 import {ChatFilters} from "@/components/ChatFilters";
 import { TranscriptReview } from "@/components/TranscriptReview";
 import { hasChanges, reviewKey } from "@/core/review";
@@ -707,26 +708,32 @@ export function LibraryView() {
               <label htmlFor="lib-sort" className="hint mb-1 block">
                 Sort by
               </label>
-              <select id="lib-sort" className="input" value={sort} onChange={(e) => setSort(e.target.value as LibrarySort)}>
-                {(Object.keys(SORT_LABELS) as LibrarySort[]).map((k) => (
-                  <option key={k} value={k}>
-                    {SORT_LABELS[k]}
-                  </option>
-                ))}
-              </select>
+              <Choice
+                id="lib-sort"
+                label="Sort by"
+                value={sort}
+                onChange={setSort}
+                options={(Object.keys(SORT_LABELS) as LibrarySort[]).map((key) => ({
+                  value: key, label: SORT_LABELS[key],
+                }))}
+              />
             </div>
             <div>
               <label htmlFor="lib-health" className="hint mb-1 block">
                 Archive status
               </label>
-              <select id="lib-health" className="input" value={filter.health} onChange={(e) => setFilter({ health: e.target.value as LibraryHealth | "all" })}>
-                <option value="all">All</option>
-                {(["healthy", "warnings", "problems"] as const).map((k) => (
-                  <option key={k} value={k}>
-                    {HEALTH_LABELS[k]}
-                  </option>
-                ))}
-              </select>
+              <Choice<LibraryHealth | "all">
+                id="lib-health"
+                label="Archive status"
+                value={filter.health}
+                onChange={(health) => setFilter({ health })}
+                options={[
+                  { value: "all", label: "All" },
+                  ...(["healthy", "warnings", "problems"] as const).map((key) => ({
+                    value: key, label: HEALTH_LABELS[key],
+                  })),
+                ]}
+              />
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Platform filter">

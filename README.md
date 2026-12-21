@@ -6,9 +6,9 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Version 10.1.0** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
+**Version 10.2.0** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
 
-The planned [GitHub Pages address](https://stackiid.github.io/whatsapp-export-reconstructor/) requires a separate publication decision. To use this version now, see [Quick start](#quick-start). The full release ZIP includes the [verification report](docs/reports/phase-10.1-reader.md) and [visual comparison](docs/reports/phase-10.1-comparison.html).
+The planned [GitHub Pages address](https://stackiid.github.io/whatsapp-export-reconstructor/) requires a separate publication decision. To use this version now, see [Quick start](#quick-start). The full release ZIP includes the [verification report](docs/reports/phase-10.2-controls.md) and [visual comparison](docs/reports/phase-10.2-comparison.html).
 
 Use only invented examples in public issues. Never share a chat, private media, identifying filenames, real screenshots or browser traces. See [Contributing](CONTRIBUTING.md) and [Reporting sensitive issues](SECURITY.md).
 
@@ -117,7 +117,7 @@ The per-file, transcript, count and expansion limits still apply. A large ZIP ca
 
 1. Open a chat at its newest record. Choose **Which participant are you?** or tap the title. Search for your name, local label or phone digits, then choose **This is me**. If only a name appears in the export, search by name. Dismiss the prompt to keep everything on the left.
 2. Choose **Conversation options** in the top bar to change the style, theme or **View original text**. Automatic uses the device reading the file. These choices stay in this session. A style change never changes the export’s origin, date order or message text.
-3. Use **Jump → First message** for the beginning. Scroll up to see **Latest**. The reader remembers where you left off when you open search or the gallery. On returning to a chat, **Resume reading** takes you to the remembered record when one is available.
+3. Use **Jump → First message** for the beginning. Scroll up to reveal the round double arrow at the lower right. Click it to jump to the last message. The reader remembers where you left off when you open search or the gallery. On returning to a chat, **Resume reading** takes you to the remembered record when one is available.
 4. Press and hold a message or choose **Message actions → Select for export**. Add messages with their selection controls. Copy the selected text with or without its source sender and time, or choose **Export selected**. Review personal details before sharing.
 5. Choose **Message actions → Bookmark** and return using **Saved**. Expand **Original text** in the message actions to inspect the transcript lines. The reader also shows literal formatting markers on highlighted matches so the source offsets stay accurate.
 6. Open a photo to swipe between images or pinch to zoom. The arrows step through all linked attachments. Tap the zoom percentage to reset. Choose **Play video inline** to watch in place. For voice notes, use the playback timeline to seek and choose **1×**, **1.5×** or **2×**. The waveform depends on successful local audio decoding. If the browser cannot play a linked file, use **Download original**.
@@ -179,6 +179,7 @@ release.json       approved public addresses for the Pages build
 
 ## Documentation
 
+- [Phase 10.2 interface refinements](docs/reports/phase-10.2-controls.md) and [screen comparison](docs/reports/phase-10.2-comparison.html)
 - [Phase 10.1 reader updates](docs/reports/phase-10.1-reader.md) and [screen comparison](docs/reports/phase-10.1-comparison.html)
 - [Phase 10 release](docs/reports/phase-10-release.md) and [screen comparison](docs/reports/phase-10-comparison.html)
 - [Phase 9 workspace](docs/reports/phase-09-workspace.md) and [screen comparison](docs/reports/phase-09-comparison.html)
@@ -212,7 +213,7 @@ Chat content stays in tab memory by default. The production browser test turns t
 
 ## Bundled assets
 
-The app bundles Figtree Variable and Noto Naskh Arabic under SIL OFL 1.1. Download checksums use `@noble/hashes` under MIT. Font Awesome Free Solid by Fonticons, Inc. is an embedded webfont under SIL OFL 1.1. The comments mark and dropdown chevrons are adapted Font Awesome PNGs under CC BY 4.0. HTML and SVG exports and the fallback 404 page use system fonts. See [third-party notices](public/THIRD-PARTY-NOTICES.md) for the dependency inventory. After a dependency change, run `npm run notices`, review the result and run `npm run verify:notices`.
+The app bundles Figtree Variable and Noto Naskh Arabic under SIL OFL 1.1. Download checksums use `@noble/hashes` under MIT. Font Awesome Free Solid by Fonticons, Inc. is an embedded webfont under SIL OFL 1.1. The independent two-bubble project mark is shared by the site, browser tab and app manifest. Run `npm run brand` to regenerate its PNGs. HTML and SVG exports and the fallback 404 page use system fonts. See [third-party notices](public/THIRD-PARTY-NOTICES.md) for the dependency inventory. After a dependency change, run `npm run notices`, review the result and run `npm run verify:notices`.
 
 ## License
 

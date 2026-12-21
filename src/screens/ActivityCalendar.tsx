@@ -1,3 +1,4 @@
+import { Choice } from "@/components/Choice";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import { useMemo, useState } from "react";
 import type { CountRow } from "@/core/analytics";
@@ -54,18 +55,16 @@ export function ActivityCalendar({
             >
               <IconChevronLeft size={16} />
             </button>
-            <select
-              aria-label="Month with imported records"
-              className="input min-w-0 flex-1"
+            <Choice
+              label="Month with imported records"
+              className="flex-1"
               value={month}
-              onChange={(e) => setSelected(e.target.value)}
-            >
-              {months.map((key) => (
-                <option key={key} value={key}>
-                  {monthLabel.format(new Date(key + "-01T00:00:00Z"))}
-                </option>
-              ))}
-            </select>
+              onChange={setSelected}
+              options={months.map((key) => ({
+                value: key,
+                label: monthLabel.format(new Date(key + "-01T00:00:00Z")),
+              }))}
+            />
             <button
               type="button"
               aria-label="Next active month"

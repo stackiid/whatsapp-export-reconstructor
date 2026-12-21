@@ -78,10 +78,10 @@ test("100,000 records, bounded middle and end jumps, cancellation and original r
   await openApp(page);
   await page.getByTestId("file-input").setInputFiles(transcript("Long", lines(100000)));
   await expect(page.locator('[data-record="100000"]')).toBeInViewport({ timeout: 90000 });
-  await expect(button(page, "Latest")).toHaveCount(0);
+  await expect(button(page, "Jump to latest message")).toHaveCount(0);
   await button(page, "Dismiss").click();
   await jump(page, 25000);
-  await button(page, "Latest").click();
+  await button(page, "Jump to latest message").click();
   await expect(page.locator('[data-record="100000"]')).toBeInViewport();
   await expect(page.locator('[id^="msg-"]')).toHaveCount(96);
   await jump(page, 50000);
@@ -125,7 +125,8 @@ test("month navigation, first record on a repeated day, offline links and docume
   );
   await page.getByTestId("file-input").setInputFiles(transcript("Dates", days.join("\n")));
   await button(page, "Open analytics").click();
-  await page.getByLabel("Month with imported records").selectOption("2020-01");
+  await page.getByRole("combobox", { name: "Month with imported records" }).click();
+  await page.getByRole("option", { name: /January 2020/ }).click();
   await button(page, "2020-01-13, 2 records, open first record").click();
   await expect(page.locator('[data-record="1"] .flash-target')).toBeInViewport();
   await button(page, "Open media gallery").click();

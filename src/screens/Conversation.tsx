@@ -4,7 +4,7 @@ import { grouped, resolveStyle } from "@/core/reader";
 import {
   IconBookmark,
   IconGear,
-  IconChevronDown,
+  IconAnglesDown,
   IconChevronLeft,
   IconMore,
   IconOverflow,
@@ -355,118 +355,134 @@ function Reader() {
           </button>
         </div>
       ) : null}
-      <div
-        ref={scrollRef}
-        data-reader=""
-        data-total={messages.length}
-        style={{ overflowAnchor: "none" }}
-        className="wallpaper thin-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
-      >
-        <div className="mx-auto max-w-[1120px] py-3">
-          {start === 0 ? (
-            <div data-intro="" className="mb-3 flex justify-center px-3">
-              <div className="system-chip max-w-[540px] [overflow-wrap:anywhere]">
-                {messages.length.toLocaleString()} records reconstructed from {doc.importSummary.sourceFileName}.
-                {doc.historyScope === "partial" ? <strong> Partial history.</strong> : null}
-                {heldMarks[doc.id] ? <strong> Earlier marks need review.</strong> : null}
-                {doc.importSummary.unresolvedDates ? <strong> Check date order.</strong> : null}
-                {doc.importSummary.skippedLines ? <strong> Some lines need review.</strong> : null}
-                <div className="mt-2 mb-2">
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm min-h-[44px]"
-                    onClick={() => setScreen("review")}
-                  >
-                    Review transcript
-                  </button>
-                </div>
-                {doc.sourceArchiveId ? <CompanionPicker id={doc.sourceArchiveId} /> : null}
-              </div>
-            </div>
-          ) : (
-            <div className="text-center">
-              <button className="date-chip" onClick={() => jumpTo(messages[start - 1].id)}>
-                Earlier messages
-              </button>
-            </div>
-          )}
-
-          {shown.map((message) => {
-            const previous = messages[message.sequence - 1];
-            const day = message.timestampIso?.slice(0, 10);
-            const showSeparator = day && index.dayBreaks.has(message.sequence);
-            const isMine = meId !== undefined && message.senderId === meId;
-            const groupStart = !grouped(previous, message);
-            const groupEnd = !grouped(message, messages[message.sequence + 1]);
-            const showSender =
-              Boolean(message.senderName) &&
-              (groupStart || start === message.sequence) &&
-              (doc.kind === "group" || meId === undefined || !!labels[message.senderId ?? ""]);
-            return (
-              <div
-                key={message.id}
-                className="flow-root"
-                data-current-match={
-                  search.inContext &&
-                  search.result?.hits[search.cursor]?.messageId === message.id &&
-                  search.result?.hits[search.cursor]?.conversationId === doc.id
-                    ? true
-                    : undefined
-                }
-                data-record={message.sequence + 1}
-              >
-                {showSeparator && day ? (
-                  <div data-day={day} className="my-3 flex justify-center px-3">
-                    <span className="date-chip">{formatDayLabel(day)}</span>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollRef}
+          data-reader=""
+          data-total={messages.length}
+          style={{ overflowAnchor: "none" }}
+          className="wallpaper thin-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        >
+          <div className="mx-auto max-w-[1120px] py-3">
+            {start === 0 ? (
+              <div data-intro="" className="mb-3 flex justify-center px-3">
+                <div className="system-chip max-w-[540px] [overflow-wrap:anywhere]">
+                  {messages.length.toLocaleString()} records reconstructed from {doc.importSummary.sourceFileName}.
+                  {doc.historyScope === "partial" ? <strong> Partial history.</strong> : null}
+                  {heldMarks[doc.id] ? <strong> Earlier marks need review.</strong> : null}
+                  {doc.importSummary.unresolvedDates ? <strong> Check date order.</strong> : null}
+                  {doc.importSummary.skippedLines ? <strong> Some lines need review.</strong> : null}
+                  <div className="mt-2 mb-2">
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm min-h-[44px]"
+                      onClick={() => setScreen("review")}
+                    >
+                      Review transcript
+                    </button>
                   </div>
-                ) : null}
-                <MessageRow
-                  message={message}
-                  isMine={isMine}
-                  groupStart={groupStart}
-                  groupEnd={groupEnd}
-                  original={original}
-                  onHold={() => {
-                    if (!selectMode) toggleSelectMode();
-                    if (!selected.has(message.id)) toggleSelected(message.id);
-                  }}
-                  showSender={Boolean(showSender)}
-                  localLabel={message.senderId ? labels[message.senderId]?.trim() : undefined}
-                  accent={accentFor(message.senderId, doc.participants, darkSurface)}
-                  entriesById={entriesById}
-                  flash={flashMessageId === message.id}
-                  selectMode={selectMode}
-                  selected={selected.has(message.id)}
-                  onToggleSelect={() => toggleSelected(message.id)}
-                  onOpenViewer={(attachmentId) => setViewer(attachmentId)}
-                  marks={{
-                    bookmark: marked.bookmark.has(message.id),
-                    favorite: marked.favorite.has(message.id),
-                    pin: marked.pin.has(message.id),
-                  }}
-                  onOpenActions={() => setActionsFor(message)}
-                  highlightTerms={readerHighlight}
-                />
+                  {doc.sourceArchiveId ? <CompanionPicker id={doc.sourceArchiveId} /> : null}
+                </div>
               </div>
-            );
-          })}
+            ) : (
+              <div className="text-center">
+                <button className="date-chip" onClick={() => jumpTo(messages[start - 1].id)}>
+                  Earlier messages
+                </button>
+              </div>
+            )}
 
-          {start + WINDOW_SIZE < messages.length ? (
-            <div className="text-center">
-              <button className="date-chip" onClick={() => jumpTo(messages[start + WINDOW_SIZE].id)}>
-                Later messages
-              </button>
-            </div>
-          ) : null}
-          {messages.length === 0 ? (
-            <div className="px-4 py-10">
-              <Callout tone="warn" title="No records were reconstructed">
-                The text file was found but no line matched a WhatsApp timestamp header. Check the platform and date
-                convention in Import review and re-parse.
-              </Callout>
-            </div>
-          ) : null}
+            {shown.map((message) => {
+              const previous = messages[message.sequence - 1];
+              const day = message.timestampIso?.slice(0, 10);
+              const showSeparator = day && index.dayBreaks.has(message.sequence);
+              const isMine = meId !== undefined && message.senderId === meId;
+              const groupStart = !grouped(previous, message);
+              const groupEnd = !grouped(message, messages[message.sequence + 1]);
+              const showSender =
+                Boolean(message.senderName) &&
+                (groupStart || start === message.sequence) &&
+                (doc.kind === "group" || meId === undefined || !!labels[message.senderId ?? ""]);
+              return (
+                <div
+                  key={message.id}
+                  className="flow-root"
+                  data-current-match={
+                    search.inContext &&
+                    search.result?.hits[search.cursor]?.messageId === message.id &&
+                    search.result?.hits[search.cursor]?.conversationId === doc.id
+                      ? true
+                      : undefined
+                  }
+                  data-record={message.sequence + 1}
+                >
+                  {showSeparator && day ? (
+                    <div data-day={day} className="my-3 flex justify-center px-3">
+                      <span className="date-chip">{formatDayLabel(day)}</span>
+                    </div>
+                  ) : null}
+                  <MessageRow
+                    message={message}
+                    isMine={isMine}
+                    groupStart={groupStart}
+                    groupEnd={groupEnd}
+                    original={original}
+                    onHold={() => {
+                      if (!selectMode) toggleSelectMode();
+                      if (!selected.has(message.id)) toggleSelected(message.id);
+                    }}
+                    showSender={Boolean(showSender)}
+                    localLabel={message.senderId ? labels[message.senderId]?.trim() : undefined}
+                    accent={accentFor(message.senderId, doc.participants, darkSurface)}
+                    entriesById={entriesById}
+                    flash={flashMessageId === message.id}
+                    selectMode={selectMode}
+                    selected={selected.has(message.id)}
+                    onToggleSelect={() => toggleSelected(message.id)}
+                    onOpenViewer={(attachmentId) => setViewer(attachmentId)}
+                    marks={{
+                      bookmark: marked.bookmark.has(message.id),
+                      favorite: marked.favorite.has(message.id),
+                      pin: marked.pin.has(message.id),
+                    }}
+                    onOpenActions={() => setActionsFor(message)}
+                    highlightTerms={readerHighlight}
+                  />
+                </div>
+              );
+            })}
+
+            {start + WINDOW_SIZE < messages.length ? (
+              <div className="text-center">
+                <button className="date-chip" onClick={() => jumpTo(messages[start + WINDOW_SIZE].id)}>
+                  Later messages
+                </button>
+              </div>
+            ) : null}
+            {messages.length === 0 ? (
+              <div className="px-4 py-10">
+                <Callout tone="warn" title="No records were reconstructed">
+                  The text file was found but no line matched a WhatsApp timestamp header. Check the platform and date
+                  convention in Import review and re-parse.
+                </Callout>
+              </div>
+            ) : null}
+          </div>
         </div>
+        {away && messages.length > 0 ? (
+          <button
+            type="button"
+            className="jump-latest"
+            aria-label="Jump to latest message"
+            title="Jump to latest message"
+            onClick={() => {
+              setResumeDismissed(doc.id);
+              jumpTo(messages[messages.length - 1].id);
+            }}
+          >
+            <IconAnglesDown size={24} />
+          </button>
+        ) : null}
       </div>
 
       <div className="reader-tools" role="group" aria-label="Conversation controls">
@@ -516,19 +532,6 @@ function Reader() {
           <IconDoc size={20} />
           Export
         </button>
-        {away && messages.length > 0 ? (
-          <button
-            type="button"
-            className="latest"
-            onClick={() => {
-              setResumeDismissed(doc.id);
-              jumpTo(messages[messages.length - 1].id);
-            }}
-          >
-            <IconChevronDown size={20} />
-            Latest
-          </button>
-        ) : null}
         <button type="button" aria-label="Settings" onClick={() => setScreen("settings")}>
           <IconGear size={16} />
           Settings

@@ -50,11 +50,11 @@
 .reader-options > button,
 .reader-preferences label {
   background: var(--surface-2);
-  min-height: 44px;
-  border-radius: 12px;
-  font-weight: 600;
+  min-height: var(--control-height);
+  border-radius: 10px;
+  font-weight: 550;
   font-size: 0.875rem;
-  padding: 6px 10px;
+  padding: 5px 10px;
   overflow-wrap: anywhere;
 }
 .reader-preferences fieldset button {
@@ -134,7 +134,7 @@
 .reader-tools button,
 .selection-actions button,
 .identity-prompt button {
-  min-height: 44px;
+  min-height: var(--control-height);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -233,15 +233,41 @@
   gap: 3px;
   position: relative;
   min-width: 0;
-  min-height: 50px;
+  min-height: 44px;
   overflow-wrap: anywhere;
   padding: 3px 1px;
   color: var(--text-2);
 }
-.reader-tools .latest {
-  color: var(--brand-ink);
-  background: var(--brand-soft);
-  font-weight: 600;
+.jump-latest {
+  position: absolute;
+  inset-inline-end: max(16px, env(safe-area-inset-right));
+  bottom: 16px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-2);
+  box-shadow: 0 2px 7px rgb(0 0 0 / 18%), 0 1px 2px rgb(0 0 0 / 10%);
+  transition: transform var(--dur-fast), color var(--dur-fast);
+  animation: jump-appear 150ms var(--ease-out);
+}
+[data-theme="dark"] .jump-latest {
+  background: #26353e;
+  color: #b7c6ce;
+}
+.jump-latest:is(:hover, :focus-visible) {
+  transform: translateY(-2px);
+  color: var(--text);
+}
+.jump-latest:active { transform: scale(.94); }
+@keyframes jump-appear {
+  from { opacity: 0; transform: translateY(5px) scale(.9); }
+}
+@media (pointer: coarse) {
+  .jump-latest { width: 44px; height: 44px; }
 }
 .reader-tools .saved-count {
   position: absolute;
@@ -543,14 +569,6 @@
 }
 [data-style="iphone"] .reader-tools button {
   color: var(--brand);
-}
-@media (max-width: 520px) {
-  .reader-tools:has(.latest) button {
-    font-size: 0.6875rem;
-  }
-  .reader-tools:has(.latest) button[aria-label="Settings"] {
-    flex: 1.1;
-  }
 }
 @media (max-height: 500px) and (max-width: 549px) {
   .reader-tools button {

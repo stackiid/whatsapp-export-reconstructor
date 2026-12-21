@@ -541,7 +541,7 @@ export function AboutView() {
         ]}
       />
       <p className="mt-2 text-[12px] text-[var(--text-3)]">
-        Font Awesome Free Solid by Fonticons, Inc. (SIL OFL 1.1). The app icon and select arrows use adapted Font Awesome artwork (CC BY 4.0).
+        Font Awesome Free Solid by Fonticons, Inc. (SIL OFL 1.1).
       </p>
 
       <H>Fonts</H>

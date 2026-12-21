@@ -1,3 +1,4 @@
+import { Choice } from "@/components/Choice";
 import {useLayoutEffect} from "react";
 import type { PrintData } from "@/core/export/print";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -650,20 +651,24 @@ export default function ExportScreen() {
                   </p>
                 )}
                 {rangeMode === "month" && (
-                  <label className="mt-3 block text-sm">
-                    Month to download
-                    <select className="input mt-1" value={activeMonth} onChange={(e) => setMonth(e.target.value)}>
-                      {months.map(([key, n]) => (
-                        <option key={key} value={key}>
-                          {key === "undated" ? "Undated or uncertain" : key} · {n.toLocaleString()} records
-                        </option>
-                      ))}
-                    </select>
+                  <div className="mt-3 text-sm">
+                    <label htmlFor="export-month">Month to download</label>
+                    <Choice
+                      id="export-month"
+                      label="Month to download"
+                      className="mt-1"
+                      value={activeMonth}
+                      onChange={setMonth}
+                      options={months.map(([key, n]) => ({
+                        value: key,
+                        label: (key === "undated" ? "Undated or uncertain" : key) + " · " + n.toLocaleString() + " records",
+                      }))}
+                    />
                     <span className="hint mt-1 block">
                       Download one month at a time to reduce memory use. Uncertain and undated records have their own
                       group. Counts here precede the system event filter.
                     </span>
-                  </label>
+                  </div>
                 )}
                 {doc.historyScope === "partial" ? (
                   <p className="hint">Partial history · only imported records are available.</p>
@@ -908,7 +913,7 @@ export default function ExportScreen() {
                     label="Remove source file names and the title"
                     description="Replaces the archive and chat file names in provenance fields."
                   />
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid items-end gap-3 sm:grid-cols-2">
                     <div>
                       <label className="label" htmlFor="red-from">
                         Remove text from records on or after
@@ -991,13 +996,15 @@ export default function ExportScreen() {
                     <label className="label" htmlFor="preset">
                       Page size
                     </label>
-                    <select id="preset" className="select" value={preset} onChange={(e) => setPreset(e.target.value)}>
-                      {PAGE_PRESETS.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.label} — {p.width}×{p.height}
-                        </option>
-                      ))}
-                    </select>
+                    <Choice
+                      id="preset"
+                      label="Page size"
+                      value={preset}
+                      onChange={setPreset}
+                      options={PAGE_PRESETS.map((p) => ({
+                        value: p.id, label: p.label + " — " + p.width + "×" + p.height,
+                      }))}
+                    />
                   </>
                 )}
 

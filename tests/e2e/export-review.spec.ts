@@ -64,7 +64,8 @@ test("preview past record 400, last SVG page, selection changes and download agr
   const rendered = await preview.evaluate(async (element) => (await fetch((element as HTMLImageElement).src)).text());
   expect(rendered).toBe(last);
   await button(page, "By month").click();
-  await page.getByLabel("Month to download").selectOption("2024-06");
+  await page.getByRole("combobox", { name: "Month to download" }).click();
+  await page.getByRole("option", { name: /2024-06/ }).click();
   await expect(preview).toHaveCount(0);
   await page.getByRole("button", { name: /^JSON/ }).click();
   const month = await download(page, "Generate JSON");

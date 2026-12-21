@@ -1,7 +1,7 @@
 {
   "name": "whatsapp-export-reconstructor",
   "private": true,
-  "version": "10.1.0",
+  "version": "10.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,7 @@
     "test:bench": "vitest run tests/perf --testTimeout=120000",
     "build:pages": "node scripts/release.mjs",
     "verify:pages": "node scripts/release.mjs --verify-only",
+    "brand": "node scripts/brand.mjs",
     "social": "node scripts/social-card.mjs"
   },
   "dependencies": {

@@ -74,7 +74,12 @@ Every page section is a `.band` containing a `.wrap` (max 1120px, 20px gutter,
 ## Shape and motion
 
 Radii: `--radius-sm` 10, `--radius` 14, `--radius-lg` 24, `--radius-pill`.
-Buttons, chips, nav items and icon buttons are pills.
+Desktop actions use 38px controls, 32px compact controls and a 44px primary
+import button. Touch layouts reserve 44px for standard actions and 38px for
+compact filters. Circular theme switches have a permanent outline. The
+double-chevron action floats above the chat toolbar and appears only away
+from the newest record. Header and footer links underline on hover or keyboard
+focus. The green line expands from the left and honors reduced motion.
 Motion tokens: `--dur-fast` 120ms, `--dur-base` 200ms, `--dur-slow` 320ms,
 `--ease-out`, `--ease-in-out`. Motion is CSS-only (no animation library):
 state transitions, dialog/toast entrance, reveal-on-scroll, a hover lift guarded
@@ -92,22 +97,21 @@ colour in a class, a `--brand` fill, or a non-standard container width.
 
 Font Awesome Free Solid uses an embedded WOFF2 from the pinned npm package.
 The decorative icons in src/components/icons.tsx are hidden from assistive technology.
-Icon-only controls have an accessible name. The app icon and dropdown chevrons
-use locally rasterized artwork from the same family. The home illustration,
+Icon-only controls have an accessible name. The header, footer, favicon and app icon share the original two-bubble project mark. All control glyphs use Font Awesome. The home illustration,
 audio waveform, charts and SVG export documents remain scalable graphics.
 
 ## Components
 
 `.btn` (+ `-primary`, `-dark`, `-outline`, `-ghost`, `-danger`, sizes),
-`.icon-btn`, `.chip`, `.tag`, `.input/.select/.textarea` (custom chevron,
+`.icon-btn`, `.chip`, `.tag`, `.input/.textarea`, `Choice` (custom listbox,
 hover/focus/disabled/invalid states), `.switch`, `.card`, `.panel`,
 `.nav-item`, `.tab-item`, `.toast`, `.dropzone`, `.lift`, `.band*`, `.wrap`,
 `.link-more`, bubbles and chips for the reader. Dialogs (`Sheet`) keep `role="dialog"`, `aria-modal`, Escape and
 focus handling.
 
-Known limit: the open list of a native `<select>` is drawn by the operating
-system; only its closed control is custom-styled. Replacing it with a custom
-listbox would change keyboard and test behaviour, so it was not done.
+Choice keeps focus on the trigger while the list is open. Arrow keys, Home, End and
+type-ahead move the highlight. Enter or Space confirms, Escape cancels. The open
+list follows the theme and flips above the trigger when space is tight.
 
 ## Phone conversation
 
