@@ -154,9 +154,13 @@ test("the double chevron floats above the toolbar without using a slot", async (
   await expect(jump).toHaveText("");
   await expect(jump.locator(".fa-angles-down")).toBeVisible();
   await expect(page.locator(".reader-tools .jump-latest")).toHaveCount(0);
+  // Wait for the entrance scale to finish before comparing screen coordinates.
+  await jump.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)).then(() => {}));
+  const diameter = await jump.evaluate(() => matchMedia("(pointer: coarse)").matches ? 36 : 34);
   const arrow = (await jump.boundingBox())!;
   const pane = (await reader.boundingBox())!;
-  expect(arrow.height).toBe(arrow.width);
+  expect(arrow.height).toBe(diameter);
+  expect(arrow.width).toBe(diameter);
   expect(arrow.y + arrow.height).toBeLessThan(pane.y + pane.height);
   expect(arrow.x + arrow.width).toBeGreaterThan(pane.x + pane.width - 32);
   await jump.click();

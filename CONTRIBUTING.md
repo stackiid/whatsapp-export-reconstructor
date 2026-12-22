@@ -17,7 +17,7 @@ Never upload chat archives, screenshots of real chats, participant details, file
 
 1. Use Node 22.24.0 with npm 10.9.11. Install with `npm ci`, then use `npm run dev`.
 2. Add a synthetic failing case and a regression test for the change. Keep source order and ambiguous fields visible. Avoid inferring facts the export cannot establish.
-3. When adding build inputs, public assets, or tests, review and update `scripts/source-files.json`. This list controls the public source download. Never include local settings or private data. For a new dependency, check its license, run `npm run notices`, and review the generated changes.
+3. Never include local settings or private data. For a new dependency, check its license, run `npm run notices`, and review the generated changes.
 4. Run `npm run check`, install browsers with `npx playwright install --with-deps chromium firefox webkit`, and follow the browser commands in [Testing](docs/testing.md). Use synthetic data only.
 5. Explain what changed, any limits, and the checks you ran. Include before and after screenshots for visual changes using invented content. Submit a pull request to main. Publishing is a separate manual operation.
 

@@ -1,3 +1,4 @@
+import { AddressLink } from "@/components/LinkedText";
 import { useMemo, useState, useRef, useLayoutEffect } from "react";
 import { useApp } from "@/store";
 import { formatBytes } from "@/core/archive";
@@ -260,7 +261,17 @@ function Gallery({ doc }: { doc: ChatDocument }) {
     view.current={tab,counts,category,limit};
     if(container.current)container.current.scrollTop=position.current;
   },[tab,counts,category,limit]);
-  useLayoutEffect(()=>()=>{useApp.setState(s=>s.indexes[doc.id]?{galleryViews:{...s.galleryViews,[doc.id]:{...view.current,scroll:position.current}}}:{})},[doc.id]);
+  // A sliding panel remains mounted while it exits. Save on departure so an
+  // immediate reopen can restore its tab before the exit animation finishes.
+  const inGallery = useApp((s) => s.screen === "gallery");
+  useLayoutEffect(() => {
+    if (!inGallery) return;
+    return () => {
+      useApp.setState((s) => s.indexes[doc.id] ? {
+        galleryViews: { ...s.galleryViews, [doc.id]: { ...view.current, scroll: position.current } },
+      } : {});
+    };
+  }, [doc.id, inGallery]);
   const [viewer, setViewer] = useState<string | null>(null);
   const go = (messageId: string) => {
     setViewer(null);
@@ -411,22 +422,21 @@ function Gallery({ doc }: { doc: ChatDocument }) {
           ) : null}
           {tab === "Links" ? (
             <>
-              <p className="hint">Web addresses appear as text only. Choose one to see the message. No website is contacted.</p>
+              <p className="hint">Opening an address leaves the reader. Use View message to stay here.</p>
               {links.slice(0, limit).map(({ text, sequence }, i) => (
-                <button
-                  key={i}
-                  className="card block w-full p-3 text-left hover:border-[var(--brand)]"
-                  type="button"
-                  onClick={() => go(doc.messages[sequence].id)}
-                >
-                  <span className="block wrap-anywhere font-semibold text-[var(--brand-ink)]" dir="auto">
-                    {text}
-                  </span>
-                  <span className="hint block truncate">
-                    Record {sequence + 1} · {doc.messages[sequence].senderName ?? "System"} ·{" "}
-                    {doc.messages[sequence].rawTimestamp}
-                  </span>
-                </button>
+                <article key={i} className="card flex flex-wrap items-center justify-between gap-2 p-3">
+                  <div className="min-w-0 flex-1 wrap-anywhere">
+                    <AddressLink text={text} />
+                    <span className="hint mt-1 block truncate">
+                      Record {sequence + 1} · {doc.messages[sequence].senderName ?? "System"} ·{" "}
+                      {doc.messages[sequence].rawTimestamp}
+                    </span>
+                  </div>
+                  <button className="btn btn-sm btn-outline" type="button"
+                    onClick={() => go(doc.messages[sequence].id)}>
+                    View message
+                  </button>
+                </article>
               ))}
             </>
           ) : tab === "Documents" ? (

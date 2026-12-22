@@ -82,7 +82,7 @@ export default function ExportScreen() {
   const setScreen = useApp((s) => s.setScreen);
   const appTheme = useApp((s) => s.theme);
   const exportPane = useRef<HTMLDivElement>(null);
-  const sourceId=useApp(s=>s.activeConversationId);
+  const sourceId = useApp((s) => s.screen === "export" ? s.activeConversationId : null);
   useLayoutEffect(()=>{
     const node=exportPane.current;
     if(!sourceId||!node)return;

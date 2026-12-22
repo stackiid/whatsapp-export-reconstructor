@@ -923,23 +923,34 @@ button.date-chip:hover {
   from { opacity: 0; transform: translateY(10px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
-.sheet-in {
-  animation: sheetIn var(--dur-slow) var(--ease-out) both;
+/* Shared entrance and exit motion for dialogs and sliding surfaces. */
+.motion-slot { display: contents; }
+.motion-slot.exiting > * { pointer-events: none; }
+.sheet-in, .viewer-in {
+  --entry: scale(.945);
+  animation: surface-enter 230ms var(--ease-out);
 }
-@keyframes sheetIn {
-  from { transform: translateY(100%); }
-  to { transform: none; }
+.desk-panel {
+  --entry: translateX(48px);
+  background: var(--surface);
+  animation: surface-enter 260ms var(--ease-out);
 }
-@media (min-width: 640px) {
-  .sheet-in {
-    animation-name: dialogIn;
-    animation-duration: var(--dur-base);
-  }
-  @keyframes dialogIn {
-    from { opacity: 0; transform: translateY(8px) scale(0.98); }
-    to { opacity: 1; transform: none; }
-  }
+@media (max-width:639px) {
+  .sheet-in { --entry: translateY(100%); }
+  .desk-panel { --entry: translateX(100%); }
 }
+@media (min-width:860px) {
+  .desk .sheet-in:has([data-people]) { --entry: translateX(100%); }
+}
+@keyframes surface-enter {
+  from { opacity:0; transform:var(--entry); }
+  to { opacity:1; transform:none; }
+}
+.exiting .sheet-in, .exiting > .desk-panel {
+  animation: surface-leave 180ms ease-in forwards;
+}
+@keyframes surface-leave { to { opacity:0; transform:var(--entry); } }
+.exiting .overlay-in { animation: overlayIn 175ms ease-in reverse forwards; }
 .overlay-in {
   animation: overlayIn var(--dur-base) var(--ease-in-out) both;
 }
@@ -1167,6 +1178,33 @@ mark.hit {
 }
 
 
+/* Start with a real painted segment even on a fast in-memory route change. */
+#route-progress {
+  position:fixed; inset:0 0 auto; height:3px; z-index:100;
+  pointer-events:none; opacity:0; overflow:hidden;
+  transition:opacity 240ms ease-out;
+}
+#route-progress.running { opacity:1; transition:none; }
+#route-progress::after {
+  content:""; display:block; width:100%; height:100%; background:var(--brand);
+  transform-origin:left; transform:scaleX(1); transition:transform 220ms ease-out;
+}
+#route-progress.running::after {
+  transform:scaleX(.18); transition:none;
+  animation: travel-progress 1.4s ease-out forwards;
+}
+@keyframes travel-progress { to {transform:scaleX(.92);} }
+@media (prefers-reduced-motion:no-preference) {
+  html.theme-shifting, html.theme-shifting body, html.theme-shifting #root :where(div,header,main,section,footer,nav,button,a,article,span,p,input,li,aside,summary,h1,h2,h3):not(.faq-answer, .reveal, #route-progress) {
+    transition-property: background-color, color, border-color, box-shadow, fill !important;
+    transition-duration: 360ms !important;
+    transition-timing-function: ease-in-out !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner, #route-progress.running::after { animation: none; }
+}
+
 /* Keep last: the accessibility test reads everything from this rule on. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1186,20 +1224,4 @@ mark.hit {
   .lift:hover {
     transform: none;
   }
-}
-
-
-#route-progress {
-  position: fixed; inset: 0 0 auto; height: 4px; z-index: 100;
-  background: var(--brand-soft); pointer-events: none;
-  animation: show-progress 1ms var(--grace,120ms) both;
-}
-#route-progress::after {
-  content: ""; display: block; width: 32%; height: 100%;
-  background: var(--brand); animation: travel-progress 1s ease-in-out infinite;
-}
-@keyframes show-progress { from { visibility: hidden; } to { visibility: visible; } }
-@keyframes travel-progress { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
-@media (prefers-reduced-motion: reduce) {
-  .spinner, #route-progress::after { animation: none; }
 }

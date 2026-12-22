@@ -131,8 +131,10 @@ test("month navigation, first record on a repeated day, offline links and docume
   await expect(page.locator('[data-record="1"] .flash-target')).toBeInViewport();
   await button(page, "Open media gallery").click();
   await page.getByRole("button",{name:/^Links [0-9]/}).click();
-  await expect(page.locator('a[href*="example.invalid"]')).toHaveCount(0);
-  await page.locator("[data-gallery-scroll]").getByText("https://example.invalid/notes", { exact: true }).click();
+  const address = page.locator("[data-gallery-scroll]").getByRole("link", { name: "https://example.invalid/notes" });
+  await expect(address).toHaveAttribute("href", "https://example.invalid/notes");
+  await expect(address).toHaveAttribute("rel", /noreferrer/);
+  await address.locator("xpath=ancestor::article").getByRole("button", { name: "View message" }).click();
   await expect(page.locator('[data-record="31"]')).toBeInViewport();
   await button(page, "Open media gallery").click();
   await page.getByRole("button",{name:/^Documents [0-9]/}).click();

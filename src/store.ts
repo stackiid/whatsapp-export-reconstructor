@@ -380,7 +380,7 @@ export const useApp = create<AppState>()((set, get) => ({
   ...emptySession(),
   screen: "landing",
   previousScreen: "landing",
-  theme: "light",
+  theme: globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light",
   themePreference: "system",
   originalText: false,
   appearance: "automatic",

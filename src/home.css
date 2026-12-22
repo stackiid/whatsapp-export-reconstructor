@@ -17,7 +17,6 @@
 .home-note,
 .home-foot nav,
 .home-foot .home-frame,
-.source-link,
 .home-return,
 .home-drop,
 .home-drop div {
@@ -43,7 +42,6 @@
 }
 .home-logo img,
 .home-local .fa-glyph,
-.source-link .fa-glyph,
 .home-pick .fa-glyph {
   flex: none;
 }
@@ -59,8 +57,7 @@
 .desk-links button,
 .home-foot button,
 .home-more,
-.home-menu button,
-.source-link {
+.home-menu button {
   font-size: 1rem;
   min-height: 44px;
   font-weight: 520;
@@ -94,20 +91,6 @@
 .home-actions {
   gap: 12px;
 }
-.source-link {
-  gap: 10px;
-  justify-content: center;
-  min-height: var(--control-height);
-  font-size: .9375rem;
-  padding: 5px 16px;
-  border-radius: 50px;
-  border: 1px solid;
-  text-decoration: none;
-  transition:
-    background-color var(--dur-base),
-    color var(--dur-base);
-}
-.home-actions .source-link:hover,
 .home-tabs button[aria-pressed="true"] {
   color: var(--bg);
   background: var(--text);
@@ -146,6 +129,7 @@
   letter-spacing: -0.055em;
   font-weight: 535;
   max-width: 11em;
+  text-wrap: balance;
 }
 .home h1 span {
   color: var(--brand-deep);
@@ -326,36 +310,6 @@
 .home-faq {
   border-top: 1px solid var(--line-strong);
 }
-.home-faq details {
-  border-bottom: 1px solid var(--line-strong);
-}
-.home-faq summary {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: center;
-  font-size: 1.175rem;
-  font-weight: 550;
-  list-style: none;
-  padding: 16px 0;
-  min-height: 48px;
-}
-.home-faq summary::-webkit-details-marker {
-  display: none;
-}
-.home-faq summary::after {
-  content: "\2b";
-  font: 900 1.05rem/1 "FA Solid";
-}
-.home-faq details[open] summary::after {
-  content: "\f068";
-}
-.home-faq details[open] {
-  padding-bottom: 18px;
-}
-.home-faq details p {
-  color: var(--text-2);
-}
 .home-foot {
   background: #111b21;
   color: white;
@@ -368,13 +322,6 @@
 .home-foot .home-frame {
   gap: 26px;
 }
-.home-foot .source-link {
-  border-color: #25d366;
-}
-.home-foot .source-link:hover {
-  color: #111b21;
-  background: #25d366;
-}
 @container welcome (max-width: 950px) {
   .home-frame {
     width: 96%;
@@ -382,8 +329,7 @@
   .home-header {
     min-height: 74px;
   }
-  .desk-links,
-  .home-actions .source-link {
+  .desk-links {
     display: none;
   }
   .menu-icon {
@@ -626,4 +572,142 @@
   .home-fold .home-lead, .home-fold .drop-note { display: none; }
   .home-fold .home-pick { margin-top: 12px; justify-content: flex-start; }
   .home-fold .home-local, .home-fold .home-return { justify-content: flex-start; }
+}
+
+/* The tour is a local illustration, independent of the open conversation. */
+.home-feature, .trust-block, .share-guide, .home-finish {
+  padding: clamp(36px,5.5cqw,84px) 5.3%;
+  border-radius: clamp(24px,3cqw,46px);
+}
+.home-feature, .trust-block {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: clamp(30px,6cqw,100px);
+  align-items: center;
+}
+.home :is(.home-feature,.trust-block,.share-guide,.home-finish) h2 {
+  font-size: clamp(2.1rem,4cqw,3.75rem);
+  line-height: 1.04;
+  letter-spacing: -.049em;
+  text-wrap: balance;
+}
+.home :is(.home-feature,.trust-block,.share-guide) h3 {
+  font-size: clamp(1.125rem,1.55cqw,1.4rem);
+  line-height: 1.24;
+  letter-spacing: -.025em;
+  margin-bottom: .5rem;
+}
+.home-kicker {
+  display:flex;
+  align-items:center;
+  gap: 9px;
+  color: var(--brand);
+  font-weight: 600;
+  margin-bottom: 18px;
+}
+.home-explain, .trust-copy {
+  margin-block: 20px;
+  font-size: clamp(1rem,1.45cqw,1.2rem);
+  color: var(--text-2);
+  max-width: 43ch;
+}
+.home-feature .home-tabs button {display: inline-flex; align-items:center; gap:7px;}
+.feature-caption {margin-top:24px; min-height:7rem; max-width:46ch;}
+.feature-caption p, .share-steps p, .faq-copy {color: var(--text-2); line-height:1.58;}
+.demo-wrap {
+  background: var(--brand-soft);
+  padding: clamp(20px,3.6cqw,56px) 9%;
+  border-radius: 32px;
+}
+.demo-chat {
+  margin:auto;
+  max-width: 400px;
+  border: 5px solid var(--surface);
+  background:var(--surface);
+  border-radius: 26px;
+  overflow:hidden;
+  box-shadow:0 14px 32px rgb(17 62 46 / 14%),0 3px 6px rgb(17 62 46 / 6%);
+}
+.demo-title, .demo-foot {display:flex; align-items:center; gap:10px; padding:12px; font-weight:600;}
+.demo-title > div, .share-steps span {
+  display:grid; place-items:center; background:var(--brand-soft); color:var(--brand-ink);
+  border-radius:50%; width:38px; height:38px; flex:none;
+}
+.demo-title > span {flex:1;}
+.demo-title small {display:block; font-size:.75rem; color:var(--text-3); font-weight:450;}
+.demo-body {
+  display:flex; flex-direction:column; gap:12px;
+  padding:18px; min-height:300px; font-size:.9375rem; color:var(--chat-text);
+  animation: overlayIn 200ms ease-out;
+}
+.demo-body > div {max-width:88%; padding:8px 12px; border-radius:12px; line-height:1.42; box-shadow:var(--shadow-1);}
+.demo-in {align-self:flex-start; background:var(--bubble-in); border-top-left-radius:2px !important;}
+.demo-in b {display:block; font-size:.8125rem; color:var(--brand);}
+.demo-out {align-self:flex-end; background:var(--bubble-out); border-top-right-radius:2px !important;}
+.demo-body mark {border-radius:3px; background:#f9de86; color:#142522;}
+.demo-body small {float:right; margin:.35rem 0 0 10px; font-size:.6875rem; color:var(--chat-meta);}
+.demo-out small {color:var(--chat-meta-out);}
+.demo-body .demo-date {background:var(--chat-chip); align-self:center; font-size:.75rem; padding:5px 10px;}
+.demo-photo {
+  display:block; margin:5px 0; border-radius:8px; height:95px; width:100%;
+  background:radial-gradient(circle at 72% 25%,#ffdf86 0 9%,transparent 10%),
+    linear-gradient(to bottom,transparent 65%,#77cbc5 65%),
+    linear-gradient(150deg,transparent 45%,#0b7663 45% 66%,transparent 66%),
+    linear-gradient(32deg,#60ac83 47%,#b5e5ed 47%);
+}
+.demo-foot {justify-content:center; font-size:.875rem; color:var(--brand);}
+.trust-block {background:#103b33; color:#fff;}
+.trust-block .home-kicker,.trust-block .home-more,.trust-list article > i {color:#7bf5a3;}
+.trust-block .home-more::after {background:currentColor;}
+.trust-copy, .trust-list p {color:#dcf4ea;}
+.trust-list article {display:flex; gap:18px; padding-block:20px; border-bottom:1px solid #386157;}
+.trust-list article:first-child {padding-top:0;}
+.trust-list article > i {margin-top:5px;}
+.trust-list button {margin-top:10px;}
+.share-guide {background:var(--surface);}
+.share-guide h2 {max-width:21ch;}
+.share-steps {display:grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap:4%; margin-top:38px;}
+.share-steps span {width:48px; height:48px; margin-bottom:18px;}
+.home-faq {border:0;}
+.faq-row {border-bottom:1px solid var(--line-strong);}
+.faq-row:first-child {border-top:1px solid var(--line-strong);}
+.faq-row h3 button {
+  display:flex; align-items:center; justify-content:space-between; gap:18px; padding-block:20px;
+  width:100%; text-align:left; font-size:clamp(1rem,1.5cqw,1.2rem);
+  font-weight:550; letter-spacing:-.015em; line-height:1.35; color:var(--text);
+}
+.faq-row h3 button:is(:hover,[aria-expanded=true]) {color:var(--brand);}
+.faq-row h3 i {transition:transform 260ms var(--ease-in-out);}
+.faq-row h3 [aria-expanded=true] i {transform:rotate(180deg);}
+.faq-answer {
+  display:grid; grid-template-rows:0fr; opacity:0;
+  transition:grid-template-rows 290ms var(--ease-in-out),opacity 210ms ease;
+}
+.faq-answer[aria-hidden=false] {grid-template-rows:1fr; opacity:1;}
+.faq-answer > div {min-height:0; overflow:hidden;}
+.faq-copy {padding:0 .25rem 20px;}
+.faq-copy button {margin-top:6px;}
+.home-finish {
+  display:flex; justify-content:space-between; gap:16px; align-items:center; flex-wrap:wrap;
+  background:var(--brand-soft); margin-bottom:clamp(32px,5.5cqw,80px);
+}
+.home .home-finish h2 {font-size:clamp(1.75rem,3.2cqw,3rem);}
+.home-finish p {margin-top:8px; color:var(--text-2);}
+.home-finish .btn {min-height:44px; padding-inline:20px; border:1px solid #104438;}
+@container welcome (max-width: 850px) {
+  .home-feature,.trust-block,.share-steps {grid-template-columns:100%; gap:28px;}
+  .feature-caption {min-height:0;}
+  .demo-wrap {padding:24px;}
+  .trust-list {min-width:0;}
+  .share-steps {margin-top:28px;}
+  .share-steps span {margin-bottom:10px;}
+}
+@container welcome (max-width: 500px) {
+  .home-feature {padding-inline:3%;}
+  .demo-wrap {padding:15px 10px; border-radius:25px;}
+  .demo-body {padding:12px;}
+  .home-feature .home-tabs button {padding-inline:10px; gap:5px;}
+  .home-feature .home-tabs button i {display:none;}
+  .trust-list article {gap:10px;}
+  .share-steps span {height:40px; width:40px;}
 }

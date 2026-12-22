@@ -1,3 +1,4 @@
+import { reducedMotion } from "./motion";
 import {useLayerBack} from "./navigation";
 import { VoiceNote } from "./VoiceNote";
 import { fragments } from "@/core/reader";
@@ -11,7 +12,7 @@ import { registry } from "@/core/resources";
 import { formatBytes } from "@/core/archive";
 import { BROWSER_RENDERABLE } from "@/core/signatures";
 import { findOriginalRanges } from "@/core/search";
-import { Highlight } from "@/components/ui";
+import { LinkedText } from "./LinkedText";
 import type { ArchiveEntry, ChatAttachment, ChatMessage } from "@/core/types";
 import {
   IconSpinner,
@@ -411,7 +412,7 @@ export function MessageRow({
         !onHold ||
         !event.isPrimary ||
         event.button !== 0 ||
-        (event.target as Element).closest("button,video,audio,input")
+        (event.target as Element).closest("button,a,video,audio,input")
       )
         return;
       press.current = {
@@ -437,13 +438,8 @@ export function MessageRow({
       original || message.marker === "deleted" || bodyRanges.length
         ? null
         : fragments(message.body).map(({ kind: Tag, text }, i) => {
-            if (Tag === "url")
-              return (
-                <bdi key={i} className="reader-url" dir="ltr">
-                  {text}
-                </bdi>
-              );
-            return Tag ? <Tag key={i}>{text}</Tag> : text;
+            const content = <LinkedText key={i} text={text} />;
+            return Tag && Tag !== "url" ? <Tag key={i}>{content}</Tag> : content;
           }),
     [original, message.body, message.marker, bodyRanges],
   );
@@ -462,7 +458,7 @@ export function MessageRow({
             </button>
           ) : null}
           <span className="whitespace-pre-wrap break-words" dir="auto">
-            {bodyRanges.length ? <Highlight text={message.body} ranges={bodyRanges} /> : message.body || "System event"}
+            <LinkedText text={message.body || "System event"} ranges={bodyRanges} />
           </span>
           {onOpenActions ? (
             <button
@@ -534,11 +530,7 @@ export function MessageRow({
           {message.body ? (
             <span dir="auto" className={message.marker === "deleted" ? "deletion" : undefined}>
               {message.marker === "deleted" ? <IconBan size={12} /> : null}
-              {bodyRanges.length > 0 ? (
-                <Highlight text={message.body} ranges={bodyRanges} />
-              ) : (
-                (formatted ?? message.body)
-              )}
+              {formatted ?? <LinkedText text={message.body} ranges={bodyRanges} />}
             </span>
           ) : null}
           <span className="bubble-meta">
@@ -624,8 +616,19 @@ export function MediaViewer({
   onClose: () => void;
   onGoToMessage?: (messageId: string) => void;
 }) {
-  useLayerBack(true,onClose);
-  const frame=useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  const dismiss = useCallback(() => {
+    const node = frame.current;
+    if (closing.current) return;
+    if (!node || reducedMotion()) return onClose();
+    closing.current = true;
+    node.querySelectorAll("audio,video").forEach(el => (el as HTMLMediaElement).pause());
+    const exit = node.animate([{opacity: 1, transform:"scale(1)"},{opacity:0, transform:"scale(.95)"}],
+      {duration:165, easing:"ease-in", fill:"forwards"});
+    exit.onfinish = () => { if (node.isConnected) onClose(); };
+  }, [onClose]);
+  useLayerBack(true, dismiss);
   useEffect(()=>{
     const trigger=document.activeElement;
     const node=frame.current;
@@ -681,7 +684,7 @@ export function MediaViewer({
   }, [scale]);
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") dismiss();
       if ((event.target as Element)?.closest?.("audio,video,input")) return;
       if (event.key === "ArrowRight" && index < items.length - 1) onIndex(index + 1);
       if (event.key === "ArrowLeft" && index > 0) onIndex(index - 1);
@@ -692,7 +695,7 @@ export function MediaViewer({
         setOffset({ x: 0, y: 0 });
       }
     },
-    [index, items.length, onClose, onIndex],
+    [index, items.length, dismiss, onIndex],
   );
 
   useEffect(() => {
@@ -714,7 +717,7 @@ export function MediaViewer({
 
   return (
     <div
-      className="overlay-in fixed inset-0 z-[60] flex flex-col bg-[rgba(11,20,26,0.96)]"
+      className="viewer-in fixed inset-0 z-[60] flex flex-col bg-[rgba(11,20,26,0.96)]"
       role="dialog"
       aria-modal="true"
       ref={frame} aria-label="Media viewer"
@@ -723,7 +726,7 @@ export function MediaViewer({
         <button
           type="button"
           className="icon-btn text-[var(--band-ink)] hover:bg-[rgba(255,255,255,0.1)]"
-          onClick={onClose}
+          onClick={dismiss}
           aria-label="Close viewer"
         >
           <IconClose />

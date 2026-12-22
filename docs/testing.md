@@ -152,7 +152,7 @@ BENCH_OUT=docs/reports/phase-07-node.json npm run test:bench
 BENCH_OUT=docs/reports/phase-07-browser.json node scripts/measure-import.mjs
 ```
 
-The mobile test uses 360 × 640 for the picker and 320 × 740 for reflow. It checks an offline file selection, a multi-chat list with private previews, the active transcript’s date choices, invalid or empty files, a TXT one byte above the limit, keyboard focus, 200% root text size and reduced motion. The storage test uses a temporary persistent WebKit profile to exercise IndexedDB file storage. The source ZIP check downloads the served artifact and verifies its CRC, path, file list and sample contents.
+The mobile test uses 360 × 640 for the picker and 320 × 740 for reflow. It checks an offline file selection, a multi-chat list with private previews, the active transcript’s date choices, invalid or empty files, a TXT one byte above the limit, keyboard focus, 200% root text size and reduced motion. The storage test uses a temporary persistent WebKit profile to exercise IndexedDB file storage. The interface check confirms the source download is absent from Home, the mobile menu and About.
 
 The measurement script uses a 360 px Chromium viewport. It reports cold in-browser imports, the JS heap before, during and after clearing, and 20 stops during parsing. The first run uses a file selection and the others retry that same source. The script measures event-to-DOM and next animation frame separately. These timings exclude OS picker latency. Browser emulation cannot establish physical presentation, native file-picker behavior or assistive technology support. Repeat on mid-range hardware and test the actual export menus before release.
 
@@ -203,6 +203,12 @@ Before public release, repeat the import-to-export journey with real touch input
 - `tests/e2e/import-flow.spec.ts` returns to the reader with Back after offline import. The test waits for the chat route and rendered record count before one reload. The saved TXT must reopen without the loose JPEG.
 - `tests/e2e/export-review.spec.ts` checks the downloaded HTML for accidental release tags. `attachments.spec.ts` checks both failure modes for video preview and compares the original download.
 - `npm run build:pages` produces a strict public build. Compare it with `dist-subpath` following [Deployment](deployment.md). Keep root output stable until browser tests finish. Do not use a real conversation as a test fixture.
+
+## Version 10.3
+
+Run `npm test -- tests/unit/links.test.tsx` to check address boundaries and escaping. Run `npm run test:e2e:subpath -- experience.spec.ts` to exercise the interactive tour, FAQ, theme controls and the link click. The link test intercepts a fictional destination. It verifies no request before activation, one request on click and no opener or referrer at the destination.
+
+For manual checks, slow the initial page response. The mark and progress track should appear while the rest arrives. In a long conversation, interrupt the latest-message scroll with a wheel or touch gesture. Open and quickly close Search and return to the selected result. Check keyboard focus and the reading position. With reduced motion selected, repeat these actions without animated travel.
 
 ## Version 10.1
 

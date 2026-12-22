@@ -15,7 +15,6 @@
 
 import fs from "node:fs";
 import { crawler, sitemap, siteSettings, siteTags } from "./site.mjs";
-import JSZip from "jszip";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -138,11 +137,12 @@ export function scanDist(dist, options = {}) {
 
   const original = fs.readFileSync(path.join(dist, "index.html"), "utf8");
   const index = withoutMetadata(original);
+  if (fs.existsSync(path.join(dist, "app-source.zip")) || index.includes("app-source.zip"))
+    errors.push("A legacy source download is present in the public build.");
   if (site) {
     const expected = [
       "404.html",
       "index.html",
-      "app-source.zip",
       "manifest.webmanifest",
       "icon.png",
       "robots.txt",
@@ -273,30 +273,6 @@ export function scanDist(dist, options = {}) {
   return { errors, warnings, info, files: files.length, totalBytes, largest: sizes.slice(0, 5) };
 }
 
-// Check both the paths and bytes of the source snapshot. No glob of the workspace.
-export async function checkSource(dir) {
-  const expected = JSON.parse(fs.readFileSync("scripts/source-files.json", "utf8"));
-  const zip = await JSZip.loadAsync(fs.readFileSync(path.join(dir, "app-source.zip")), { checkCRC32: true });
-  const actual = Object.keys(zip.files).sort();
-  if (JSON.stringify(actual) !== JSON.stringify([...expected].sort()))
-    throw Error("Unexpected source archive entries.");
-  for (const name of actual) {
-    const item = zip.files[name];
-    if (item.date.getTime() !== Date.UTC(2000, 0, 1)) throw Error("Unexpected source timestamp: " + name);
-    if (
-      (name.endsWith(".txt") && name !== "public/robots.txt") ||
-      item.dir ||
-      item.unsafeOriginalName !== name ||
-      name.includes("..") ||
-      !/^(?:(?:src|tests|scripts|public|\.github\/workflows)\/[\w./-]+|[\w.-]+)$/.test(name) ||
-      /(?:^|\/)(?:\.env(?:\.|$)|node_modules\/|private\/)|\.(zip|har|trace|key|pem|db|log|mov|mp4|jpg)$/i.test(name)
-    )
-      throw Error("Unsafe source path: " + name);
-    if (!(await item.async("nodebuffer")).equals(fs.readFileSync(name))) throw Error("Different source file: " + name);
-  }
-  return actual.length;
-}
-
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedDirectly) {
   const args = process.argv.slice(2);
@@ -306,8 +282,6 @@ if (invokedDirectly) {
   const result = scanDist(dist, { expectBase: baseArg, site });
   if (!result.errors.length) {
     try {
-      const count = await checkSource(dist);
-      result.info.push(count + " source snapshot entries matched the project, including CRC and contents.");
       const hash = createHash("sha256");
       for (const file of walk(dist)) {
         hash.update(path.relative(dist, file).split(path.sep).join("/") + "\0");

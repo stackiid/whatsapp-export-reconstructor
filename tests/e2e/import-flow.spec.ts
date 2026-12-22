@@ -212,6 +212,8 @@ test.describe("import to export workflow", () => {
 
   test("keeps keyboard focus visible on initial navigation", async ({ page }) => {
     await openApp(page);
+    // On slow devices the document can load before React mounts the header.
+    await expect(page.locator(".home-header .theme-toggle")).toBeVisible();
     await page.keyboard.press("Tab");
     const activeTag = await page.evaluate(() => document.activeElement?.tagName ?? "");
     expect(activeTag).not.toBe("BODY");

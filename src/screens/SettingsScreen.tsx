@@ -415,7 +415,7 @@ export function PrivacyView() {
         items={[
           "Your browser requests the app files from the site host. The host can receive connection information such as your IP address, browser and requested path. The reader uses no upload endpoint, analytics or advertising service.",
           "The reader processes imports, searches and downloads locally. Opening the issue tracker is a separate visit to GitHub. No chat content is added to that link.",
-          "Selecting Source code requests a ZIP of the application from this site. It contains project files only. No chat file is sent with that request.",
+          "Links in a chat are not fetched for previews. Opening one can contact a website or launch another app. Check the destination first, especially if the link contains a personal token.",
           "Figtree, Noto Naskh Arabic and Font Awesome Free icons are bundled with the app. No remote font service is required.",
         ]}
       />
@@ -550,7 +550,6 @@ export function AboutView() {
       <H>Project license</H>
       <P>Copyright © 2026 WhatsApp Export Reconstructor contributors. The MIT License is included in the source package.</P>
       <p className="mt-3 flex flex-wrap gap-3">
-        <a className="btn btn-outline" href="./app-source.zip" download>Download source code</a>
         <a className="btn btn-outline" href="./THIRD-PARTY-NOTICES.md" download>Third-party notices</a>
       </p>
       <Divider />

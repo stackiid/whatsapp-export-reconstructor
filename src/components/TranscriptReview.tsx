@@ -1,3 +1,4 @@
+import { LinkedText } from "./LinkedText";
 import { useMemo, useState } from "react";
 import { dateComparison } from "@/core/calendar";
 import { sourceReview } from "@/core/parser";
@@ -17,7 +18,9 @@ export function OriginalLines({ doc, message }: { doc: ChatDocument; message: Ch
       {open ? <>
         <p className="hint break-all">{name} · {doc.importSummary.sourceFilePath}</p>
         <p className="hint">Date {message.dateState}{message.marker ? ` · ${message.marker} marker` : ""}</p>
-        <pre dir="auto" className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[var(--surface-2)] p-3 font-sans">{review?.lines.slice(message.sourceLineStart-1,message.sourceLineEnd).join("\n") ?? "Reopen the original file to see these lines."}</pre>
+        <pre dir="auto" className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-[var(--surface-2)] p-3 font-sans">
+          <LinkedText text={review?.lines.slice(message.sourceLineStart - 1, message.sourceLineEnd).join("\n") ?? "Reopen the original file to see these lines."} />
+        </pre>
         {message.diagnostics.map((item,i) => <p className="hint" key={i}>{item}</p>)}
       </> : null}
     </details>

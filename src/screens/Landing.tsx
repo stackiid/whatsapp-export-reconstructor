@@ -1,14 +1,14 @@
+import { ReaderTour, PrivacyTour, SharingGuide, HomeQuestions } from "./HomeGuide";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/store";
 import { formatBytes } from "@/core/archive";
 import { DeleteSavedCopy } from "@/components/SourceControls";
 import mark from "@/brand.png?inline";
 import ArchiveArt from "@/components/ArchiveArt";
-import { Reveal, Sheet, Spinner } from "@/components/ui";
+import { Sheet, Spinner } from "@/components/ui";
 import {
   IconArchive,
   IconArrowRight,
-  IconCode,
   IconChevronDown,
   IconLock,
   IconMenu,
@@ -42,13 +42,6 @@ function Logo() {
       <img src={mark} width="42" height="42" alt="" />
       <span>Chat Reconstructor</span>
     </span>
-  );
-}
-function SourceLink() {
-  return (
-    <a href="./app-source.zip" download="WhatsApp-Export-Reconstructor-source.zip" className="source-link">
-      <IconCode size={16} /> Source code
-    </a>
   );
 }
 export default function Landing() {
@@ -116,20 +109,19 @@ export default function Landing() {
 
   const [tab, setTab] = useState<Platform>("Android");
   const [open, setOpen] = useState(false);
-  const guide = useRef<HTMLHeadingElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
-  function showGuide() {
+  function scrollToSection(id: string) {
     setOpen(false);
     requestAnimationFrame(() => {
-      guide.current?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-        block: "start",
-      });
-      guide.current?.focus({ preventScroll: true });
+      const heading = document.getElementById(id);
+      heading?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      heading?.focus({ preventScroll: true });
     });
   }
+  const showGuide = () => scrollToSection("export-guide");
   const links = (
     <>
+      <button type="button" onClick={() => scrollToSection("features")}>Features</button>
       <button type="button" onClick={showGuide}>
         How to export
       </button>
@@ -139,6 +131,7 @@ export default function Landing() {
       <button type="button" onClick={() => setScreen("storage")}>
         Storage
       </button>
+      <button type="button" onClick={() => scrollToSection("questions")}>FAQ</button>
     </>
   );
   const reset = () => {
@@ -176,7 +169,6 @@ export default function Landing() {
             >
               {theme === "light" ? <IconMoon size={20} /> : <IconSun size={20} />}
             </button>
-            <SourceLink />
             <button
               ref={menu}
               className="icon-btn menu-icon"
@@ -191,7 +183,6 @@ export default function Landing() {
         <Sheet title="Menu" open={open} onClose={reset} size="sm">
           <nav className="home-menu" aria-label="Website">
             {links}
-            <SourceLink />
             <button onClick={() => setScreen("settings")}>Settings</button>
           </nav>
         </Sheet>
@@ -258,9 +249,11 @@ export default function Landing() {
             How to export a chat <IconChevronDown size={12} />
           </button>
         </div>
+        <ReaderTour />
+        <PrivacyTour />
         <section className="home-guide" aria-labelledby="export-guide">
           <div>
-            <h2 ref={guide} tabIndex={-1} id="export-guide">
+            <h2 tabIndex={-1} id="export-guide">
               How to export a chat
             </h2>
             <p>Choose where you use WhatsApp.</p>
@@ -281,43 +274,8 @@ export default function Landing() {
             ))}
           </ol>
         </section>
-        <Reveal>
-          <section className="home-faq" aria-labelledby="questions">
-            <h2 id="questions">Before you import</h2>
-            <div>
-              <details>
-                <summary>Which files can I open?</summary>
-                <p>
-                  Choose one or more WhatsApp exports. The current limits are {formatBytes(limits.maxArchiveBytes)} per
-                  ZIP and {formatBytes(limits.maxTextBytes)} per TXT. Database backups and single-message shares cannot
-                  be opened here. An export cannot restore a WhatsApp account.
-                </p>
-                <button className="home-more" onClick={() => setScreen("settings")}>
-                  Check file limits <IconArrowRight size={16} />
-                </button>
-              </details>
-              <details>
-                <summary>Where are my chats stored?</summary>
-                <p>
-                  This browser reads the export locally. By default, reloading closes the conversation. You can choose
-                  to save one file in this browser and remove it later. Anyone using the same browser profile may see a
-                  saved copy.
-                </p>
-                <button className="home-more" onClick={() => setScreen("storage")}>
-                  Manage storage <IconArrowRight size={16} />
-                </button>
-              </details>
-              <details>
-                <summary>Why are some messages or files missing?</summary>
-                <p>
-                  Only content in your export can appear here. The reader marks missing and omitted media. If a file
-                  needs help matching, open Media to review it. Deleted content, delivery status and read receipts
-                  cannot be recovered.
-                </p>
-              </details>
-            </div>
-          </section>
-        </Reveal>
+        <SharingGuide />
+        <HomeQuestions pick={pick} />
       </div>
       <footer className="home-foot">
         <div className="home-frame">
@@ -326,7 +284,6 @@ export default function Landing() {
             <button onClick={() => setScreen("privacy")}>Privacy</button>
             <button onClick={() => setScreen("terms")}>Terms</button>
             <button onClick={() => setScreen("about")}>About &amp; licenses</button>
-            <SourceLink />
           </nav>
         </div>
       </footer>

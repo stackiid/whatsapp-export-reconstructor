@@ -1,6 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { readFile } from "node:fs/promises";
-import JSZip from "jszip";
 import { openApp } from "./navigation";
 
 const file = (name: string, content: string) => ({ name, buffer: Buffer.from(content), mimeType: "text/plain" });
@@ -124,18 +122,19 @@ test("phone guide, menu focus and privacy work at 320px with reduced motion and 
   await expect(menu).toBeInViewport();
 });
 
-test("source code downloads from the project path and contains only listed inputs", async ({ page, baseURL }) => {
+test("Home, the phone menu and About have no source download", async ({ page }) => {
   await openApp(page);
-  const link = page.getByRole("link", { name: "Source code" }).last();
-  expect(await link.evaluate((el) => (el as HTMLAnchorElement).href)).toBe(baseURL + "app-source.zip");
-  const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
-  const zip = await JSZip.loadAsync(await readFile(await download.path()), { checkCRC32: true });
-  const list = JSON.parse(await readFile("scripts/source-files.json", "utf8"));
-  expect(new Set(Object.keys(zip.files))).toEqual(new Set(list));
-  await Promise.all(list.map(async (key: string) => {
-    const [actual, expected] = await Promise.all([zip.file(key)!.async("nodebuffer"), readFile(key)]);
-    expect(actual.equals(expected), key).toBe(true);
-  }));
+  const source = page.locator('a[href*="app-source.zip"], a[download*="source"]');
+  await expect(page.locator(".home")).toBeVisible();
+  await expect(source).toHaveCount(0);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(source).toHaveCount(0);
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await page.getByRole("button", { name: "About & licenses", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Third-party notices" })).toBeVisible();
+  await expect(source).toHaveCount(0);
 });
 
 test("reader review leads with the selected chat's date comparison", async ({ page }) => {

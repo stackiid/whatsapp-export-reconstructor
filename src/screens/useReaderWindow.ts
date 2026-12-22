@@ -1,3 +1,4 @@
+import { reducedMotion } from "@/components/motion";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "@/store";
 import type { ChatDocument } from "@/core/types";
@@ -43,11 +44,66 @@ export function useReaderWindow(doc: ChatDocument | null, index: SearchIndex | n
   const [away, setAway] = useState(false);
   const pinned = useRef(!focus && !anchor.current);
   const savedPoint = useRef(false);
-  const interacted=useRef(false);
+  const interacted = useRef(false);
+  const [travelling, setTravelling] = useState(false);
+  const moving = useRef(false);
+
+  function goLatest() {
+    if (!doc || !index || moving.current) return;
+    interacted.current = true;
+    if (reducedMotion()) {
+      useApp.getState().setFocusMessage(doc.messages[doc.messages.length - 1].id);
+      return;
+    }
+    moving.current = true;
+    setTravelling(true);
+  }
+
+  // For a long jump the reader appends only the tail of the transcript.
+  // Preserve the current rows until the final window can take their place.
+  useLayoutEffect(() => {
+    const root = scrollRef.current;
+    if (!travelling || !root || !index) return;
+    const from = root.scrollTop;
+    const distance = Math.max(0, root.scrollHeight - root.clientHeight - from);
+    const duration = Math.min(650, 250 + Math.sqrt(distance) * 4);
+    let started: number | undefined;
+    let frame = 0;
+    const finish = (interrupted: boolean) => {
+      if (!moving.current) return;
+      moving.current = false;
+      cancelAnimationFrame(frame);
+      if (!interrupted) root.scrollTop = root.scrollHeight;
+      pinned.current = !interrupted;
+      savedPoint.current = true;
+      anchor.current = firstVisible(root);
+      const position = anchor.current && index.byId.get(anchor.current.messageId)?.sequence;
+      if (!interrupted || (position !== undefined && position >= start + WINDOW_SIZE)) {
+        setStart(windowStart(index.totalMessages, interrupted ? position! : index.totalMessages - 1));
+      }
+      setTravelling(false);
+    };
+    const cancel = () => finish(true);
+    const advance = (now: number) => {
+      started ??= now;
+      const progress = Math.min(1, (now - started) / duration);
+      const eased = progress * progress * (3 - 2 * progress);
+      root.scrollTop = from + (root.scrollHeight - root.clientHeight - from) * eased;
+      if (progress < 1) frame = requestAnimationFrame(advance);
+      else finish(false);
+    };
+    const inputs = ["wheel", "touchstart", "pointerdown", "keydown"];
+    for (const event of inputs) root.addEventListener(event, cancel, { passive: true });
+    frame = requestAnimationFrame(advance);
+    return () => {
+      cancelAnimationFrame(frame);
+      for (const event of inputs) root.removeEventListener(event, cancel);
+    };
+  }, [travelling, start, index]);
 
   useLayoutEffect(() => {
     const root = scrollRef.current;
-    if (!root || !id || !index || !doc) return;
+    if (!root || !id || !index || !doc || travelling) return;
     const pos = focus ? index.byId.get(focus)?.sequence : undefined;
     if (pos !== undefined) {
       const next = windowStart(index.totalMessages, pos);
@@ -129,7 +185,7 @@ export function useReaderWindow(doc: ChatDocument | null, index: SearchIndex | n
     observer?.observe(root);
     for (const row of root.querySelectorAll<HTMLElement>("[data-record], [data-intro]")) observer?.observe(row);
     // The first scroll can be our own initial jump. Do not overwrite a saved position.
-    if(focus) interacted.current=true;
+    if (focus) interacted.current = true;
     const noteMovement = () => {
       interacted.current = true;
     };
@@ -143,7 +199,7 @@ export function useReaderWindow(doc: ChatDocument | null, index: SearchIndex | n
         root.removeEventListener(kind, noteMovement);
       root.removeEventListener("scroll", onScroll);
     };
-  }, [id, doc, index, focus, start, context]);
+  }, [id, doc, index, focus, start, context, travelling]);
 
   useLayoutEffect(
     () => () => {
@@ -166,5 +222,5 @@ export function useReaderWindow(doc: ChatDocument | null, index: SearchIndex | n
     },
     [id, context],
   );
-  return { scrollRef, start, currentDay, away };
+  return { scrollRef, start, currentDay, away, goLatest, travelling };
 }

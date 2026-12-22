@@ -87,13 +87,15 @@ export default function SearchScreen() {
     filters.mediaState !== "any" ||
     !filters.includeSystemEvents
   );
+  const inSearch = useApp((s) => s.screen === "search");
   useLayoutEffect(()=>{
+    if (!inSearch) return;
     const pane=scroller.current;
     return ()=>{
       const latest=useApp.getState();
       if(pane && !latest.searchView.inContext && latest.searchView.result===results && results)latest.updateSearch({scrollTop:pane.scrollTop});
     };
-  },[results]);
+  },[results, inSearch]);
   const first = view.page * PAGE_SIZE;
   const hits = useMemo(() => results?.hits.slice(first, first + PAGE_SIZE) ?? progress?.hits ?? [], [results, first, progress]);
   const pages = Math.ceil((results?.hits.length ?? 0) / PAGE_SIZE);

@@ -1,3 +1,4 @@
+import { Presence } from "./motion";
 import {useLayerBack} from "./navigation";
 import {
   useEffect,
@@ -104,10 +105,10 @@ export function Sheet({
     };
   }, [open]);
 
-  if (!open) return null;
   const width = size === "sm" ? "sm:max-w-sm" : size === "lg" ? "sm:max-w-3xl" : "sm:max-w-xl";
 
   return (
+    <Presence>{open ? (
     <div className="sheet-layer fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <div
         className="overlay-in absolute inset-0 bg-[var(--scrim)]"
@@ -138,6 +139,7 @@ export function Sheet({
         {footer ? <footer className="safe-bottom border-t border-[var(--line)] bg-[var(--surface-2)] px-5 py-3">{footer}</footer> : null}
       </div>
     </div>
+    ) : null}</Presence>
   );
 }
 

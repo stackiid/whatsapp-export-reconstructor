@@ -6,9 +6,9 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Version 10.2.0** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
+**Version 10.3.0** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
 
-The planned [GitHub Pages address](https://stackiid.github.io/whatsapp-export-reconstructor/) requires a separate publication decision. To use this version now, see [Quick start](#quick-start). The full release ZIP includes the [verification report](docs/reports/phase-10.2-controls.md) and [visual comparison](docs/reports/phase-10.2-comparison.html).
+The planned [GitHub Pages address](https://stackiid.github.io/whatsapp-export-reconstructor/) requires a separate publication decision. To use this version now, see [Quick start](#quick-start). The full release ZIP includes the [verification report](docs/reports/phase-10.3-experience.md) and [visual comparison](docs/reports/phase-10.3-comparison.html).
 
 Use only invented examples in public issues. Never share a chat, private media, identifying filenames, real screenshots or browser traces. See [Contributing](CONTRIBUTING.md) and [Reporting sensitive issues](SECURITY.md).
 
@@ -71,7 +71,7 @@ The reader menu offers the keyboard guide. Browser Back closes the top sheet fir
 ```bash
 npm ci
 npm run dev          # local development server
-npm run build        # production build including dist/index.html and dist/app-source.zip
+npm run build        # production build including dist/index.html
 npm run preview      # serve the production build
 ```
 
@@ -89,7 +89,7 @@ npm run verify:pages
 npm run test:bench
 ```
 
-The default build is a local preview. The Pages build reads the public repository and HTTPS address from `release.json` and verifies the distribution. The subpath tests use the same address and path. See [Testing](docs/testing.md) and [Deployment](docs/deployment.md) in the full repository. The in-app source ZIP is a buildable subset that omits the historical reports and documentation directory.
+The default build is a local preview. The Pages build reads the public repository and HTTPS address from `release.json` and verifies the distribution. The subpath tests use the same address and path. See [Testing](docs/testing.md) and [Deployment](docs/deployment.md) in the full repository.
 
 ## Using it
 
@@ -105,7 +105,7 @@ The default build is a local preview. The Pages build reads the public repositor
 
 Choose **Storage** from the home menu, or **Settings → View storage**, to inspect the saved file, open sources and search history. The source size is exact. The browser’s usage estimate covers the entire origin and can include other sites under the same GitHub Pages account. The app does not encrypt stored copies.
 
-**Source code** downloads a buildable snapshot from the same host on request. It contains the allowlisted source, license, lockfile, tests, workflows, public assets and build tools. The full phase ZIP also contains the project documentation, historical reports and comparison files. Keep the other files in the production directory alongside the inlined page so the source download works.
+The full release ZIP includes the source, documentation, tests and workflows. The public build includes the reader and attribution files.
 
 ### Large ZIP archives
 
@@ -130,7 +130,7 @@ The bottom bar is read-only. You cannot send messages. Reading styles are separa
 - Search for a phrase in quotes. Choose **Show surrounding messages** and use **Previous** or **Next** to move between matches. **Return to results** restores focus on the current match. The back arrow returns to where you were reading.
 - **Select page** and **Select all** replace prior selections in the search scope. Open the export screen from a result, choose other chats to include, then choose **All search results**. The ZIP keeps a separate folder for each chat.
 - Open the conversation details to change alignment or assign a local label. Labels appear alongside the original names. Labels, alignment, selection and redaction settings belong to the chat and last only for this session. Marks and reading position can be saved with the source.
-- **Media → Links** shows web addresses as text. Choose an address to open the message that contains it. **Documents** locates files and references, including unresolved ones.
+- **Media → Links** lists clickable addresses. Choose **View message** to jump to the conversation. Opening a link may contact a third party or launch another app. **Documents** locates files and references, including unresolved ones.
 
 ---
 
@@ -179,6 +179,7 @@ release.json       approved public addresses for the Pages build
 
 ## Documentation
 
+- [Phase 10.3 experience](docs/reports/phase-10.3-experience.md) and [screen comparison](docs/reports/phase-10.3-comparison.html)
 - [Phase 10.2 interface refinements](docs/reports/phase-10.2-controls.md) and [screen comparison](docs/reports/phase-10.2-comparison.html)
 - [Phase 10.1 reader updates](docs/reports/phase-10.1-reader.md) and [screen comparison](docs/reports/phase-10.1-comparison.html)
 - [Phase 10 release](docs/reports/phase-10-release.md) and [screen comparison](docs/reports/phase-10-comparison.html)

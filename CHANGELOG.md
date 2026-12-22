@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 10.3.0 · 20 December 2026
+
+- Add a fictional chat tour, an offline check, local data controls, guidance for sharing and eight animated FAQs.
+- Fade in pages, smooth theme changes, and animate both opening and closing for dialogs and panels. Respect reduced motion throughout.
+- Make the latest-message arrow smaller and its scroll interruptible.
+- Open recognized links, email addresses and international numbers from a message or the Links view with no automatic previews.
+- Remove source downloads from the interface and public build. The separate release ZIP includes the full project.
+
+## 10.2.0 · 20 December 2026
+
+- Restore the project mark, refine theme and navigation controls, and use a floating double chevron in the reader.
+- Introduce themed selection menus and slimmer buttons.
+
 ## 10.1.0 · 19 December 2026
 
 ### Reader and import improvements

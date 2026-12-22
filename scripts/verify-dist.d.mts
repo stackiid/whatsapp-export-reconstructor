@@ -12,5 +12,3 @@ export function scanDist(
 ): ScanResult;
 export const KNOWN_INERT: RegExp[];
 export const TEXT_EXT: Set<string>;
-
-export function checkSource(dir: string): Promise<number>;

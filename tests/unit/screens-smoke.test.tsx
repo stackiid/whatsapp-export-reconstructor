@@ -24,7 +24,7 @@ describe("screens render without crashing", () => {
     expect(html).toContain("Import WhatsApp Chat");
     expect(html.replace(/<[^>]+>/g, "")).toContain("Read your exported WhatsApp chats again.");
     expect(html).toContain("Your files stay on this device.");
-    expect(html).toContain("./app-source.zip");
+    expect(html).not.toContain("./app-source.zip");
     // One dominant CTA: the import button is the only large primary button.
     expect(html.match(/btn btn-primary btn-lg/g)?.length).toBe(1);
     expect(html).not.toMatch(/linear-gradient|radial-gradient/);

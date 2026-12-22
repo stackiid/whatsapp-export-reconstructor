@@ -4,14 +4,19 @@ A WhatsApp-inspired visual language for this independent tool. No WhatsApp
 logo, artwork or font is used, and the interface does not imply endorsement.
 Shared tokens and controls live in `src/index.css`, `src/components/ui.tsx` and
 `src/components/icons.tsx`. The public website uses `src/home.css`. Its container
-queries measure the available pane, so an open session rail can reduce the space
-without hiding the menu. The reader keeps its own theme and type scale.
+queries measure the available space. Only the chat reader shows the session rail. The reader keeps its own theme and type scale.
 
 ## Website and first import
 
 The cream background, ink heading, pale green hero and bright primary button introduce the file picker. The title starts near 40 px on phones and reaches 80 px in wide layouts. The dark hover fill has a white label. The local SVG shows a file opening into a conversation without sample message text. The layout contains no sample chats. Reduced motion removes the entrance animation and drag movement.
 
-On phones, the navigation sheet contains export instructions, privacy, storage and the local source download. Escape restores focus. The guide button moves focus to the instructions. The batch list renders no message snippets until requested. Reopening it resets that choice. The Cancel action stays in the import header. The saved file and the origin-wide storage estimate have separate labels.
+On phones, the navigation sheet contains the feature tour, export instructions, privacy, storage, FAQ and settings. Escape restores focus. The guide button moves focus to the instructions. The batch list renders no message snippets until requested. Reopening it resets that choice. The Cancel action stays in the import header. The saved file and the origin-wide storage estimate have separate labels.
+
+## Motion and reading
+
+The inline loader appears while the app arrives. A progress bar runs through screen changes and clears once the new content can paint. Home fades in over 360 ms. Other views use a 240 ms fade. Centered dialogs zoom and sheets slide from the screen edge. Exit content becomes inert immediately. The FAQ uses a height transition so answers can wrap at any text size.
+
+The floating double chevron measures 34 px with a fine pointer and 36 px on touch screens with a larger hit area. Jumping to the latest record uses the current message window and a bounded slice of the end of the chat. Touch, wheel and keyboard input can stop the scroll. Reduced motion skips animated travel, fades and theme transitions.
 
 ## Palette and roles
 

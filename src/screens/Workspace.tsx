@@ -1,3 +1,4 @@
+import { Presence } from "@/components/motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useApp, type Screen } from "@/store";
 import { buildLibraryRows, filterRows, sortRows, EMPTY_LIBRARY_FILTER } from "@/core/workspace";
@@ -403,7 +404,7 @@ export default function Workspace({ screen, panel }: { screen: Screen; panel: Re
           <Conversation />
         </section>
       ) : null}
-      {isPanel ? (
+      <Presence>{isPanel ? (
         <section
           ref={side}
           className="desk-panel"
@@ -412,7 +413,7 @@ export default function Workspace({ screen, panel }: { screen: Screen; panel: Re
         >
           {panel}
         </section>
-      ) : null}
+      ) : null}</Presence>
       <Sheet open={help} onClose={() => setHelp(false)} title="Keyboard shortcuts">
         <dl className="desk-shortcuts">
           {keyHelp.map(([key, label]) => (

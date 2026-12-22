@@ -1,3 +1,4 @@
+import { addresses } from "./links";
 import type { RecordRef } from "./workspace";
 import { finish, yieldToInput, type Steps } from "./importWork";
 /**
@@ -70,10 +71,7 @@ export function* buildIndexSteps(messages: ChatMessage[]): Steps<SearchIndex> {
       participants.set(m.senderId, positions);
     }
     if (m.attachments.length) attachments.push(m.sequence);
-    // Treat web addresses as inert transcript text. Never fetch or render a preview.
-    for (const match of m.body.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"\u200e\u200f]+/giu)) {
-      links.push({ sequence: m.sequence, text: match[0].replace(/[.,!?:;،۔]+$/u, "") });
-    }
+    for (const { text } of addresses(m.body)) links.push({ sequence: m.sequence, text });
     diagnosticCount += m.diagnostics?.length ?? 0;
     const entry: SearchEntry = {
       messageId: m.id,

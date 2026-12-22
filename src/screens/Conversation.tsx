@@ -64,7 +64,7 @@ function Reader() {
   const [menu, setMenu] = useState(false);
   const [returning] = useState(() => useApp.getState().previousScreen === "library");
   const [point] = useState(() => (doc ? useApp.getState().anchors[doc.id] : undefined));
-  const { scrollRef, start, currentDay, away } = useReaderWindow(doc, index);
+  const { scrollRef, start, currentDay, away, goLatest, travelling } = useReaderWindow(doc, index);
   const [record, setRecord] = useState("");
   const setFocusMessage = useApp((s) => s.setFocusMessage);
   const flashMessageId = useApp((s) => s.flashMessageId);
@@ -175,6 +175,9 @@ function Reader() {
     });
   };
   const shown = messages.slice(start, start + WINDOW_SIZE);
+  if (travelling && start + WINDOW_SIZE < messages.length) {
+    shown.push(...messages.slice(Math.max(start + WINDOW_SIZE, messages.length - 32)));
+  }
   const diagnosticCount = index.diagnosticCount;
 
   const copySelection = (context: boolean) => {
@@ -452,7 +455,7 @@ function Reader() {
               );
             })}
 
-            {start + WINDOW_SIZE < messages.length ? (
+            {!travelling && start + WINDOW_SIZE < messages.length ? (
               <div className="text-center">
                 <button className="date-chip" onClick={() => jumpTo(messages[start + WINDOW_SIZE].id)}>
                   Later messages
@@ -473,14 +476,15 @@ function Reader() {
           <button
             type="button"
             className="jump-latest"
+            disabled={travelling}
             aria-label="Jump to latest message"
             title="Jump to latest message"
             onClick={() => {
               setResumeDismissed(doc.id);
-              jumpTo(messages[messages.length - 1].id);
+              goLatest();
             }}
           >
-            <IconAnglesDown size={24} />
+            <IconAnglesDown size={16} />
           </button>
         ) : null}
       </div>

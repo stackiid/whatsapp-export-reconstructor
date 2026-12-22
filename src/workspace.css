@@ -28,9 +28,16 @@
   min-height: 0;
   flex: none;
 }
-.desk-reader,
-.desk-panel {
+.desk-reader {
   flex: 1;
+}
+/* A full-page tool must retain its width even during the frame in which
+   the reader and chat list remount. A flex item can reflow before its
+   exit class arrives and the browser would save the wrong scroll offset. */
+.desk-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
 }
 .desk[data-mode="split"] {
   --rail-width: 56px;

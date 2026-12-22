@@ -1,5 +1,4 @@
 import { siteSettings, writeSite } from "./scripts/site.mjs";
-import { sourceBundle } from "./scripts/sourceBundle";
 import path from "path";
 import { fileURLToPath } from "url";
 import tailwindcss from "@tailwindcss/vite";
@@ -19,7 +18,6 @@ export default defineConfig({
     react(),
     tailwindcss(),
     viteSingleFile({ overrideConfig: { base } }),
-    sourceBundle(__dirname),
     {
       name: "pages-metadata",
       apply: "build",

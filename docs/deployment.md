@@ -8,7 +8,7 @@
 | Public target | [https://stackiid.github.io/whatsapp-export-reconstructor/](https://stackiid.github.io/whatsapp-export-reconstructor/) |
 | Support | [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues) |
 | Release inputs | `release.json`, locked dependencies, Node version in `.nvmrc` |
-| Public content | Only the ten files in verified `dist/`, including a fixed project source download |
+| Public content | Only the nine verified public files in `dist/` |
 | Publication | Manual workflow on main with the full approved commit SHA and explicit publish confirmation |
 
 A successful push or pull request runs **Validate project**. It cannot publish. The separate **Publish approved revision to GitHub Pages** workflow repeats the checks and deploys the tested files only after a release decision. Never publish the repository root as a static site.
@@ -42,7 +42,7 @@ The default root build discourages indexing and has no canonical URL. A public b
 - `404.html` sends visitors back to the project import screen, even from a missing nested path.
 - `manifest.webmanifest`, `icon.png`, `social-preview.png` and `social-preview.svg` are local assets. The share card can be regenerated with `npm run social` after a build with Chromium installed. Rebuild and recheck afterward.
 - `sitemap.xml` lists the single public entry point. Hash routes are excluded. Crawlers look for [the host-level robots file](https://stackiid.github.io/robots.txt). The copy at the project path cannot set rules for that host. Configure the host root separately if you control it. A crawler directive cannot protect private data.
-- `THIRD-PARTY-NOTICES.md` and `app-source.zip` provide attribution and a buildable source snapshot. The archive comes from a fixed list and is checked byte by byte. The full repository ZIP also includes reports and comparison pages.
+- `THIRD-PARTY-NOTICES.md` provides attribution. The separate source ZIP includes the tests and documentation.
 
 Other projects hosted on the same HTTPS origin can share access to browser storage. Keep the default memory-only mode for sensitive work and avoid saving private data on a shared browser. Review every download before sharing.
 

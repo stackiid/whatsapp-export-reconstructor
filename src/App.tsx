@@ -1,3 +1,4 @@
+import { usePageMotion, reducedMotion } from "@/components/motion";
 import Workspace from "./screens/Workspace";
 import { useArchiveRoutes } from "@/components/navigation";
 import { resolveStyle } from "@/core/reader";
@@ -99,13 +100,23 @@ export default function App() {
     };
   }, []);
   // Reflect theme and presentation mode on the root element for CSS variables.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
+    const animate = root.hasAttribute("data-ready") && root.dataset.theme !== theme && !reducedMotion();
+    root.dataset.ready = "true";
+    if (animate) root.classList.add("theme-shifting");
     root.dataset.theme = theme;
     root.dataset.appearance = resolveStyle(appearance, navigator.userAgent, navigator.maxTouchPoints);
     root.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", theme === "dark" ? "#111b21" : "#fcf5eb");
+    if (!animate) return;
+    const stop = () => root.classList.remove("theme-shifting");
+    const timer = window.setTimeout(stop, 410);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
   }, [theme, appearance]);
 
   // Hash routing keeps deep links and the back button working on static hosts
@@ -135,41 +146,19 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast, setToast]);
 
-  // The notification ends after the new screen paints. A slow render can
-  // consume the entire grace period before the browser gets its first frame.
-  useLayoutEffect(() => {
-    const progress = document.getElementById("route-progress");
-    if (!progress) return;
-    let frame = 0;
-    const unsubscribe = useApp.subscribe((next, previous) => {
-      if (next.screen === previous.screen && next.activeConversationId === previous.activeConversationId) return;
-      cancelAnimationFrame(frame);
-      const start = performance.now();
-      progress.hidden = false;
-      progress.style.setProperty("--grace", "120ms");
-      frame = requestAnimationFrame(() => {
-        progress.style.setProperty("--grace", Math.max(0, 120 - (performance.now() - start)) + "ms");
-        frame = requestAnimationFrame(() => {
-          progress.hidden = true;
-        });
-      });
-    });
-    return () => {
-      unsubscribe();
-      cancelAnimationFrame(frame);
-    };
-  }, []);
+  const { main, progress } = usePageMotion(screen);
   const fullHeight = FULL_HEIGHT.includes(screen);
   const workspace =
     hasChats && (screen === "conversation" || screen === "search" || screen === "gallery" || screen === "export");
 
   return (
     <div className="viewport-shell app-bg flex h-[100dvh] overflow-hidden">
-      <div id="route-progress" role="status" hidden>
+      <div id="route-progress" ref={progress} role="status" aria-hidden="true">
         <span className="sr-only">Opening view…</span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <main
+          ref={main}
           key={workspace ? "workspace" : screen}
           className={cn("min-h-0 flex-1", fullHeight ? "overflow-hidden" : "thin-scroll overflow-y-auto")}
         >
