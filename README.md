@@ -6,7 +6,7 @@ Everything happens in the browser tab. There is no backend, no upload endpoint, 
 
 > Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
 
-**Version 10.3.0** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
+**Version 10.4.0** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
 
 The planned [GitHub Pages address](https://stackiid.github.io/whatsapp-export-reconstructor/) requires a separate publication decision. To use this version now, see [Quick start](#quick-start). The full release ZIP includes the [verification report](docs/reports/phase-10.3-experience.md) and [visual comparison](docs/reports/phase-10.3-comparison.html).
 
@@ -120,7 +120,9 @@ The per-file, transcript, count and expansion limits still apply. A large ZIP ca
 3. Use **Jump → First message** for the beginning. Scroll up to reveal the round double arrow at the lower right. Click it to jump to the last message. The reader remembers where you left off when you open search or the gallery. On returning to a chat, **Resume reading** takes you to the remembered record when one is available.
 4. Press and hold a message or choose **Message actions → Select for export**. Add messages with their selection controls. Copy the selected text with or without its source sender and time, or choose **Export selected**. Review personal details before sharing.
 5. Choose **Message actions → Bookmark** and return using **Saved**. Expand **Original text** in the message actions to inspect the transcript lines. The reader also shows literal formatting markers on highlighted matches so the source offsets stay accurate.
-6. Open a photo to swipe between images or pinch to zoom. The arrows step through all linked attachments. Tap the zoom percentage to reset. Choose **Play video inline** to watch in place. For voice notes, use the playback timeline to seek and choose **1×**, **1.5×** or **2×**. The waveform depends on successful local audio decoding. If the browser cannot play a linked file, use **Download original**.
+6. Tap a photo or sticker to see the whole image. Swipe between items or pinch to zoom. Tap the zoom percentage to reset. Use **Download original** for the unchanged file.
+7. For video, press the centre play button to watch in the chat. The upper left button opens the viewer and the upper right downloads the original. While watching inline, use the close button to return to the paused frame.
+8. Tap play on a voice message, drag the playhead to seek, or cycle through **1×**, **1.5×** and **2×**. The avatar opens the larger player. A seek bar replaces the waveform for long, silent or unsupported waveform sources. The browser determines which media formats can play. If a preview fails, choose **Download original**.
 
 The bottom bar is read-only. You cannot send messages. Reading styles are separate from the two existing HTML export templates. Android, iPhone and Automatic default to the standard export template. Modern defaults to the Modern export template.
 
@@ -179,6 +181,7 @@ release.json       approved public addresses for the Pages build
 
 ## Documentation
 
+- [Phase 10.4 media in chat](docs/reports/phase-10.4-media.md) and [screen comparison](docs/reports/phase-10.4-comparison.html)
 - [Phase 10.3 experience](docs/reports/phase-10.3-experience.md) and [screen comparison](docs/reports/phase-10.3-comparison.html)
 - [Phase 10.2 interface refinements](docs/reports/phase-10.2-controls.md) and [screen comparison](docs/reports/phase-10.2-comparison.html)
 - [Phase 10.1 reader updates](docs/reports/phase-10.1-reader.md) and [screen comparison](docs/reports/phase-10.1-comparison.html)

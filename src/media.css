@@ -1,0 +1,345 @@
+/* The caption and the preview share one measured width. */
+.phone-reader .message-row .bubble.media-bubble {
+  width: min(calc(var(--media-width) + 6px), 72vw);
+  padding: 3px;
+  border-radius: 10px;
+}
+.phone-reader .message-row .media-bubble[data-portrait] {
+  max-width: min(84%, 65vw);
+}
+.media-bubble .sender-name {
+  padding: 2px 6px 0;
+}
+.media-bubble .bubble-body {
+  padding: 5px 6px 2px;
+}
+.media-origin {
+  margin: 2px 5px 4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.chat-attachment + .chat-attachment {
+  margin-top: 4px;
+}
+.media-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--frame-aspect, 4/3);
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #17252b;
+  color: #fff;
+}
+.media-wait {
+  display: grid;
+  place-items: center;
+}
+.media-stage :is(.photo-open, img, video, .video-start) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  padding: 0;
+  object-fit: cover;
+}
+.media-stage video:fullscreen {
+  object-fit: contain;
+}
+.media-stage :is(.photo-open, .video-start):focus-visible {
+  outline: 3px solid white;
+  outline-offset: -4px;
+}
+.media-stage .video-start {
+  display: grid;
+  place-items: center;
+}
+.video-start span,
+.media-corners button,
+.video-length,
+.video-notice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(11 20 26 / 62%);
+  color: white;
+  border: none;
+  border-radius: 999px;
+  transition: background-color 0.18s;
+}
+.video-start span {
+  width: 48px;
+  height: 48px;
+  padding-left: 3px;
+}
+.video-length,
+.video-notice {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  font-size: 12px;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 6px;
+  pointer-events: none;
+}
+.video-notice {
+  bottom: 50%;
+  right: 5px;
+}
+.media-corners {
+  position: absolute;
+  inset: 6px 6px auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.media-corners .icon-btn {
+  background: rgb(11 20 26 / 62%);
+  color: white;
+}
+.media-corners.photo-download {
+  justify-content: flex-end;
+}
+.media-corners button {
+  width: 34px;
+  height: 34px;
+  pointer-events: auto;
+}
+.media-corners button:hover,
+.video-start:hover span {
+  background: rgb(11 20 26 / 84%);
+  color: white;
+}
+.media-corners [role="alert"] {
+  position: absolute;
+  top: 40px;
+  background: #14222a;
+  padding: 5px;
+  border-radius: 5px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .photo-download {
+    transition: opacity 0.18s;
+  }
+  .photo-stage:not(:hover, :focus-within) .photo-download {
+    opacity: 0;
+  }
+}
+/* Leave the native controls and failure messages unobstructed. */
+.media-bubble[data-overlay]:has(.photo-stage, .video-stage[data-playing="false"]) .bubble-body {
+  position: absolute;
+  inset: auto 3px 3px;
+  padding: 20px 5px 2px;
+  background: linear-gradient(to top, rgb(0 0 0 / 58%), transparent);
+  border-radius: 0 0 7px 7px;
+  pointer-events: none;
+}
+.phone-reader .media-bubble[data-overlay]:has(.photo-stage, .video-stage[data-playing="false"]) .bubble-meta {
+  color: white;
+  margin: 0;
+  font-size: 12px;
+  text-shadow: 0 1px 2px #000a;
+}
+.media-bubble[data-overlay] .bubble-meta button {
+  pointer-events: auto;
+}
+.media-bubble[data-overlay]:has(.photo-stage, .video-stage[data-playing="false"]) .bubble-meta > * {
+  color: inherit;
+}
+.phone-reader .message-row .bubble.sticker {
+  width: clamp(104px, 32vw, 136px);
+  padding: 0;
+}
+[data-kind="sticker"] .media-stage {
+  width: min(100%, clamp(104px, 32vw, 136px));
+  aspect-ratio: 1;
+  background: transparent;
+  border-radius: 0;
+}
+[data-kind="sticker"] .photo-open img {
+  object-fit: contain;
+}
+.bubble.sticker .sender-name {
+  width: fit-content;
+}
+.phone-reader .bubble.sticker .bubble-meta {
+  margin: 2px 0 0;
+  border-radius: 14px;
+}
+
+/* The browser's range input handles pointer, touch and keyboard seeking. */
+.phone-reader .message-row .bubble[data-media="audio"] {
+  width: 326px;
+  max-width: min(94%, 326px);
+  container-type: inline-size;
+}
+.clip-player {
+  --wave: color-mix(in srgb, var(--chat-meta) 50%, transparent);
+  --thumb: #25a6e9;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-areas: "track avatar" "tools avatar";
+  align-items: center;
+  gap: 0 10px;
+  padding: 0 2px;
+  color: var(--chat-meta);
+}
+.bubble-out .clip-player {
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-areas: "avatar track" "avatar tools";
+  color: var(--chat-meta-out);
+}
+.clip-player audio {
+  display: none;
+}
+.clip-avatar {
+  grid-area: avatar;
+  position: relative;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: 1px;
+  border-radius: 50%;
+  color: white;
+  background: #87a4ad;
+}
+.clip-avatar .fa-microphone {
+  position: absolute;
+  bottom: -1px;
+  left: -2px;
+  color: var(--thumb);
+  filter: drop-shadow(1px 0 var(--fill)) drop-shadow(-1px 0 var(--fill)) drop-shadow(0 -1px var(--fill));
+}
+.bubble-out .clip-avatar {
+  align-self: center;
+  margin: 0;
+}
+.bubble-out .clip-avatar .fa-microphone {
+  left: auto;
+  right: -2px;
+}
+.clip-track {
+  grid-area: track;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.clip-play {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 38px;
+}
+.clip-seek {
+  position: relative;
+  flex: 1;
+  height: 38px;
+  display: flex;
+  align-items: center;
+}
+.clip-signal {
+  width: 100%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 1.25px;
+}
+.clip-signal > span {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--wave);
+}
+.clip-signal [data-played="true"] {
+  background: currentColor;
+}
+.clip-line {
+  height: 3px;
+  width: 100%;
+  border-radius: 2px;
+  background: linear-gradient(to right, currentColor var(--played), var(--wave) var(--played));
+}
+.clip-seek input[type="range"] {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.clip-seek input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--thumb);
+}
+.clip-seek input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--thumb);
+}
+.clip-tools {
+  grid-area: tools;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 7px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.clip-time {
+  min-width: 34px;
+  text-align: center;
+}
+.clip-rate {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-weight: 600;
+  width: 37px;
+  border-radius: 12px;
+  height: 22px;
+}
+.clip-tools .icon-btn {
+  border: none;
+  width: 29px;
+  height: 28px;
+  color: inherit;
+}
+.clip-tools [role="alert"],
+.clip-player p {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.clip-play:hover,
+.clip-rate:hover,
+.clip-tools .icon-btn:hover {
+  color: var(--chat-text);
+}
+
+@container (max-width: 271px) {
+  .clip-tools {
+    column-gap: 3px;
+  }
+  .clip-signal {
+    gap: 1px;
+  }
+}
+@container (min-width: 251px) {
+  [data-overlay] .chat-attachment[data-kind="audio"]:not(:has([role="status"], [role="alert"])) + .bubble-body {
+    margin-top: -19px;
+    pointer-events: none;
+  }
+  [data-overlay] .chat-attachment[data-kind="audio"] + .bubble-body .bubble-meta button {
+    pointer-events: auto;
+  }
+}

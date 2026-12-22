@@ -71,3 +71,6 @@ export const IconKeyboard = make("\uf11c", "keyboard");
 export const IconFolder = make("\uf07c", "folder-open");
 export const IconSpinner = make("\uf110", "spinner");
 export const IconUser = make("\uf007", "user");
+export const IconPause = make("\uf04c", "pause");
+export const IconExpand = make("\uf065", "expand");
+export const IconMusic = make("\uf001", "music");

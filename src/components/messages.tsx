@@ -1,6 +1,8 @@
 import { reducedMotion } from "./motion";
-import {useLayerBack} from "./navigation";
-import { VoiceNote } from "./VoiceNote";
+import { useLayerBack } from "./navigation";
+import { InlineVideo } from "./InlineVideo";
+import { pauseOtherMedia, usePlayback } from "./playback";
+import { VoiceNote, InlineAudio } from "./VoiceNote";
 import { fragments } from "@/core/reader";
 import { IconArrowLeft, IconBan, IconCheck } from "./icons";
 import type { PointerEvent as ReactPointerEvent } from "react";
@@ -36,7 +38,11 @@ export const ACCENTS = ["#0f766e", "#b45309", "#1d4ed8", "#be123c", "#15803d", "
 
 // Bright names on a dark bubble, deeper fills behind white avatar initials.
 const DARK_NAMES = ["#54d8c6", "#ffbb78", "#9bbbff", "#ff94ae", "#73dd96", "#72ddf5", "#ffa078", "#b4db78"];
-export function accentFor(participantId: string | undefined, participants: { id: string }[], darkTextSurface = false): string {
+export function accentFor(
+  participantId: string | undefined,
+  participants: { id: string }[],
+  darkTextSurface = false,
+): string {
   if (!participantId) return "var(--text-3)";
   const index = participants.findIndex((p) => p.id === participantId);
   const palette = darkTextSurface ? DARK_NAMES : ACCENTS;
@@ -51,7 +57,6 @@ export function CategoryGlyph({ category, size = 18 }: { category: string; size?
   if (category === "document") return <IconDoc size={size} />;
   return <IconDoc size={size} />;
 }
-
 
 type PreviewMode = "thumbnail" | "image" | "file";
 function usePreview(entry: ArchiveEntry | undefined, enabled: boolean, mode: PreviewMode) {
@@ -142,13 +147,21 @@ export function DownloadOriginal({
         type="button"
         disabled={busy}
         onClick={() => void download()}
+        title={compact ? "Download original" : undefined}
         aria-label={compact ? `Download original ${entry.path}` : undefined}
         className={cn(
           compact ? "icon-btn" : "btn btn-sm",
           dark ? "bg-[rgba(255,255,255,0.12)] text-[var(--band-ink)]" : "btn-outline",
         )}
       >
-        {busy ? <span className="spinner"><IconSpinner size={16} /></span> : <IconDownload size={16} />} {compact ? null : busy ? "Preparing file" : "Download original"}
+        {busy ? (
+          <span className="spinner">
+            <IconSpinner size={16} />
+          </span>
+        ) : (
+          <IconDownload size={16} />
+        )}{" "}
+        {compact ? null : busy ? "Preparing file" : "Download original"}
       </button>
       {failed ? (
         <span role="alert" className="text-[12px]">
@@ -167,78 +180,36 @@ function usePreviewFailure(a: ChatAttachment, failed: boolean) {
   }, [failed, a, docId, link]);
 }
 
-function InlineVideo({ entry, attachment }: { entry: ArchiveEntry; attachment: ChatAttachment }) {
-  const [playing, setPlaying] = useState(false);
-  const [unsupported, setUnsupported] = useState(false);
-  const viewer = useApp((s) => s.viewerAttachmentId);
-  const { url, failed } = usePreview(entry, playing && !viewer, "file");
-  const playback = useRef<HTMLVideoElement | null>(null);
-  const bind = useCallback(
-    (node: HTMLVideoElement | null) => {
-      const previous = playback.current;
-      if (previous && previous !== node) {
-        previous.pause();
-        previous.removeAttribute("src");
-        previous.load();
-      }
-      if (node && url && !node.hasAttribute("src")) node.src = url;
-      playback.current = node;
-    },
-    [url],
-  );
-  useEffect(() => {
-    if (viewer) setPlaying(false);
-  }, [viewer]);
-  usePreviewFailure(attachment, failed || unsupported);
-  if (unsupported || failed)
-    return (
-      <p role="status" className="my-2">
-        Inline preview unavailable. Download the original below.
-      </p>
-    );
-  if (!playing)
-    return (
-      <button type="button" className="btn btn-primary btn-sm mt-2 mr-1" onClick={() => setPlaying(true)}>
-        Play video inline
-      </button>
-    );
-  return url ? (
-    <video
-      ref={bind}
-      className="mt-2 w-full rounded-lg"
-      controls
-      playsInline
-      autoPlay
-      src={url}
-      onError={(e) => {
-        if (e.currentTarget.hasAttribute("src")) setUnsupported(true);
-      }}
-    />
-  ) : (
-    <span>Opening video…</span>
-  );
+function previewKind(entry?: ArchiveEntry, attachment?: ChatAttachment) {
+  if (!entry || !attachment || entry.flags.includes("active-content") || attachment.status === "unsupported") return;
+  const kind = BROWSER_RENDERABLE[entry.mime ?? ""];
+  if (kind === "image" && attachment.category === "sticker") return "sticker";
+  return kind === "none" ? undefined : kind;
 }
 
 export function MediaBlock({
   attachment,
   entry,
   onOpenViewer,
-  compact,
+  onRatio,
 }: {
   attachment: ChatAttachment;
   entry?: ArchiveEntry;
   onOpenViewer?: () => void;
-  compact?: boolean;
+  onRatio?: (ratio: number) => void;
 }) {
-  const kind =
-    entry && !entry.flags.includes("active-content") && attachment.status !== "unsupported"
-      ? BROWSER_RENDERABLE[entry.mime ?? ""]
-      : undefined;
-  const { ref, url, failed } = useLazyObjectUrl(entry, kind === "image", "image");
-  // Retain geometry, never the blob, when a preview scrolls outside the lazy region.
-  const [decoded, setDecoded] = useState<{ id: string; width: number; height: number }>();
-  const dimensions = decoded && decoded.id === entry?.id ? decoded : undefined;
-  usePreviewFailure(attachment, failed);
+  const kind = previewKind(entry, attachment);
+  const image = kind === "image" || kind === "sticker";
+  const { ref, url, failed, visible } = useLazyObjectUrl(entry, !!kind, image ? "image" : "file");
+  const [bad, setBad] = useState(false);
+  const [ratio, remember] = useState(4 / 3);
+  const size = (value: number) => {
+    if (!Number.isFinite(value) || value <= 0) return;
+    remember(value);
+    onRatio?.(value);
+  };
+  // An automatic inline decode is local to this browser. Scrolling past a file
+  // must never change its matching status or the exported import summary.
   const review = useApp((s) => s.reviewAttachment);
   if (!entry)
     return (
@@ -260,69 +231,92 @@ export function MediaBlock({
       </div>
     );
 
-  const sticker = attachment.category === "sticker";
-  const voice = attachment.category === "audio" && /^(PTT-|.*voice[-_ ]?note)/i.test(entry.name);
+  const download = <DownloadOriginal entry={entry} compact />;
+  const loading = (
+    <div className="media-stage media-wait" aria-label={"Loading " + entry.name} role="status">
+      {visible && (
+        <span className="spinner">
+          <IconSpinner size={16} />
+        </span>
+      )}
+    </div>
+  );
+  const unavailable = !kind || failed || bad;
   return (
-    <div ref={ref} className={cn("mt-1 min-w-0", compact && "max-w-[260px]")}>
-      {linkLabel(attachment) ? (
-        <p className="mb-1 break-all text-[12px] font-semibold">
+    <div
+      ref={ref}
+      className="chat-attachment"
+      data-kind={unavailable ? "file" : kind}
+      style={{ "--frame-aspect": Math.max(0.34, Math.min(3.2, ratio)) } as React.CSSProperties}
+    >
+      {linkLabel(attachment) && (
+        <p className="media-origin" dir="auto">
           {linkLabel(attachment)} · {entry.name}
         </p>
-      ) : null}
-      {kind === "image" && url ? (
-        <button
-          type="button"
-          onClick={onOpenViewer}
-          aria-label={`Open ${entry.name} in viewer`}
-          className={cn(
-            "block max-w-full overflow-hidden rounded-[var(--radius-sm)]",
-            sticker && "max-w-[170px] bg-transparent",
-          )}
-        >
-          <img
-            src={url}
-            width={dimensions?.width}
-            height={dimensions?.height}
-            onLoad={(event) => {
-              const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
-              if (width && height && (!dimensions || dimensions.width !== width || dimensions.height !== height))
-                setDecoded({ id: entry.id, width, height });
-            }}
-            alt={`Attachment ${entry.name}`}
-            decoding="async"
-            className={cn("block h-auto max-h-[420px] max-w-full object-contain", sticker && "max-h-[170px]")}
-          />
-        </button>
-      ) : kind === "image" && !failed ? (
-        <div
-          aria-label={entry.name}
-          role="img" className="image-space"
-          style={{
-            width: Math.min(dimensions?.width ?? 280, sticker ? 170 : 620),
-            aspectRatio: dimensions ? dimensions.width + "/" + dimensions.height : "4 / 3",
-            maxHeight: sticker ? 170 : 420,
-          }}
-        />
-      ) : (
-        <div className="rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-2.5 text-[12px] text-[var(--text)]">
+      )}
+      {unavailable ? (
+        <div className="file-fallback rounded-[var(--radius-sm)] bg-[var(--surface-2)] p-2.5 text-[12px] text-[var(--text)]">
           <div className="flex items-center gap-2">
             <CategoryGlyph category={attachment.category} size={20} />
             <div className="min-w-0">
               <div className="break-all font-semibold">{entry.name}</div>
-              {voice ? "Voice note · " : ""}
               {entry.mime ?? attachment.category} · {formatBytes(entry.uncompressedSize ?? 0)}
             </div>
           </div>
-          {kind === "video" ? <InlineVideo key={entry.id} entry={entry} attachment={attachment} /> : null}
-          {kind === "video" || kind === "audio" ? (
-            <button className="btn btn-outline btn-sm mt-2" type="button" onClick={onOpenViewer}>
-              {voice ? "Play voice note" : kind === "video" ? "Play video" : "Play audio"}
-            </button>
-          ) : null}
-          {attachment.status === "unsupported" ? <StatusLine attachment={attachment} /> : null}
-          <div className="mt-2">
+          {attachment.status === "unsupported" ? (
+            <StatusLine attachment={attachment} />
+          ) : (
+            (bad || failed) && (
+              <p className="mt-1">This browser could not decode the file. Download the original instead.</p>
+            )
+          )}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {onOpenViewer && (
+              <button className="btn btn-sm btn-outline" type="button" onClick={onOpenViewer}>
+                File details
+              </button>
+            )}
             <DownloadOriginal entry={entry} />
           </div>
+        </div>
+      ) : kind === "audio" ? (
+        <InlineAudio
+          key={url || "idle"}
+          url={url}
+          entry={entry}
+          onFailure={() => setBad(true)}
+          onOpen={onOpenViewer}
+          download={download}
+        />
+      ) : !url ? (
+        loading
+      ) : kind === "video" ? (
+        <InlineVideo
+          key={url}
+          name={entry.name}
+          url={url}
+          onOpen={onOpenViewer}
+          download={download}
+          onRatio={size}
+          onFailure={() => setBad(true)}
+        />
+      ) : (
+        <div className="media-stage photo-stage">
+          <button
+            type="button"
+            className="photo-open"
+            onClick={onOpenViewer}
+            aria-label={`Open ${entry.name} in viewer`}
+          >
+            <img
+              src={url}
+              alt={`Attachment ${entry.name}`}
+              decoding="async"
+              onLoad={({ currentTarget: img }) => size(img.naturalWidth / img.naturalHeight)}
+              onError={() => setBad(true)}
+            />
+          </button>
+          {kind !== "sticker" && <div className="media-corners photo-download">{download}</div>}
         </div>
       )}
     </div>
@@ -443,11 +437,20 @@ export function MessageRow({
           }),
     [original, message.body, message.marker, bodyRanges],
   );
-  const sticker =
-    message.attachments.length === 1 &&
-    message.attachments[0].category === "sticker" &&
-    !!message.attachments[0].entryId &&
-    !message.body;
+  const single = message.attachments.length === 1 ? message.attachments[0] : undefined;
+  const singleEntry = single?.entryId ? entriesById.get(single.entryId) : undefined;
+  const media = previewKind(singleEntry, single);
+  const [shape, setShape] = useState<{ id: string; ratio: number }>();
+  const ratio = shape && shape.id === singleEntry?.id ? shape.ratio : 4 / 3;
+  const framed = media === "image" || media === "video";
+  const sticker = media === "sticker" && !message.body;
+  const overlay =
+    !message.body &&
+    !message.isSystemEvent &&
+    !marks?.pin &&
+    !marks?.favorite &&
+    !marks?.bookmark &&
+    !!message.timestampIso;
   if (message.isSystemEvent && !message.senderName) {
     return (
       <div id={`msg-${message.id}`} className="my-1.5 flex justify-center px-2">
@@ -502,7 +505,24 @@ export function MessageRow({
       ) : null}
       <div
         {...gestures}
-        className={cn("bubble", sticker && "sticker", isMine ? "bubble-out" : "bubble-in", flash && "flash-target")}
+        data-media={media}
+        data-overlay={(overlay && (framed || media === "audio")) || undefined}
+        data-portrait={(framed && ratio < 1) || undefined}
+        style={
+          framed
+            ? ({
+                "--media-width":
+                  Math.round(Math.min(330, Math.max(media === "video" ? 186 : 152, ratio * 432))) + "px",
+              } as React.CSSProperties)
+            : undefined
+        }
+        className={cn(
+          "bubble",
+          framed && "media-bubble",
+          sticker && "sticker",
+          isMine ? "bubble-out" : "bubble-in",
+          flash && "flash-target",
+        )}
       >
         {showSender && message.senderName ? (
           <div
@@ -520,7 +540,8 @@ export function MessageRow({
         ) : null}
         {message.attachments.map((attachment) => (
           <MediaBlock
-            key={attachment.id}
+            key={attachment.id + ":" + attachment.entryId}
+            onRatio={framed && singleEntry ? (value) => setShape({ id: singleEntry.id, ratio: value }) : undefined}
             attachment={attachment}
             entry={attachment.entryId ? entriesById.get(attachment.entryId) : undefined}
             onOpenViewer={onOpenViewer && attachment.entryId ? () => onOpenViewer(attachment.id) : undefined}
@@ -546,7 +567,10 @@ export function MessageRow({
               </span>
             ) : null}
             {marks?.pin ? (
-              <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]" aria-label="Pinned message">
+              <span
+                className="mr-1 text-[12px] font-semibold uppercase tracking-[0.04em]"
+                aria-label="Pinned message"
+              >
                 Pinned
               </span>
             ) : null}
@@ -623,26 +647,40 @@ export function MediaViewer({
     if (closing.current) return;
     if (!node || reducedMotion()) return onClose();
     closing.current = true;
-    node.querySelectorAll("audio,video").forEach(el => (el as HTMLMediaElement).pause());
-    const exit = node.animate([{opacity: 1, transform:"scale(1)"},{opacity:0, transform:"scale(.95)"}],
-      {duration:165, easing:"ease-in", fill:"forwards"});
-    exit.onfinish = () => { if (node.isConnected) onClose(); };
+    node.querySelectorAll("audio,video").forEach((el) => (el as HTMLMediaElement).pause());
+    const exit = node.animate(
+      [
+        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "scale(.95)" },
+      ],
+      { duration: 165, easing: "ease-in", fill: "forwards" },
+    );
+    exit.onfinish = () => {
+      if (node.isConnected) onClose();
+    };
   }, [onClose]);
   useLayerBack(true, dismiss);
-  useEffect(()=>{
-    const trigger=document.activeElement;
-    const node=frame.current;
-    if(!node)return;
-    node.querySelector("button")?.focus({preventScroll:true});
-    const trap=(event:KeyboardEvent)=>{
-      if(event.key!=="Tab")return;
-      const controls=[...node.querySelectorAll<HTMLElement>("button:not(:disabled),audio,video")];
-      const first=controls[0],last=controls[controls.length-1];
-      if(document.activeElement===(event.shiftKey?first:last)){event.preventDefault();(event.shiftKey?last:first)?.focus()}
+  useEffect(() => {
+    const trigger = document.activeElement;
+    const node = frame.current;
+    if (!node) return;
+    node.querySelector("button")?.focus({ preventScroll: true });
+    const trap = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const controls = [...node.querySelectorAll<HTMLElement>("button:not(:disabled),audio,video")];
+      const first = controls[0],
+        last = controls[controls.length - 1];
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
     };
-    node.addEventListener("keydown",trap);
-    return ()=>{node.removeEventListener("keydown",trap);if(trigger instanceof HTMLElement && trigger.isConnected)trigger.focus({preventScroll:true})}
-  },[]);
+    node.addEventListener("keydown", trap);
+    return () => {
+      node.removeEventListener("keydown", trap);
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, []);
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const touches = useRef(new Map<number, { x: number; y: number }>());
@@ -720,7 +758,8 @@ export function MediaViewer({
       className="viewer-in fixed inset-0 z-[60] flex flex-col bg-[rgba(11,20,26,0.96)]"
       role="dialog"
       aria-modal="true"
-      ref={frame} aria-label="Media viewer"
+      ref={frame}
+      aria-label="Media viewer"
     >
       <header className="flex flex-none items-center gap-3 px-3 py-2.5 text-[var(--band-ink)] safe-top">
         <button
@@ -737,8 +776,8 @@ export function MediaViewer({
           </div>
           <div className="truncate text-[12px] text-[var(--band-ink-2)]">
             {linkLabel(item.attachment)} {mime || "unknown type"} · {item.attachment.status}
-            {entry?.uncompressedSize !== undefined ? ` · ${formatBytes(entry.uncompressedSize)}` : ""} · {index + 1} of{" "}
-            {items.length}
+            {entry?.uncompressedSize !== undefined ? ` · ${formatBytes(entry.uncompressedSize)}` : ""} · {index + 1}{" "}
+            of {items.length}
           </div>
         </div>
         {photo ? (
@@ -885,21 +924,8 @@ function ViewerBody({
     !activeContent && item.attachment.status !== "unsupported" && !!renderable && renderable !== "none";
   const { url, failed } = usePreview(item.entry, canPreview, renderable === "image" ? "image" : "file");
   const [codecError, setCodecError] = useState(false);
-  const playback = useRef<HTMLMediaElement | null>(null);
-  const bind = useCallback(
-    (node: HTMLMediaElement | null) => {
-      const previous = playback.current;
-      if (previous && previous !== node) {
-        previous.pause();
-        previous.removeAttribute("src");
-        previous.load();
-      }
-      // A development Strict Mode ref can be detached and immediately reattached.
-      if (node && url && !node.hasAttribute("src")) node.src = url;
-      playback.current = node;
-    },
-    [url],
-  );
+  const { bind } = usePlayback<HTMLMediaElement>(url);
+  useEffect(() => pauseOtherMedia(), [item.entry]);
   usePreviewFailure(item.attachment, failed || codecError);
   if (!canPreview || codecError || failed)
     return (
@@ -917,8 +943,10 @@ function ViewerBody({
   if (!url) {
     return (
       <div className="flex items-center gap-2.5 text-[14px] text-[var(--band-ink-2)]">
-        <span className="spinner"><IconSpinner size={16} /></span> Reading
-        file from archive
+        <span className="spinner">
+          <IconSpinner size={16} />
+        </span>{" "}
+        Reading file from archive
       </div>
     );
   }
@@ -963,8 +991,8 @@ function ViewerBody({
   }
   return (
     <div className="max-w-md rounded-[var(--radius)] border border-[rgba(255,255,255,0.2)] px-5 py-4 text-center text-[14px] leading-relaxed text-[var(--band-ink)]">
-      No browser-native preview exists for {item.entry?.mime || item.attachment.category} content. Download the original
-      file to open it with an app on this device.
+      No browser-native preview exists for {item.entry?.mime || item.attachment.category} content. Download the
+      original file to open it with an app on this device.
     </div>
   );
 }

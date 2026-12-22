@@ -64,8 +64,11 @@ describe("file signature detection", () => {
     expect(detectSignature(zip).isArchive).toBe(true);
   });
 
-  it("treats STI-*.webp as a sticker but plain photos as images", () => {
+  it("recognises sticker naming conventions and preserves ordinary photos", () => {
     expect(isLikelySticker("STI-20240513-WA0005.webp")).toBe(true);
+    expect(isLikelySticker("STK-20240513-WA0006.webp")).toBe(true);
+    expect(isLikelySticker("00000005-STICKER-2024-05-13.webp")).toBe(true);
+    expect(isLikelySticker("STK-20240513-WA0006.jpg")).toBe(false);
     expect(isLikelySticker("IMG-20240513-WA0005.webp")).toBe(false);
   });
 });

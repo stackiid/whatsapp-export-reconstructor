@@ -157,7 +157,7 @@ const EXT_MIME: Record<string, string> = {
 };
 
 /**
- * WhatsApp stickers are WEBP assets named `STI-*.webp` (or `sticker.webp`).
+ * WhatsApp stickers are WebP files with sticker, STI or STK labels in the name.
  * Signature alone cannot distinguish a sticker from a plain WEBP image, so the
  * filename pattern is used as supporting evidence and reported as inference.
  */
@@ -165,7 +165,7 @@ export function isLikelySticker(name: string, mime?: string): boolean {
   const lower = name.toLowerCase();
   if (!lower.endsWith(".webp")) return false;
   if (mime && mime !== "image/webp") return false;
-  return /(^|[^a-z])sti[-_]/.test(lower) || lower.includes("sticker");
+  return /(^|[^a-z])st[ik][-_]/.test(lower) || lower.includes("sticker");
 }
 
 export function categoryFromExtension(ext: string, name: string): AttachmentCategory | undefined {

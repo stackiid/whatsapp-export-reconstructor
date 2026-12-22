@@ -17,6 +17,16 @@ npm run test:bench
 
 `npm run check` runs strict type checking (app, tests and configs), lint, the ordinary Vitest suite, dependency notice verification, the production build and distribution inspection. The four opt-in performance cases run separately with `npm run test:bench`. On a POSIX shell, `BENCH_OUT=bench-results.json npm run test:bench` records a fresh run. Keep the checked-in [baseline](reports/phase-01-baseline.md) for comparison. The benchmarks generate up to 250,000 records and require substantial memory.
 
+## Chat media checks
+
+Run the focused browser tests with the following command.
+
+```bash
+npm run test:e2e -- --workers=2 -g "media bubbles|voice playback|video preview|Opus voice note"
+```
+
+The fixtures contain generated colour fields, a short VP8 video, a short Ogg Opus tone, a waveform from PCM samples and incomplete MP4 headers. The video test samples a decoded pixel and compares the download with the input bytes. A browser without VP8 support must still offer a download. The voice test seeks inside a four-second recording, switches rates in both players and checks cleanup when closing. Chromium also exercises playback, pause and audio signal display. Check a real phone separately for device-specific playback restrictions.
+
 ## Navigation measurements
 
 After building, use `node scripts/measure-navigation.mjs browser-results.json` from the project root. The script uses a local production preview on port 4197 and Playwright Chromium. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an external executable. It switches the browser offline after load, checks result totals and visible jump targets, and records 20 samples of each repeated action. The import and JavaScript heap figures are single observations per size. Search timings include the 90 ms input delay. The browser measures cancellation feedback and the Node benchmark measures time until the counting promise resolves after abort.

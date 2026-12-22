@@ -18,6 +18,14 @@ The inline loader appears while the app arrives. A progress bar runs through scr
 
 The floating double chevron measures 34 px with a fine pointer and 36 px on touch screens with a larger hit area. Jumping to the latest record uses the current message window and a bounded slice of the end of the chat. Touch, wheel and keyboard input can stop the scroll. Reduced motion skips animated travel, fades and theme transitions.
 
+## Media in the conversation
+
+A single linked photo or video sizes the bubble, even with a long caption. The default style has a 3 px inset and a 7 px inner radius. The intrinsic width-to-height ratio sets the preview width up to 330 px, with 432 px as the target maximum height. Phones cap portrait frames at 65% of viewport width and other frames at 72%. Extremely narrow or wide previews fill a bounded frame. The viewer retains the complete image. A caption, saved mark or native player moves the time below the frame.
+
+A sticker fits a transparent square measuring 32% of viewport width, bounded to 104–136 px. Preserve alpha and animation. Use the original aspect ratio inside the square. A standalone sticker has a separate time chip and no bubble tail. Ordinary WebP photos stay in photo frames.
+
+The inline voice player mirrors the avatar for outgoing notes and uses a microphone to distinguish voice from music. The avatar opens the larger player. A generic silhouette avoids suggesting that the export included a profile photo. The keyboard and pointer share a native range input. The speed button cycles through three rates. Playback in one bubble pauses any other playing bubble. Scrolling past the preview buffer releases the player and its object URL.
+
 ## Palette and roles
 
 | Token | Value | Role |

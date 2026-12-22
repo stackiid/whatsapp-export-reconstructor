@@ -183,7 +183,7 @@ test("voice playback is detached on close and a failed video keeps its original 
     document.addEventListener(
       "loadedmetadata",
       (event) => {
-        if (event.target instanceof HTMLAudioElement) {
+        if (event.target instanceof HTMLAudioElement && event.target.closest('[role="dialog"]')) {
           state.element = event.target;
           // Exercise real metadata and controls without relying on an audio output device.
           state.element.autoplay = false;
@@ -194,7 +194,28 @@ test("voice playback is detached on close and a failed video keeps its original 
     );
     return state;
   });
-  await page.getByRole("button", { name: "Play voice note" }).click();
+  const clip = page.locator('[data-record="1"]');
+  const inline = clip.locator("audio");
+  await expect(inline).toHaveJSProperty("paused", true);
+  await expect(clip.locator(".clip-time")).toHaveText("0:04");
+  await clip.getByRole("slider", { name: "Seek voice note" }).fill("1.25");
+  await expect.poll(() => inline.evaluate((node: HTMLAudioElement) => node.currentTime)).toBeCloseTo(1.25, 1);
+  await clip.getByRole("slider").press("Home");
+  const cycle = async (speed: number) => {
+    await clip.getByRole("button", { name: /Playback speed/ }).click();
+    await expect(inline).toHaveJSProperty("playbackRate", speed);
+  };
+  await cycle(1.5);
+  await cycle(2);
+  await cycle(1);
+  if (test.info().project.name.includes("chrome")) {
+    await expect(clip.getByRole("img", { name: "Decoded audio waveform" })).toBeVisible();
+    await clip.getByRole("button", { name: "Play voice note" }).click();
+    await expect(inline).toHaveJSProperty("paused", false);
+    await clip.getByRole("button", { name: "Pause voice note" }).click();
+    await expect(inline).toHaveJSProperty("paused", true);
+  }
+  await clip.getByRole("button", { name: "Open voice note in viewer" }).click();
   const viewer = page.getByRole("dialog", { name: "Media viewer" });
   await expect.poll(() => audio.evaluate((s) => !!s.element)).toBe(true);
   const player = viewer.locator("audio");
@@ -212,10 +233,10 @@ test("voice playback is detached on close and a failed video keeps its original 
   await viewer.getByRole("button", { name: "Close viewer" }).click();
   await expect(viewer).toHaveCount(0);
   expect(await audio.evaluate(({ element }) => element?.paused && !element.hasAttribute("src"))).toBe(true);
-  await page.locator('[data-record="2"]').getByRole("button", { name: "Play video inline" }).click();
-  await expect(page.getByText(/This browser could not decode the file/)).toBeVisible();
-  await expect(page.locator('[data-record="2"]').getByRole("button", { name: "Download original" })).toBeVisible();
-  await page.locator('[data-record="3"]').getByRole("button", { name: "Play video", exact: true }).click();
+  const broken = page.locator('[data-record="2"]');
+  await expect(broken.getByText(/This browser could not decode the file/)).toBeVisible();
+  await expect(broken.getByRole("button", { name: "Download original" })).toBeVisible();
+  await page.locator('[data-record="3"]').getByRole("button", { name: "File details" }).click();
   await expect(viewer.getByText(/Preview unavailable/)).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent("download"),

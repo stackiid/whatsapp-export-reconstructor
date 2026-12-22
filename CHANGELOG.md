@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 10.4.0 · 21 December 2026
+
+- Fit photo and video bubbles to decoded proportions. Keep captions inside the frame width and place the time over a shaded edge on plain media.
+- Show an early video frame in the conversation with playback, viewer and original download controls. Keep a download available for undecodable media.
+- Show transparent stickers at a consistent phone-relative size with a separate timestamp.
+- Play voice notes and audio inside chat with seeking, speed, elapsed time, a locally decoded waveform where available and a larger player.
+
 ## 10.3.0 · 20 December 2026
 
 - Add a fictional chat tour, an offline check, local data controls, guidance for sharing and eight animated FAQs.
