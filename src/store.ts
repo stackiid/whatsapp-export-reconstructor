@@ -89,6 +89,8 @@ export type Screen =
   | "privacy"
   | "terms"
   | "about"
+  | "permissions"
+  | "contact"
   | "notfound";
 
 import type { Appearance } from "@/core/reader";

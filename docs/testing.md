@@ -223,3 +223,10 @@ For manual checks, slow the initial page response. The mark and progress track s
 Run `npm run test:e2e -- chat-screenshot.spec.ts --workers=2`. Repeat with `test:e2e:subpath`. The tests select the phone and web presets, examine escaped SVG output, reopen PNG bytes through Sharp and inspect JPEG dimensions and the PDF MediaBox. They also check that the optional decoder is off initially and that turning off media suppresses generated previews. A separate case operates the actual partial-history checkbox and date-order radios by keyboard.
 
 Check a tall image with a short caption and a single long multi-page message. Compare the preview with the first, middle and last pages. Verify that outgoing alignment survives a sharing copy and that non-Latin text and emoji remain legible with the fonts installed on the recipient device. Check label and stamp widths at 320 CSS pixels. Use [export rules](EXPORT_FORMATS.md) to distinguish an excluded file from a decoder fallback.
+
+## Public launch regression checks
+
+- `tests/e2e/launch.spec.ts` exercises pinned navigation, policy routes, titles, the public contact form, the spam trap, submission failure and draft recovery. All contact sends are intercepted. The consent test uses a controlled HTTPS origin and checks no cookies or referrer accompany the count.
+- `npm run test:host` tests the daily counter with an in-memory store. It exercises invalid requests, storage failures and concurrent updates. It requires no hosting account.
+- `tests/e2e/chat-screenshot.spec.ts` decodes the downloaded files, checks real dimensions and rules out a blank canvas. For a longer conversation, open the downloaded ZIP and verify every page, its manifest and the selected range. Use fictional chats.
+- After a release build, check the final header policy, social image and subpath independently. Test actual inbox delivery and deployed hosting rules separately from mocked network checks.

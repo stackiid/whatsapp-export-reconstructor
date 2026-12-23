@@ -5,7 +5,7 @@ export default function ArchiveArt() {
     <svg
       className="archive-art"
       viewBox="0 0 560 500"
-      aria-hidden="true"
+      role="img" aria-label="A ZIP folder holding a chat, photo and voice message"
       focusable="false"
       fill="none"
       stroke={ink}

@@ -36,3 +36,11 @@ Run `npm run test:e2e:subpath -- network-contract.spec.ts experience.spec.ts`. R
 A modified host can deliver different code. Browser storage is accessible to the local profile. The application cannot revoke a file that has been shared. Original media may contain faces, voices, location data or metadata. Redaction rules can miss identifying details. A forged transcript may parse normally.
 
 For suspected disclosure, stop using real data and follow [private reporting](../SECURITY.md). Preserve the affected revision and a minimal fictional reproduction. Use the [release checklist](RELEASE_CHECKLIST.md) to review any corrected build. Keep sensitive traces out of public issues and release assets.
+
+## Public routes and hosting
+
+Verify the deployed response as well as the built file. The release HTML carries a script policy tied to the bundled script hashes. The host rules in `public/_headers` and `vercel.json` add restrictions on framing, remote connections and browser capabilities. Check both a direct navigation and a reload. Disable injected scripts. Confirm a missing document displays the recovery page without exposing private state.
+
+The contact destination is public. Keep credentials and deployment tokens out of the client. Check the request method and allowed fields with interception. A form field, cooldown or honeypot cannot prevent a direct automated request. Check filtering and rate limits at the receiving account before promoting the site. Do not include any conversation in a support ticket.
+
+The optional counter accepts only a fixed request without query parameters. Its storage contains a scalar per UTC date. Review host access logs and retention separately. The counter is approximate and unsuitable for billing. A blocked or unavailable endpoint must never prevent import or export.

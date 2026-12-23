@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/store";
 import { formatBytes } from "@/core/archive";
 import { DeleteSavedCopy } from "@/components/SourceControls";
-import mark from "@/brand.png?inline";
+import { Logo, SiteFooter } from "./SiteFooter";
+import { Consent } from "@/components/Consent";
 import ArchiveArt from "@/components/ArchiveArt";
 import { Sheet, Spinner } from "@/components/ui";
 import {
@@ -36,14 +37,6 @@ const routes = {
 };
 
 type Platform = keyof typeof routes;
-function Logo() {
-  return (
-    <span className="home-logo">
-      <img src={mark} width="42" height="42" alt="" />
-      <span>Chat Reconstructor</span>
-    </span>
-  );
-}
 export default function Landing() {
   const importFiles = useApp((s) => s.importFiles);
   const hasArchives = useApp((s) => s.archives.some((a) => a.status === "imported"));
@@ -114,14 +107,26 @@ export default function Landing() {
     setOpen(false);
     requestAnimationFrame(() => {
       const heading = document.getElementById(id);
-      heading?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      if (id === "welcome")
+        heading
+          ?.closest("main")
+          ?.scrollTo({
+            top: 0,
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+          });
+      else
+        heading?.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        });
       heading?.focus({ preventScroll: true });
     });
   }
   const showGuide = () => scrollToSection("export-guide");
   const links = (
     <>
-      <button type="button" onClick={() => scrollToSection("features")}>Features</button>
+      <button type="button" onClick={() => scrollToSection("features")}>
+        Features
+      </button>
       <button type="button" onClick={showGuide}>
         How to export
       </button>
@@ -131,7 +136,12 @@ export default function Landing() {
       <button type="button" onClick={() => setScreen("storage")}>
         Storage
       </button>
-      <button type="button" onClick={() => scrollToSection("questions")}>FAQ</button>
+      <button type="button" onClick={() => scrollToSection("questions")}>
+        FAQ
+      </button>
+      <button type="button" onClick={() => setScreen("contact")}>
+        Contact
+      </button>
     </>
   );
   const reset = () => {
@@ -154,9 +164,15 @@ export default function Landing() {
           event.currentTarget.value = "";
         }}
       />
-      <div className="home-fold">
+      <div className="home-mast">
         <header className="home-header home-frame safe-top">
-          <Logo />
+          <button
+            type="button"
+            aria-label="Chat Reconstructor - back to top"
+            onClick={() => scrollToSection("welcome")}
+          >
+            <Logo />
+          </button>
           <nav className="desk-links" aria-label="Website">
             {links}
           </nav>
@@ -180,6 +196,8 @@ export default function Landing() {
             </button>
           </div>
         </header>
+      </div>
+      <div className="home-fold">
         <Sheet title="Menu" open={open} onClose={reset} size="sm">
           <nav className="home-menu" aria-label="Website">
             {links}
@@ -188,12 +206,12 @@ export default function Landing() {
         </Sheet>
         <section className="home-hero home-frame" aria-labelledby="welcome">
           <div className="home-copy">
-            <h1 id="welcome">
+            <h1 id="welcome" tabIndex={-1}>
               Read your exported <span>WhatsApp chats</span> again.
             </h1>
             <p className="home-lead">
-              Open a ZIP up to {formatBytes(limits.maxArchiveBytes).replace(".0 ", " ")} or a TXT file to read messages,
-              find photos and play voice notes.
+              Open a ZIP up to {formatBytes(limits.maxArchiveBytes).replace(".0 ", " ")} or a TXT file to read
+              messages, find photos and play voice notes.
             </p>
             <div className="home-pick">
               <button
@@ -241,6 +259,7 @@ export default function Landing() {
           </div>
           <ArchiveArt />
         </section>
+        <Consent />
       </div>
       <div className="home-frame">
         <div className="home-note">
@@ -259,7 +278,12 @@ export default function Landing() {
             <p>Choose where you use WhatsApp.</p>
             <div role="group" aria-label="Export platform" className="home-tabs">
               {(Object.keys(routes) as Platform[]).map((platform) => (
-                <button key={platform} type="button" aria-pressed={platform === tab} onClick={() => setTab(platform)}>
+                <button
+                  key={platform}
+                  type="button"
+                  aria-pressed={platform === tab}
+                  onClick={() => setTab(platform)}
+                >
                   {platform}
                 </button>
               ))}
@@ -277,17 +301,7 @@ export default function Landing() {
         <SharingGuide />
         <HomeQuestions pick={pick} />
       </div>
-      <footer className="home-foot">
-        <div className="home-frame">
-          <Logo />
-          <nav aria-label="Footer">
-            <button onClick={() => setScreen("privacy")}>Privacy</button>
-            <button onClick={() => setScreen("terms")}>Terms</button>
-            <button onClick={() => setScreen("about")}>About &amp; licenses</button>
-          </nav>
-        </div>
-        <p className="home-permission">Copying or duplicating without permission is strictly prohibited. The MIT license grants permission for the code under its terms. Get permission before copying private chats or media.</p>
-      </footer>
+      <SiteFooter jump={scrollToSection} />
       {dragging && (
         <div className="home-drop" role="status">
           <div>

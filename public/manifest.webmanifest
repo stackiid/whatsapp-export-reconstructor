@@ -1,6 +1,6 @@
 {
-  "name": "WhatsApp Export Reconstructor",
-  "short_name": "Export Reconstructor",
+  "name": "Chat Reconstructor",
+  "short_name": "Chat Reconstructor",
   "description": "Reconstruct a WhatsApp chat export into a readable conversation, entirely in your browser.",
   "start_url": "./",
   "scope": "./",

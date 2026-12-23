@@ -29,7 +29,7 @@ person's archive.
 ## Legal and terms-of-use review
 
 Design review (not a legal opinion): the application reads only a file the user already
-holds and chose to open. It performs no account access, no network request, no login
+holds and chose to open. The import pipeline performs no account access, no network request, no login
 automation, no scraping and no circumvention of any platform control.
 
 **Maintainer sign-off is pending.** Maintainer confirmation of the WhatsApp terms-of-use review remains a release action. The release checklist blocks release on it.

@@ -596,7 +596,7 @@ export default function ExportScreen() {
                 )}
               </section>
               <section className="card p-4">
-                {!multi && (
+                {multi ? <p className="hint mb-3">Choose one conversation to enable Phone screenshot and Web screenshot. Multiple chats export together as a ZIP.</p> : (
                   <div className="capture-presets">
                     <h2 className="font-semibold">Chat screenshot</h2>
                     <p className="hint">Save the selected messages as HD images. Longer chats split into pages.</p>

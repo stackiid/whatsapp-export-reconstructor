@@ -143,3 +143,9 @@ of implying protection it cannot provide.
 `svg.ts` measures Unicode text with Canvas, wraps long tokens, groups adjacent senders and starts a fresh page when a block would cross the footer. It escapes all imported text. The page model carries its logical size and a stable page index. `snapshotMedia.ts` reads eligible local media only for an enabled chat preview, uses a temporary object URL, releases it on completion and falls back to the reference on a decoding failure.
 
 `raster.ts` preserves the logical SVG viewBox while rasterizing to scaled dimensions. PNG and JPEG share one bounded canvas path. The PDF image object describes the actual JPEG width and height. The page box uses the logical dimensions converted from CSS pixels to points. `output.ts` checks the generated payload and creates a report. Print uses separate React text nodes to keep text selectable.
+
+## Public website and local reader
+
+`src/components/site.ts` maps every application screen to constant public text. `src/App.tsx` updates tab and social metadata as the route changes. At build time, `scripts/release.mjs` chooses the production origin and `scripts/site.mjs` builds static metadata, recovery and script policies. The public sitemap has one document. Reader state stays outside the address.
+
+`src/screens/SiteFooter.tsx` shares navigation and developer links. `src/screens/Contact.tsx` owns the message form and permission guide. A submission builds a new payload from the typed form values only. It never serializes application state. `src/components/Consent.tsx` manages a local decision, listening for changes from other tabs. Its optional request is independent of archive processing and the local analytics engine. A full Netlify build routes that request to `netlify/functions/visit.mjs` for daily counting. Static sites serve a tiny file instead.

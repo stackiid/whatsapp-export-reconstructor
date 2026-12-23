@@ -1,3 +1,5 @@
+import { Consent, saveDecision } from "@/components/Consent";
+import { Developer, SiteFooter } from "./SiteFooter";
 import { version } from "../../package.json";
 import { ReaderPreferences } from "@/components/ReaderPreferences";
 import { CompanionPicker, DeleteSavedCopy, SourceControls } from "@/components/SourceControls";
@@ -7,10 +9,26 @@ import { useActiveDoc, useApp } from "@/store";
 import { registry } from "@/core/resources";
 import { formatBytes } from "@/core/archive";
 import { readStorageUsage, type StorageUsage } from "@/core/workspace";
-import { IconAlert, IconArrowLeft, IconCheck, IconCode, IconLock, IconShield, IconTrash } from "@/components/icons";
+import {
+  IconAlert,
+  IconArrowLeft,
+  IconCheck,
+  IconCode,
+  IconLock,
+  IconShield,
+  IconTrash,
+} from "@/components/icons";
 import { Callout, Divider, KeyValue, Sheet, Stat } from "@/components/ui";
 
-function SettingsHeader({ title, onBack, duplicateTitle = false }: { title: string; onBack: () => void; duplicateTitle?: boolean }) {
+export function SettingsHeader({
+  title,
+  onBack,
+  duplicateTitle = false,
+}: {
+  title: string;
+  onBack: () => void;
+  duplicateTitle?: boolean;
+}) {
   const Title = duplicateTitle ? "span" : "h1";
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] backdrop-blur-[6px] safe-top">
@@ -18,7 +36,11 @@ function SettingsHeader({ title, onBack, duplicateTitle = false }: { title: stri
         <button type="button" className="icon-btn" onClick={onBack} aria-label="Back">
           <IconArrowLeft />
         </button>
-        <Title aria-hidden={duplicateTitle || undefined} className="truncate text-[16px]" style={{ fontFamily: "var(--font-display)" }}>
+        <Title
+          aria-hidden={duplicateTitle || undefined}
+          className="truncate text-[16px]"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
           {title}
         </Title>
       </div>
@@ -55,7 +77,12 @@ function ClearData() {
   const [confirmClear, setConfirmClear] = useState(false);
   return (
     <>
-      <button type="button" disabled={busy} className="btn btn-danger btn-sm" onClick={() => setConfirmClear(true)}>
+      <button
+        type="button"
+        disabled={busy}
+        className="btn btn-danger btn-sm"
+        onClick={() => setConfirmClear(true)}
+      >
         <IconTrash size={16} /> Clear all data
       </button>
       <Sheet
@@ -70,6 +97,7 @@ function ClearData() {
               type="button"
               className="btn btn-danger flex-1"
               onClick={async () => {
+                saveDecision(null);
                 await clearSession({ alsoClearStorage: true });
                 setConfirmClear(false);
               }}
@@ -83,7 +111,8 @@ function ClearData() {
         }
       >
         <p className="text-[14px] leading-relaxed text-[var(--text-2)]">
-          This closes every chat, releases the attachment cache and deletes the saved copy, reader marks, search history and storage preferences. The original files on your device stay where they are.
+          This closes every chat, releases the attachment cache and deletes the saved copy, reader marks, search
+          history and storage preferences. The original files on your device stay where they are.
         </p>
       </Sheet>
     </>
@@ -109,38 +138,95 @@ export function StorageView() {
 
   return (
     <div className="storage-view">
-      <SettingsHeader title="Storage on this device" onBack={() => setScreen(previous === "settings" ? "settings" : "landing")} />
+      <SettingsHeader
+        title="Storage on this device"
+        onBack={() => setScreen(previous === "settings" ? "settings" : "landing")}
+      />
       <div className="mx-auto max-w-[740px] space-y-4 px-4 py-5">
         <section className="card space-y-3 p-5">
-          <h2 className="flex items-center gap-2 text-[20px]"><IconLock size={20} /> Saved in this browser</h2>
-          {!ready ? <p role="status">Checking saved files…</p> : saved ? (
+          <h2 className="flex items-center gap-2 text-[20px]">
+            <IconLock size={20} /> Saved in this browser
+          </h2>
+          {!ready ? (
+            <p role="status">Checking saved files…</p>
+          ) : saved ? (
             <>
               <div className="rounded-2xl bg-[var(--brand-soft)] p-4 text-[var(--brand-ink)]">
-                <p className="font-semibold" dir="auto">{saved}</p>
-                <p className="text-[14px]">{bytes != null && <span>{bytes >= 1024 && formatBytes(bytes) + " · "}{bytes.toLocaleString()} bytes · </span>}
-                  {/\.txt$/i.test(saved) ? "TXT only. Loose attachments are excluded." : "ZIP including its contents."}</p>
+                <p className="font-semibold" dir="auto">
+                  {saved}
+                </p>
+                <p className="text-[14px]">
+                  {bytes != null && (
+                    <span>
+                      {bytes >= 1024 && formatBytes(bytes) + " · "}
+                      {bytes.toLocaleString()} bytes ·{" "}
+                    </span>
+                  )}
+                  {/\.txt$/i.test(saved)
+                    ? "TXT only. Loose attachments are excluded."
+                    : "ZIP including its contents."}
+                </p>
               </div>
-              <p>Reader marks, reading position and review choices for this file can also be saved here. The app does not encrypt this copy. Anyone using this browser profile may open it.</p>
+              <p>
+                Reader marks, reading position and review choices for this file can also be saved here. The app
+                does not encrypt this copy. Anyone using this browser profile may open it.
+              </p>
               <div className="flex flex-wrap gap-2">
-                {!open.some((a) => a.id === id) && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void restore()}>Open saved copy</button>}
+                {!open.some((a) => a.id === id) && (
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void restore()}>
+                    Open saved copy
+                  </button>
+                )}
                 <DeleteSavedCopy />
               </div>
             </>
-          ) : <p>{!available || note?.startsWith("Stored archive status") ? "No saved file could be confirmed." : "No saved copy. Files open in memory by default."}</p>}
-          {note && !note.startsWith("Saved the ") && <p role="status" className="hint">{note}</p>}
+          ) : (
+            <p>
+              {!available || note?.startsWith("Stored archive status")
+                ? "No saved file could be confirmed."
+                : "No saved copy. Files open in memory by default."}
+            </p>
+          )}
+          {note && !note.startsWith("Saved the ") && (
+            <p role="status" className="hint">
+              {note}
+            </p>
+          )}
           <StorageUsagePanel key={id ?? "none"} />
         </section>
         <section className="card space-y-3 p-5">
           <h2 className="text-[20px]">Search history</h2>
-          <p>{remember ? `${history} recent searches across open chats. ${saved ? "Stored with the saved copy." : "Only in this tab."}` : "Off. Search terms are not saved."}</p>
-          {history > 0 && <button type="button" disabled={busy} className="btn btn-outline" onClick={clearHistory}>Clear search history</button>}
+          <p>
+            {remember
+              ? `${history} recent searches across open chats. ${saved ? "Stored with the saved copy." : "Only in this tab."}`
+              : "Off. Search terms are not saved."}
+          </p>
+          {history > 0 && (
+            <button type="button" disabled={busy} className="btn btn-outline" onClick={clearHistory}>
+              Clear search history
+            </button>
+          )}
         </section>
         <section className="card space-y-3 p-5">
           <h2 className="text-[20px]">Open in this tab</h2>
-          {open.length ? <ul>{open.map((a) => <li className="flex flex-wrap justify-between gap-x-4 py-1" key={a.id}>
-            <bdi>{a.fileName}</bdi><span className="hint">{formatBytes(a.fileSize)} · {a.id === id ? "Also saved" : "Memory only"}</span>
-          </li>)}</ul> : <p>No files open.</p>}
-          <p className="hint">Deleting a saved copy leaves open chats in memory. Clear all data closes them and removes the saved file, marks, history and storage preference. Original files stay on your device.</p>
+          {open.length ? (
+            <ul>
+              {open.map((a) => (
+                <li className="flex flex-wrap justify-between gap-x-4 py-1" key={a.id}>
+                  <bdi>{a.fileName}</bdi>
+                  <span className="hint">
+                    {formatBytes(a.fileSize)} · {a.id === id ? "Also saved" : "Memory only"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No files open.</p>
+          )}
+          <p className="hint">
+            Deleting a saved copy leaves open chats in memory. Clear all data closes them and removes the saved
+            file, marks, history and storage preference. Original files stay on your device.
+          </p>
           <ClearData />
         </section>
       </div>
@@ -172,20 +258,38 @@ export default function SettingsScreen() {
 
   return (
     <div>
-      <SettingsHeader title="Settings & privacy" onBack={() => setScreen(useApp.getState().failure ? "importing" : conversations.length > 0 ? "conversation" : "landing")} />
+      <SettingsHeader
+        title="Settings & privacy"
+        onBack={() =>
+          setScreen(
+            useApp.getState().failure ? "importing" : conversations.length > 0 ? "conversation" : "landing",
+          )
+        }
+      />
       <main className="mx-auto max-w-[880px] space-y-4 px-3 py-4">
         <section className="card p-4">
           <span className="label">Appearance</span>
           <ReaderPreferences />
-          <p className="hint mt-2">Styles change how you read the chat. The original text, dates and attachment status stay the same.</p>
+          <p className="hint mt-2">
+            Styles change how you read the chat. The original text, dates and attachment status stay the same.
+          </p>
         </section>
 
         <section className="card p-4">
           <span className="label">Processing & storage</span>
           <div className="mt-3 space-y-3">
-            <Callout tone={saved ? "warn" : "brand"} icon={saved ? <IconAlert size={20} /> : <IconLock size={20} />}>
-              <p className="break-words font-semibold">{saved ? `Saved on this device · ${saved}` : "Memory only (default)"}</p>
-              <p>Opening another chat leaves the saved copy unchanged. You can save one ZIP with its contents or one TXT without loose attachments. The app does not encrypt browser storage. Sites under the same origin can share access to this storage, even at different project paths. The browser may clear it.</p>
+            <Callout
+              tone={saved ? "warn" : "brand"}
+              icon={saved ? <IconAlert size={20} /> : <IconLock size={20} />}
+            >
+              <p className="break-words font-semibold">
+                {saved ? `Saved on this device · ${saved}` : "Memory only (default)"}
+              </p>
+              <p>
+                Opening another chat leaves the saved copy unchanged. You can save one ZIP with its contents or one
+                TXT without loose attachments. The app does not encrypt browser storage. Sites under the same
+                origin can share access to this storage, even at different project paths. The browser may clear it.
+              </p>
             </Callout>
             {source ? (
               <>
@@ -194,12 +298,21 @@ export default function SettingsScreen() {
                 <CompanionPicker id={source.id} />
               </>
             ) : null}
-            <p className="hint">Saving includes reader marks and positions for that source. If enabled, search history covers all open chats. Delete saved copy keeps open chats in memory.</p>
-            {storageNote ? <p role="status" className="hint">{storageNote}</p> : null}
+            <p className="hint">
+              Saving includes reader marks and positions for that source. If enabled, search history covers all
+              open chats. Delete saved copy keeps open chats in memory.
+            </p>
+            {storageNote ? (
+              <p role="status" className="hint">
+                {storageNote}
+              </p>
+            ) : null}
             <StorageUsagePanel />
             <div className="flex flex-wrap gap-2">
               <DeleteSavedCopy />
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("storage")}>View storage</button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("storage")}>
+                View storage
+              </button>
               <ClearData />
             </div>
           </div>
@@ -209,15 +322,27 @@ export default function SettingsScreen() {
           <section className="card p-4">
             <span className="label">Message alignment</span>
             <p className="hint mb-2">
-              Exports do not record which participant is you. Pick a name to align those messages to the right; this is a display choice only.
+              Exports do not record which participant is you. Pick a name to align those messages to the right;
+              this is a display choice only.
             </p>
             <div className="flex flex-wrap gap-2">
               {doc.participants.map((p) => (
-                <button key={p.id} type="button" className={cn("chip", meId === p.id && "chip-on")} aria-pressed={meId === p.id} onClick={() => setMe(meId === p.id ? undefined : p.id)}>
+                <button
+                  key={p.id}
+                  type="button"
+                  className={cn("chip", meId === p.id && "chip-on")}
+                  aria-pressed={meId === p.id}
+                  onClick={() => setMe(meId === p.id ? undefined : p.id)}
+                >
                   {meId === p.id ? <IconCheck size={16} /> : null} {p.displayName}
                 </button>
               ))}
-              <button type="button" className="chip" onClick={() => setMe(undefined)} aria-pressed={meId === undefined}>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => setMe(undefined)}
+                aria-pressed={meId === undefined}
+              >
                 All on the left
               </button>
             </div>
@@ -230,16 +355,63 @@ export default function SettingsScreen() {
             Limits apply before and during extraction. Lower limits can help on phones with less memory.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <NumberField label="Max archive size (MiB)" value={limits.maxArchiveBytes / 1048576} min={10} max={4096} onChange={(v) => setLimits({ maxArchiveBytes: Math.round(v * 1048576) })} />
-            <NumberField label="Max entries" value={limits.maxEntries} min={100} max={200000} step={500} onChange={(v) => setLimits({ maxEntries: Math.round(v) })} />
-            <NumberField label="Max nesting depth" value={limits.maxNestingDepth} min={1} max={6} onChange={(v) => setLimits({ maxNestingDepth: Math.round(v) })} />
-            <NumberField label="Max per-file size (MiB)" value={limits.maxEntryUncompressedBytes / 1048576} min={10} max={4096} onChange={(v) => setLimits({ maxEntryUncompressedBytes: Math.round(v * 1048576) })} />
-            <NumberField label="Max total uncompressed (MiB)" value={limits.maxTotalUncompressedBytes / 1048576} min={100} max={8192} step={1} onChange={(v) => setLimits({ maxTotalUncompressedBytes: Math.round(v * 1048576) })} />
-            <NumberField label="Max compression ratio" value={limits.maxCompressionRatio} min={10} max={2000} step={10} onChange={(v) => setLimits({ maxCompressionRatio: Math.round(v) })} />
-            <NumberField label="Max text file size (MiB)" value={limits.maxTextBytes / 1048576} min={4} max={512} onChange={(v) => setLimits({ maxTextBytes: Math.round(v * 1048576) })} />
+            <NumberField
+              label="Max archive size (MiB)"
+              value={limits.maxArchiveBytes / 1048576}
+              min={10}
+              max={4096}
+              onChange={(v) => setLimits({ maxArchiveBytes: Math.round(v * 1048576) })}
+            />
+            <NumberField
+              label="Max entries"
+              value={limits.maxEntries}
+              min={100}
+              max={200000}
+              step={500}
+              onChange={(v) => setLimits({ maxEntries: Math.round(v) })}
+            />
+            <NumberField
+              label="Max nesting depth"
+              value={limits.maxNestingDepth}
+              min={1}
+              max={6}
+              onChange={(v) => setLimits({ maxNestingDepth: Math.round(v) })}
+            />
+            <NumberField
+              label="Max per-file size (MiB)"
+              value={limits.maxEntryUncompressedBytes / 1048576}
+              min={10}
+              max={4096}
+              onChange={(v) => setLimits({ maxEntryUncompressedBytes: Math.round(v * 1048576) })}
+            />
+            <NumberField
+              label="Max total uncompressed (MiB)"
+              value={limits.maxTotalUncompressedBytes / 1048576}
+              min={100}
+              max={8192}
+              step={1}
+              onChange={(v) => setLimits({ maxTotalUncompressedBytes: Math.round(v * 1048576) })}
+            />
+            <NumberField
+              label="Max compression ratio"
+              value={limits.maxCompressionRatio}
+              min={10}
+              max={2000}
+              step={10}
+              onChange={(v) => setLimits({ maxCompressionRatio: Math.round(v) })}
+            />
+            <NumberField
+              label="Max text file size (MiB)"
+              value={limits.maxTextBytes / 1048576}
+              min={4}
+              max={512}
+              onChange={(v) => setLimits({ maxTextBytes: Math.round(v * 1048576) })}
+            />
           </div>
           <p className="hint mt-2">
-            The default ZIP limit is 2 GB (2,048 MiB). Larger archives are read in sections. Duplicate detection by SHA-256 is available up to 64 MiB. Path traversal, absolute paths, decompression bombs, duplicate names and active content (HTML/SVG/script) are checked regardless of these numbers.
+            The default ZIP limit is 2 GB (2,048 MiB). Larger archives are read in sections. Duplicate detection by
+            SHA-256 is available up to 64 MiB. Path traversal, absolute paths, decompression bombs, duplicate names
+            and active content (HTML/SVG/script) are checked regardless of these numbers.
           </p>
         </section>
 
@@ -251,7 +423,10 @@ export default function SettingsScreen() {
             <Stat label="Files extracted" value={resourceStats.extracted.toLocaleString()} />
             <Stat label="Archive handles" value={resourceStats.containers.toLocaleString()} />
           </div>
-          <p className="hint mt-2">Media is extracted on demand and cached until you clear the session. Revoking releases every object URL immediately.</p>
+          <p className="hint mt-2">
+            Media is extracted on demand and cached until you clear the session. Revoking releases every object URL
+            immediately.
+          </p>
         </section>
 
         {inventory ? (
@@ -270,7 +445,9 @@ export default function SettingsScreen() {
               <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("review")}>
                 Detection & inventory
               </button>
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("landing")}>Open another ZIP or TXT</button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("landing")}>
+                Open another ZIP or TXT
+              </button>
             </div>
           </section>
         ) : null}
@@ -300,14 +477,18 @@ export default function SettingsScreen() {
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("terms")}>
               <IconCode size={16} /> Terms
             </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("contact")}>
+              Contact
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("permissions")}>
+              Permissions
+            </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setScreen("about")}>
               <IconCode size={16} /> About & licenses
             </button>
           </div>
         </section>
       </main>
-
-
     </div>
   );
 }
@@ -348,14 +529,27 @@ function NumberField({
 
 /* ------------------------------------------------------------------- legal */
 
-function LegalShell({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
+export function legalBack() {
+  const { previousScreen, setScreen } = useApp.getState();
+  setScreen(previousScreen === "settings" ? "settings" : "landing");
+}
+export function LegalShell({
+  title,
+  onBack,
+  children,
+}: {
+  title: string;
+  onBack: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <div>
       <SettingsHeader title={title} onBack={onBack} duplicateTitle />
-      <article className="mx-auto max-w-[760px] space-y-4 px-4 py-5 text-[14px] leading-[1.62] text-[var(--text-2)]">
+      <article className="article mx-auto max-w-[760px] space-y-4 px-4 py-5 text-[14px] leading-[1.62] text-[var(--text-2)]">
         <h1 className="text-[clamp(1.75rem,4.4vw,2.5rem)] text-[var(--text)]">{title}</h1>
         {children}
       </article>
+      <SiteFooter />
     </div>
   );
 }
@@ -378,31 +572,50 @@ const UL = ({ items }: { items: React.ReactNode[] }) => (
 );
 
 function Support() {
-  const repo = typeof document === "undefined" ? "" : document.querySelector<HTMLMetaElement>('meta[name="project-repository"]')?.content;
-  return <>
-    <P>WhatsApp Export Reconstructor contributors maintain this independent project.</P>
-    <P>
-      {repo ? <a className="font-semibold underline" href={repo + "/issues"} target="_blank" rel="noopener noreferrer">Open GitHub Issues</a>
-        : "Use the issue tracker of the project repository you obtained this copy from."}
-      {" "}Share only synthetic examples or sanitized diagnostics. Never post a chat, screenshot of a real conversation, filename, phone number or private log.
-    </P>
-  </>;
+  const repo =
+    typeof document === "undefined"
+      ? ""
+      : document.querySelector<HTMLMetaElement>('meta[name="project-repository"]')?.content;
+  return (
+    <>
+      <P>WhatsApp Export Reconstructor contributors maintain this independent project.</P>
+      <P>
+        {repo ? (
+          <a className="font-semibold underline" href={repo + "/issues"} target="_blank" rel="noopener noreferrer">
+            Open GitHub Issues
+          </a>
+        ) : (
+          "Use the issue tracker of the project repository you obtained this copy from."
+        )}{" "}
+        Share only synthetic examples or sanitized diagnostics. Never post a chat, screenshot of a real
+        conversation, filename, phone number or private log.
+      </P>
+    </>
+  );
 }
 
 export function PrivacyView() {
   const setScreen = useApp((s) => s.setScreen);
   const storageMode = useApp((s) => s.storageMode);
   return (
-    <LegalShell title="Privacy policy" onBack={() => setScreen(useApp.getState().previousScreen === "landing" ? "landing" : "settings")}>
+    <LegalShell title="Privacy policy" onBack={legalBack}>
       <Callout tone="brand" icon={<IconShield size={20} />} title="Your files stay in this browser">
         Current storage mode on this device{" "}
-        <span className="font-semibold">{storageMode === "memory" ? "memory only" : "IndexedDB opt-in enabled"}</span>.
+        <span className="font-semibold">
+          {storageMode === "memory" ? "memory only" : "IndexedDB opt-in enabled"}
+        </span>
+        .
       </Callout>
 
+      <P>
+        Updated 23 December 2026. This policy covers the reader, voluntary contact messages and optional site
+        statistics.
+      </P>
+      <Consent settings />
       <H>What this application does with your data</H>
       <UL
         items={[
-          "The archive you select is read with the browser File API and processed inside this tab. There is no upload endpoint, no server function and no remote processing of chat content.",
+          "The archive you select is read with the browser File API and processed inside this tab. Chat content is never sent for remote processing.",
           "Text is decoded locally, parsed into records, and rendered. Media bytes are extracted on demand, wrapped in temporary object URLs, and displayed by your browser.",
           "Search runs against an in-memory index built from the parsed records. Queries never leave the tab.",
           "The app generates downloads locally. Print / Save as PDF opens the browser print dialog. Check the destination, headers and footers before saving.",
@@ -413,7 +626,7 @@ export function PrivacyView() {
       <H>Network requests</H>
       <UL
         items={[
-          "Your browser requests the app files from the site host. The host can receive connection information such as your IP address, browser and requested path. The reader uses no upload endpoint, analytics or advertising service.",
+          "Your browser requests the app files from the site host. The host can receive connection information such as your IP address, browser and requested path. The app does not upload chats or send advertising data.",
           "The reader processes imports, searches and downloads locally. Opening the issue tracker is a separate visit to GitHub. No chat content is added to that link.",
           "Links in a chat are not fetched for previews. Opening one can contact a website or launch another app. Check the destination first, especially if the link contains a personal token.",
           "Figtree, Noto Naskh Arabic and Font Awesome Free icons are bundled with the app. No remote font service is required.",
@@ -423,7 +636,8 @@ export function PrivacyView() {
       <H>Cookies, storage and analytics</H>
       <UL
         items={[
-          "No cookies are set by the reader. It includes no analytics, telemetry, crash reporting or advertising library.",
+          "No cookies are set by the reader. Your Allow or Decline choice is stored locally in this browser when available. Change it above or use Clear all data to reset it.",
+          "If you allow site counts, opening Home can send one request per page load to this site. Only a daily total is counted where enabled. The request has no chat data, user ID, page name or referrer. Your host can still see ordinary connection details. Decline prevents future counts. Existing totals cannot be linked back to you by the counter.",
           "By default the session is memory-only: parsed records and object URLs live for the lifetime of the tab and disappear on reload or close.",
           "Save on this device stores one ZIP or TXT in IndexedDB with reader marks and positions for that source. Replacing a saved copy requires confirmation. Loose companion files stay in memory and must be selected again after reload.",
           "Optional search history covers all open chats. The app does not encrypt browser storage. Sites under the same origin can share access to this storage, even at different project paths. Anyone who uses this profile can read it and the browser may clear it.",
@@ -452,10 +666,25 @@ export function PrivacyView() {
 
       <H>Data retention</H>
       <P>
-        Use Clear all data to close the current session and delete the saved copy, reader marks and optional search history from this browser. This leaves original files, previously saved downloads and clipboard contents untouched.
+        Use Clear all data to close the current session and delete the saved copy, reader marks and optional search
+        history from this browser. This leaves original files, previously saved downloads and clipboard contents
+        untouched.
       </P>
 
       <H>Contact and privacy</H>
+      <P>
+        When you submit a contact form, your name, reply address, selected topic and message leave the browser.
+        They are used to answer your request and prevent abuse. Network services can receive connection information
+        such as your IP address. Never include private messages, archives or passwords.
+      </P>
+      <P>
+        Correspondence may remain in the support inbox and related records after you clear this browser. Contact
+        the developer to ask about access, correction or deletion. Include only the email and date needed to locate
+        your request.
+      </P>
+      <button className="btn btn-outline" onClick={() => setScreen("contact")}>
+        Contact the developer
+      </button>
       <Support />
     </LegalShell>
   );
@@ -464,24 +693,34 @@ export function PrivacyView() {
 export function TermsView() {
   const setScreen = useApp((s) => s.setScreen);
   return (
-    <LegalShell title="Terms & conditions" onBack={() => setScreen(useApp.getState().previousScreen === "landing" ? "landing" : "settings")}>
+    <LegalShell title="Terms & conditions" onBack={legalBack}>
       <Callout tone="brand" icon={<IconShield size={20} />} title="Read and share responsibly">
-        Check that you have permission to handle an archive. Review the downloaded copy before sharing it with anyone.
+        Check that you have permission to handle an archive. Review the downloaded copy before sharing it with
+        anyone.
       </Callout>
 
+      <P>
+        Effective 23 December 2026. These terms cover use of the reader and contact page. The project license
+        governs reuse of the software.
+      </P>
       <H>1. Your responsibility for imported content</H>
       <P>
-        You are responsible for having the right or permission to access, process and export the conversations you import. Do not import archives you
-        are not entitled to use. This tool processes what you give it and cannot judge your rights to it.
+        You are responsible for having the right or permission to access, process and export the conversations you
+        import. Do not import archives you are not entitled to use. This tool processes what you give it and cannot
+        judge your rights to it.
       </P>
 
       <H>2. Permitted use</H>
-      <P>Use this reader to read, search, archive and export conversations you are authorized to handle. Respect the privacy of everyone in them.</P>
+      <P>
+        Use this reader to read, search, archive and export conversations you are authorized to handle. Respect the
+        privacy of everyone in them.
+      </P>
 
       <H>3. No affiliation</H>
       <P>
-        This project is independent. It is not affiliated with, endorsed by, sponsored by or connected to WhatsApp LLC or Meta Platforms, Inc.
-        “WhatsApp” is a trademark of its owner and is used here only to describe the export format being read.
+        This project is independent. It is not affiliated with, endorsed by, sponsored by or connected to WhatsApp
+        LLC or Meta Platforms, Inc. “WhatsApp” is a trademark of its owner and is used here only to describe the
+        export format being read.
       </P>
 
       <H>4. Limits caused by the export format</H>
@@ -496,17 +735,29 @@ export function TermsView() {
 
       <H>5. No warranty of recovery</H>
       <P>
-        There is no guarantee that missing, incomplete or malformed content can be reconstructed. The reader flags ambiguous dates for review. Check records against the source before relying on them.
+        There is no guarantee that missing, incomplete or malformed content can be reconstructed. The reader flags
+        ambiguous dates for review. Check records against the source before relying on them.
       </P>
 
       <H>6. Compatibility</H>
       <P>
-        The application targets current stable versions of Chromium-based browsers, Firefox and Safari on desktop and mobile. Behavior in older
-        browsers is not guaranteed.
+        The application targets current stable versions of Chromium-based browsers, Firefox and Safari on desktop
+        and mobile. Behavior in older browsers is not guaranteed.
       </P>
 
-      <H>7. License</H>
-      <P>The MIT License covers the project code. See LICENSE in the source package. The license grants no rights to private chats.</P>
+      <H>7. Contact and acceptable use</H>
+      <P>
+        Send genuine requests only. Do not submit spam, credentials, private conversations or other people’s
+        personal information. Contact details are used to handle requests as described in the privacy policy.
+      </P>
+      <H>8. License</H>
+      <P>
+        The MIT License covers the project code. See LICENSE in the source package. The license grants no rights to
+        private chats.
+      </P>
+      <button className="btn btn-outline" onClick={() => setScreen("permissions")}>
+        Read permissions
+      </button>
     </LegalShell>
   );
 }
@@ -514,16 +765,23 @@ export function TermsView() {
 export function AboutView() {
   const setScreen = useApp((s) => s.setScreen);
   return (
-    <LegalShell title="About & licenses" onBack={() => setScreen(useApp.getState().previousScreen === "landing" ? "landing" : "settings")}>
+    <LegalShell title="About & licenses" onBack={legalBack}>
       <Callout tone="brand" icon={<IconCode size={20} />} title="WhatsApp Export Reconstructor">
         Version {version} · Free, open source and independent of WhatsApp and Meta.
       </Callout>
       <H>What this reader can verify</H>
       <P>
-        Open a WhatsApp ZIP or TXT export to read messages, find linked files and save a copy. All processing happens in your browser.
-        Synthetic tests cover Android, iPhone and Web export patterns. A source export may omit messages, attachments or dates.
-        Compare the reconstruction with your original if accuracy matters.
+        Open a WhatsApp ZIP or TXT export to read messages, find linked files and save a copy. All processing
+        happens in your browser. Synthetic tests cover Android, iPhone and Web export patterns. A source export may
+        omit messages, attachments or dates. Compare the reconstruction with your original if accuracy matters.
       </P>
+      <H>
+        Designed and developed by <Developer label="Ubaid Ahmad" />
+      </H>
+      <p>Visit the developer’s portfolio or get in touch for help with the reader.</p>
+      <button className="btn btn-outline" onClick={() => setScreen("contact")}>
+        Get support
+      </button>
       <H>Support</H>
       <Support />
       <Divider />
@@ -545,13 +803,25 @@ export function AboutView() {
       </p>
 
       <H>Fonts</H>
-      <p className="text-[12px] text-[var(--text-3)]">Figtree Variable and Noto Naskh Arabic are bundled under the SIL Open Font License 1.1. The print view uses local fonts and system fallback for emoji. Standalone HTML and SVG use the viewer’s fonts.</p>
+      <p className="text-[12px] text-[var(--text-3)]">
+        Figtree Variable and Noto Naskh Arabic are bundled under the SIL Open Font License 1.1. The print view uses
+        local fonts and system fallback for emoji. Standalone HTML and SVG use the viewer’s fonts.
+      </p>
 
       <H>Project license</H>
-      <P>Copying or duplicating without permission is strictly prohibited. The MIT license grants permission to copy, modify and distribute the software when you keep the copyright and license notices in copies or substantial portions. Private conversations and attachments require separate permission.</P>
-      <P>Copyright © 2026 WhatsApp Export Reconstructor contributors. The MIT License is included in the source package.</P>
+      <P>
+        Copying or duplicating without permission is strictly prohibited. The MIT license grants permission to
+        copy, modify and distribute the software when you keep the copyright and license notices in copies or
+        substantial portions. Private conversations and attachments require separate permission.
+      </P>
+      <P>
+        Copyright © 2026 WhatsApp Export Reconstructor contributors. The MIT License is included in the source
+        package.
+      </P>
       <p className="mt-3 flex flex-wrap gap-3">
-        <a className="btn btn-outline" href="./THIRD_PARTY_NOTICES.txt" download>Third-party notices</a>
+        <a className="btn btn-outline" href="./THIRD_PARTY_NOTICES.txt" download>
+          Third-party notices
+        </a>
       </p>
       <Divider />
       <button type="button" className="btn btn-outline" onClick={() => setScreen("landing")}>

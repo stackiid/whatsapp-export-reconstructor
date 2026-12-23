@@ -73,7 +73,7 @@ export function isBoundary(text: string, start: number, end: number): boolean {
 /** Name tokens worth redacting on their own: letters only, at least 3 characters (or any length for unspaced scripts). */
 export function nameParts(displayName: string): string[] {
   const tokens = displayName
-    .split(/[\s,.;:()[\]{}"'“”‘’\-\u2013-\u2014_/\\|+@#]+/u)
+    .split(/[\s,.;:()[\]{}"'“”‘’\-\u2013\u2014_/\\|+@#]+/u)
     .map((t) => t.trim())
     .filter(Boolean);
   const out = new Set<string>();

@@ -1,0 +1,62 @@
+name: Publish to Netlify or Vercel
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Configured production project
+        type: choice
+        options:
+          - netlify
+          - vercel
+        required: true
+      approved_sha:
+        description: Full reviewed main commit SHA
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: production-${{ inputs.target }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.approved_sha && github.repository == 'stackiid/whatsapp-export-reconstructor'
+    uses: ./.github/workflows/validate.yml
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: |
+          set -eu
+          test "$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          npm ci
+      - if: inputs.target == 'netlify'
+        run: npm run build:netlify
+      - name: Deploy verified site and visit counter
+        if: inputs.target == 'netlify'
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          test -n "$NETLIFY_AUTH_TOKEN" && test -n "$NETLIFY_SITE_ID" || exit 1
+          npx --yes netlify-cli@27.33.0 deploy --prod --no-build --dir=dist --functions=netlify/functions
+      - name: Build and deploy Vercel production output
+        if: inputs.target == 'vercel'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          test -n "$VERCEL_TOKEN" && test -n "$VERCEL_ORG_ID" && test -n "$VERCEL_PROJECT_ID" || exit 1
+          npx --yes vercel@69.8.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@69.8.0 build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@69.8.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN"

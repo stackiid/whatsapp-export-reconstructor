@@ -1,4 +1,6 @@
 import { usePageMotion, reducedMotion } from "@/components/motion";
+import { ContactView, PermissionsView } from "./screens/Contact";
+import { setPageMeta } from "./components/site";
 import Workspace from "./screens/Workspace";
 import { useArchiveRoutes } from "@/components/navigation";
 import { resolveStyle } from "@/core/reader";
@@ -33,6 +35,8 @@ const HASH_TO_SCREEN: Record<string, Screen> = {
   "/privacy": "privacy",
   "/terms": "terms",
   "/about": "about",
+  "/contact": "contact",
+  "/permissions": "permissions",
 };
 
 const SCREEN_TO_HASH: Partial<Record<Screen, string>> = {
@@ -50,6 +54,8 @@ const SCREEN_TO_HASH: Partial<Record<Screen, string>> = {
   privacy: "/privacy",
   terms: "/terms",
   about: "/about",
+  contact: "/contact",
+  permissions: "/permissions",
 };
 
 export default function App() {
@@ -124,7 +130,9 @@ export default function App() {
   useEffect(() => {
     const apply = () => {
       const raw = window.location.hash.replace(/^#/, "");
-      const requested = Object.prototype.hasOwnProperty.call(HASH_TO_SCREEN, raw) ? HASH_TO_SCREEN[raw] : "notfound";
+      const requested = Object.prototype.hasOwnProperty.call(HASH_TO_SCREEN, raw)
+        ? HASH_TO_SCREEN[raw]
+        : "notfound";
       const state = useApp.getState();
       if (state.importing) return;
       // A reload loses in-memory routes. Offer the explicit restore control.
@@ -146,6 +154,9 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast, setToast]);
 
+  useLayoutEffect(() => {
+    setPageMeta(screen);
+  }, [screen]);
   const { main, progress } = usePageMotion(screen);
   const fullHeight = FULL_HEIGHT.includes(screen);
   const workspace =
@@ -228,6 +239,10 @@ function renderScreen(screen: Screen) {
       return <PrivacyView />;
     case "terms":
       return <TermsView />;
+    case "contact":
+      return <ContactView />;
+    case "permissions":
+      return <PermissionsView />;
     case "about":
       return <AboutView />;
     default:

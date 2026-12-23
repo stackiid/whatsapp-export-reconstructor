@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-subpath
+coverage
+test-results
+playwright-report
+.netlify
+.git
+.env*
+*.zip
+*.log
+chats
+private
+exports

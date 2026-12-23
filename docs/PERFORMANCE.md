@@ -51,3 +51,17 @@ node scripts/measure-export.mjs ../export-measures.json
 ```
 
 Record the revision, browser engine, CPU, memory, viewport, record count, media count, page size and scale. Compare a cold load with a warm load. For repeated runs report the median and spread alongside failures. Measure time to first readable message, navigation response, final file size, cancellation latency and memory recovery after clearing. An emulated phone viewport does not reproduce a phone's memory or decoder behavior.
+
+## Phase 10.6 local sample
+
+One run of `tests/e2e/baseline.spec.ts` on a local production preview on 23 December 2026 measured the browser load event, time to the visible home heading with the local font ready, and a separate synthetic import through the last visible record. Times are in milliseconds. The mobile profiles use emulation. Concurrent test workers, browser caches and host load affect these numbers.
+
+| Browser profile | Load | Ready | 1,000-record import |
+| --- | ---: | ---: | ---: |
+| Mobile Chromium | 411 | 896 | 276 |
+| Mobile WebKit | 571 | 937 | 5,222 |
+| Desktop Chromium | 354 | 928 | 577 |
+| Desktop Firefox | 874 | 1,270 | 564 |
+| Desktop WebKit | 532 | 1,143 | 1,721 |
+
+The Netlify build reported about 536 kB of compressed HTML including the reader, styles and fonts. The 1200 × 630 social PNG is under 40 kB and is separate from the reader. Recheck transfer size, time to interactive use and import latency on the deployed site with a real phone and a cold cache. The mobile WebKit import took longest in this sample.

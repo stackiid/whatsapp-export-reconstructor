@@ -8,11 +8,20 @@ Loading the public site requests a static application from the host. The host ca
 
 Opening an external website from a message or project link can send a request to the destination. An email or telephone link may launch another application. Treat links as untrusted even if you recognize the displayed sender. The application does not need to retrieve remote link thumbnails to display the conversation.
 
+## Contact and site counts
+
+Opening Contact does not send anything. Submitting sends the name, email address, chosen topic and message you type, plus a derived subject and an empty anti-spam field. There is no file field or automatic attachment of chat content. A message can persist in correspondence after the tab closes. Avoid personal transcripts, phone numbers, private links and screenshots. For a privacy request, use [Contact](https://warecon.netlify.app/#/contact) or email [the developer](mailto:iubaidahmad303@gmail.com).
+
+Optional counting is off until you choose **Allow**. The app sets no tracking cookie. The home page can then send one fixed request to `visit.txt` per page load over HTTPS without cookies or a referrer. It skips this request when Do Not Track or Global Privacy Control is enabled. Use **Cookie settings** in the footer to change your choice. Declining stops future counts and leaves the reader fully available.
+
+The full Netlify deployment increments a single total per UTC date. It stores no per-visitor history in that counter. Static deployments return an ordinary asset instead. The host can still process ordinary request metadata. Already aggregated totals cannot be separated by visitor. The in-reader Analytics screen is separate and computes statistics from open files locally.
+
 ## Where information lives
 
 | Location | Contents | How to remove it |
 | --- | --- | --- |
 | Open tab | Parsed text, inventory, selected media handles, search results and session changes | Clear the reader session and close the tab |
+| Local preferences | Optional site-count choice under `chat-reconstructor:statistics:v1` | Change the choice under Cookie settings or clear site data |
 | Optional IndexedDB storage | One selected ZIP or TXT and related saved state | Use the app's stored-copy removal or clear site data in the browser |
 | Downloads | Exported documents, bundles, copied attachments and file reports | Delete the files with the operating system and check any synchronized folders |
 | Browser and operating system | Possible history, clipboard, crash reports, cache, print jobs and backups | Review the relevant browser or system controls |

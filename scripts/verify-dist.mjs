@@ -119,6 +119,8 @@ export function scanDist(dist, options = {}) {
 
     const urls = new Set(text.match(/https?:\/\/[^\s"'`<>)\\]+/g) ?? []);
     for (const url of urls) {
+      if(rel==="index.html" && ["https://formspree.io/f/mbgypkrb","https://stackiid.github.io/portfolio/","https://github.com/stackiid/whatsapp-export-reconstructor","https://github.com/stackiid/whatsapp-export-reconstructor/issues"].includes(url)) continue;
+
       if (KNOWN_INERT.some((re) => re.test(url))) continue;
       if (/REPLACE-WITH|YOUR-PRODUCTION-DOMAIN/.test(url)) continue; // reported below as a placeholder
       errors.push(`${rel}: remote URL not on the inert allow-list: ${url.slice(0, 120)}`);
@@ -144,11 +146,23 @@ export function scanDist(dist, options = {}) {
 
   const original = fs.readFileSync(path.join(dist, "index.html"), "utf8");
   const index = withoutMetadata(original);
+  if (site && original.includes('id="boot"')) {
+    const csp = original.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/i)?.[1] ?? "";
+    for (const [,script] of original.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/gi)) {
+      const hash = createHash("sha256").update(script.replace(/\r\n?/g,"\n")).digest("base64");
+      if (!csp.includes("'sha256-" + hash + "'")) errors.push("Inline script does not match the build policy.");
+    }
+    if(!original.includes(' | Chat Reconstructor</title>') || !original.includes("Phone") || !original.includes("Web") || !original.includes("capture-presets"))
+      errors.push("Missing release title or screenshot controls.");
+    if(original.includes(String.fromCodePoint(8212))) errors.push("Unexpected long dash in the build.");
+  }
   if (fs.existsSync(path.join(dist, "app-source.zip")) || index.includes("app-source.zip"))
     errors.push("A legacy source download is present in the public build.");
   if (site) {
     const expected = [
       "404.html",
+      "visit.txt",
+      "_headers",
       "index.html",
       "manifest.webmanifest",
       "icon.png",
@@ -203,6 +217,8 @@ export function scanDist(dist, options = {}) {
       errors.push("Unexpected canonical link count.");
     for (const filename of [
       "THIRD_PARTY_NOTICES.txt",
+      "_headers",
+      "visit.txt",
       "social-preview.png",
       "social-preview.svg",
       "manifest.webmanifest",

@@ -23,6 +23,9 @@ test("chat presets keep the selection and rasterize at the requested size", asyn
   await page.getByRole("button", { name: "Export conversation", exact: true }).click();
   await page.getByRole("button", { name: /Web screenshot/ }).click();
   await expect(page.locator("#scale")).toHaveValue("3");
+  const web = await download(page, /Generate PNG/);
+  expect(await sharp(web).metadata()).toMatchObject({format:"png",width:2880,height:2160});
+  expect((await sharp(web).stats()).channels[0].stdev).toBeGreaterThan(5);
   await page.getByRole("button", { name: /Phone screenshot/ }).click();
   await expect(page.locator("#scale")).toHaveCSS("appearance", "none");
   await page.getByRole("button", { name: "Preview layout", exact: true }).click();

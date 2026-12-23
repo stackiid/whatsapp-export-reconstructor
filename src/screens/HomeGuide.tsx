@@ -150,7 +150,7 @@ export function PrivacyTour() {
           </h2>
           <p className="trust-copy">
             Your browser opens the file, searches messages and creates downloads on this device.
-            The reader never uploads your chats. There are no ads or tracking scripts.
+            The reader never uploads your chats. Optional site counts exclude chat activity.
           </p>
           <button type="button" className="home-more" onClick={() => setScreen("privacy")}>
             Read the privacy policy <IconArrowRight size={16} />
@@ -331,8 +331,8 @@ export function HomeQuestions({ pick }: { pick: () => void }) {
               GitHub Issues is public. Use made-up messages to show the problem. Leave out real names, screenshots,
               exports, phone numbers and private links.
             </p>
-            <button className="home-more" onClick={() => setScreen("about")}>
-              Support and licenses <IconArrowRight size={16} />
+            <button className="home-more" onClick={() => setScreen("contact")}>
+              Get support <IconArrowRight size={16} />
             </button>
           </Answer>
         </div>

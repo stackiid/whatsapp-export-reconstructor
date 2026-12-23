@@ -7,6 +7,7 @@ import "./reader.css";
 import "./workspace.css";
 import "./media.css";
 import "./controls.css";
+import "./site.css";
 import App from "./App";
 
 createRoot(document.getElementById("root")!).render(

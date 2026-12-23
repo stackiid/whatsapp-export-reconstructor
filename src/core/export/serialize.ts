@@ -223,7 +223,7 @@ export async function toHtml(
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`,
   );
   parts.push(`<meta name="referrer" content="no-referrer">`);
-  parts.push(`<title>${escapeHtml(exportTitle(doc, options))} - reconstructed chat</title>`);
+  parts.push(`<title>${escapeHtml(exportTitle(doc, options))} | Reconstructed chat</title>`);
   parts.push(`<style>
 :root{color-scheme:${dark ? "dark" : "light"}}
 *{box-sizing:border-box}

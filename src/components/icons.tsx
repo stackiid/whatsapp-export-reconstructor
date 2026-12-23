@@ -77,3 +77,5 @@ export const IconMusic = make("\uf001", "music");
 
 export const IconPhone = make("\uf3cd", "mobile-screen-button");
 export const IconDesktop = make("\uf390", "desktop");
+export const IconEmail = make("\uf0e0", "envelope");
+export const IconSend = make("\uf1d8", "paper-plane");

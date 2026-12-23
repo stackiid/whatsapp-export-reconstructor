@@ -2,13 +2,13 @@
 
 Open an exported WhatsApp ZIP or TXT in your browser, read the conversation in source order, find a message or attachment and save a selected copy. A chat can stay in the current tab for the whole session. You can also save one source in this browser for later.
 
-[Project site](https://stackiid.github.io/whatsapp-export-reconstructor/) · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [Report an issue](https://github.com/stackiid/whatsapp-export-reconstructor/issues) · [Changes in 10.5.0](CHANGELOG.md)
+[Open the reader](https://warecon.netlify.app/) · [Contact](https://warecon.netlify.app/#/contact) · [About the developer](https://stackiid.github.io/portfolio/) · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [Report an issue](https://github.com/stackiid/whatsapp-export-reconstructor/issues) · [Changes in 10.6.0](CHANGELOG.md)
 
 This independent, open-source reader has no affiliation with or endorsement from WhatsApp or Meta. It works with exported files. It cannot access your account, open encrypted backups, recover absent history, send messages or restore a conversation into WhatsApp.
 
 > **Before using a private archive**
 >
-> Use a browser profile you trust. Opening the site contacts the host. The reader processes selected files locally, without a chat upload service, analytics SDK or sign-in. Opening an external link can contact another service. Saved browser data and downloads have separate lifetimes. Read the [privacy guide](PRIVACY.md) before sharing a device or a result.
+> Use a browser profile you trust. Opening the site contacts the host. The reader processes selected files locally, without a chat upload service, analytics SDK or sign-in. The optional site count is off until you allow it. Contact sends only a message you choose to submit and its contact details. Opening an external link can contact another service. Saved browser data and downloads have separate lifetimes. Read the [privacy guide](PRIVACY.md) before sharing a device or a result.
 
 ## Contents
 
@@ -50,7 +50,7 @@ Search for `"last train"`. Inspect the source lines, choose Maya as your side of
 
 ## Chat screenshots
 
-Choose **Export** in an open chat. Select **Phone screenshot** or **Web screenshot**. Both shortcuts set PNG, the chat appearance, the current app theme and 3× output. Recheck the selection, participant alignment and media controls. Use **Preview layout** to examine each page. **Generate PNG** saves a single image or a ZIP of numbered images and a manifest.
+Choose **Export** in an open chat. If you have selected several conversations, narrow the selection to one chat first. Select **Phone screenshot** or **Web screenshot**. Both shortcuts set PNG, the chat appearance, the current app theme and 3× output. Recheck the selection, participant alignment and media controls. Use **Preview layout** to examine each page. **Generate PNG** saves a single image or a ZIP of numbered images and a manifest.
 
 | Canvas | Logical layout | 3× download | 4× download |
 | --- | ---: | ---: | ---: |
@@ -264,15 +264,19 @@ The first command runs type checking, lint, the regular Vitest suite, third-part
 | Inspect local distribution | `npm run verify:dist -- dist` |
 | Regenerate and check attribution | `npm run notices` then `npm run verify:notices` |
 | Regenerate brand or social assets | `npm run brand` or `npm run social` |
-| Public build and recheck | `npm run build:pages` then `npm run verify:pages` |
+| Netlify build and recheck | `npm run build:netlify` then `npm run verify:netlify` |
+| Vercel build and recheck | `npm run build:vercel` then `npm run verify:vercel` |
+| GitHub Pages build and recheck | `npm run build:pages` then `npm run verify:pages` |
 
 ## Publishing
 
-[Release settings](release.json) target the project path `/whatsapp-export-reconstructor/`. After the project-path tests, run `npm run build:pages` and compare `dist/` with `dist-subpath/`. Only the verified contents of `dist/` belong on the static host. Serve them over HTTP or HTTPS. The source ZIP includes development files that should stay out of the public build.
+The primary site is [warecon.netlify.app](https://warecon.netlify.app/). For the full Netlify deployment, connect the project directory containing [netlify.toml](netlify.toml). A clean checkout uses `npm ci`, then `npm run build:netlify`. Netlify publishes `dist/` and bundles the optional daily counter in `netlify/functions/`. For a quick static deployment, extract the Netlify ZIP and upload the folder containing `index.html`. The static build includes both screenshot formats but has no server-side counter.
+
+[Release settings](release.json) also define the GitHub Pages path `/whatsapp-export-reconstructor/`. After the project-path tests, run `npm run build:pages` and compare `dist/` with `dist-subpath/`. Vercel uses [vercel.json](vercel.json). Serve public releases over HTTPS. Publish only the build output as static files. Keep the source, credentials, chat archives and test reports outside it.
 
 [Validation](.github/workflows/validate.yml) checks the application and browser profiles. [Publication](.github/workflows/deploy.yml) requires a manual confirmation and the approved full commit SHA on main. The public build supplies canonical and social metadata, a manifest, a sitemap and a 404 page. The local build discourages indexing. Hash routes keep the reader under a project path and private conversations have no public page URLs.
 
-See the [deployment guide](docs/DEPLOYMENT.md) for Pages permissions, post-release checks and recovery. A successful local build alone cannot confirm which version the live site serves.
+See the [deployment guide](docs/DEPLOYMENT.md) for Netlify, Vercel, GitHub Pages, post-release checks and recovery. A successful local build alone cannot confirm which version the live site serves.
 
 ## Compatibility and limits
 
@@ -320,4 +324,4 @@ Report reproducible problems through [GitHub Issues](https://github.com/stackiid
 
 Copyright © 2026 WhatsApp Export Reconstructor contributors. The project is open source under the [MIT License](LICENSE). Keep the copyright and permission notice in copies or substantial portions of the software. See the [third-party notices](public/THIRD_PARTY_NOTICES.txt) for dependencies, fonts and icons.
 
-**Copying or duplicating without permission is strictly prohibited.** The MIT license supplies permission for the project's code under its terms. Obtain separate permission for private conversations, media and other material outside that license.
+**Copying or duplicating without permission is strictly prohibited.** The MIT license supplies permission for the project's code under its terms. For material outside that license, check the [permission guide](https://warecon.netlify.app/#/permissions) and obtain any required written approval from the rights holder. For questions, use [Contact](https://warecon.netlify.app/#/contact) or email [Ubaid Ahmad](mailto:iubaidahmad303@gmail.com).

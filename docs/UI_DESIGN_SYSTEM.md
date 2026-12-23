@@ -12,6 +12,10 @@ The cream background, ink heading, pale green hero and bright primary button int
 
 On phones, the navigation sheet contains the feature tour, export instructions, privacy, storage, FAQ and settings. Escape restores focus. The guide button moves focus to the instructions. The batch list renders no message snippets until requested. Reopening it resets that choice. The Cancel action stays in the import header. The saved file and the origin-wide storage estimate have separate labels.
 
+The header stays pinned at the top of the scrolling home view. It is a sibling of the hero, so the hero's height cannot stop it following the reader to the footer. Reserve the header height when moving focus or scrolling to a section. Check the mobile menu at 320 px and again in a short landscape viewport.
+
+The main action is to import. Use plain navigation links for support and policies. Keep the consent controls equally prominent and allow the reader to continue without making a choice. The footer groups app actions, project contacts and legal information. Get titles and descriptions from the fixed list in `src/components/site.ts` to prevent a private filename or sender from appearing in tab history.
+
 ## Motion and reading
 
 The inline loader appears while the app arrives. A progress bar runs through screen changes and clears once the new content can paint. Home fades in over 360 ms. Other views use a 240 ms fade. Centered dialogs zoom and sheets slide from the screen edge. Exit content becomes inert immediately. The FAQ uses a height transition so answers can wrap at any text size.
@@ -32,7 +36,7 @@ The inline voice player mirrors the avatar for outgoing notes and uses a microph
 | --- | --- | --- |
 | `--action` | `#25D366` | Primary button fill, progress fill, key indicators. Always paired with `--on-action`. |
 | `--on-action` | `#111B21` | Label colour on green fills (about 9:1). |
-| `--brand` | `#00785F` light / `#25D366` dark | **Text-safe** brand colour: links, active text, focus ring, switch on-state. |
+| `--brand` | `#006951` light / `#25D366` dark | **Text-safe** brand colour: links, active text, focus ring, switch on-state. |
 | `--brand-soft` | `#E6FFDA` light | Selected surfaces, chips, outgoing bubble (light). |
 | `--bg` | `#FCF5EB` light / `#111B21` dark | Page canvas. |
 | `--surface` | `#FFFFFF` / `#182229` | Cards, inputs, dialogs. |
@@ -61,8 +65,8 @@ light, dark and both "modern" appearance variants.
 
 Figtree (variable, SIL OFL) bundled from `@fontsource-variable/figtree`: the
 closest practical open font to the geometric grotesque on the reference site.
-Google Fonts' CDN is **not** used; a request to a font service would break the
-"no network calls" promise, the Playwright network contract and `verify:dist`.
+All type is served locally. Fetching fonts while reading would break the
+Playwright network contract and `verify:dist`.
 Latin glyphs come from the bundle; other scripts use the system fallback.
 
 | Step | Size | Use |

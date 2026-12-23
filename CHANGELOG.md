@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 10.6.0 · 23 December 2026
+
+### Launch and navigation
+
+- Keep the home header visible through the footer on phones and desktops. Scroll section links past the header and preserve keyboard focus.
+- Add route-specific titles and descriptions, a multi-column footer, developer links, a contact page and a written permissions guide. Expand privacy and terms and retain the MIT notice.
+- Add contact validation, spam filtering, duplicate-send protection, offline feedback and a direct email option. Failed submissions keep the draft while the form stays open.
+- Add an optional site count with a reversible preference. Count a consenting home page load once. Keep chat processing independent of this choice.
+
+### Export checks and hosting
+
+- Verify real PNG downloads for Phone screenshot and Web screenshot at 3×, selection changes, previews and multi-page output. Keep export content on the device.
+- Provide separate verified builds for Netlify, GitHub Pages and Vercel. Include hosting configuration, deployment workflows, HTTPS handling, a fallback page and a compressed social preview.
+- Test navigation at narrow widths, consent withdrawal, contact payloads, the offline import path and aggregate counting. Use synthetic data for release checks.
+
 ## 10.5.0 · 21 December 2026
 
 ### Reader and review

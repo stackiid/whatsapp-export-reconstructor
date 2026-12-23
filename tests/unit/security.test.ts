@@ -59,17 +59,27 @@ describe("source audit: no unsafe DOM, network or navigation APIs", () => {
     it(`contains no ${label}`, () => {
       // JSX element checks apply to component files; signature tables legitimately contain "<iframe" as bytes to detect.
       const scope = label.includes("(JSX)") ? sources.filter((f) => f.endsWith(".tsx")) : sources;
-      const hits = scope.filter((f) => pattern.test(stripComments(readText(f))));
+      const hits = scope.filter((f) => {
+        let code = stripComments(readText(f));
+        if (f === "src/screens/Contact.tsx") code = code.replace(/fetch\(endpoint,/, "");
+        if (f === "src/components/Consent.tsx") code = code.replace(/fetch\("\.\/visit\.txt",/, "")
+          .replace(/localStorage\.(?:getItem|setItem|removeItem)\(key/g,"");
+        return pattern.test(code);
+      });
       expect(hits).toEqual([]);
     });
   }
 
-  it("never places a remote URL in source (only XML namespace identifiers)", () => {
+  it("restricts remote addresses to the contact endpoint, project and developer links", () => {
     const hits: string[] = [];
     for (const f of sources) {
       for (const m of stripComments(readText(f)).matchAll(/https?:\/\/[^\s"'`)<>]+/g)) if (!/^https?:\/\/www\.w3\.org\//.test(m[0])) hits.push(`${f}: ${m[0]}`);
     }
-    expect(hits).toEqual([]);
+    expect(hits.sort()).toEqual([
+      "src/components/site.ts: https://github.com/stackiid/whatsapp-export-reconstructor",
+      "src/components/site.ts: https://stackiid.github.io/portfolio/",
+      "src/screens/Contact.tsx: https://formspree.io/f/mbgypkrb",
+    ]);
   });
 
   it("any link that opens a new browsing context carries rel=noopener", () => {

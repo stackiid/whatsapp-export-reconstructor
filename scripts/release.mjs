@@ -2,7 +2,12 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { siteSettings } from "./site.mjs";
 
-const { repository, url } = JSON.parse(readFileSync(new URL("../release.json", import.meta.url), "utf8"));
+const { repository, url: pages, netlify } = JSON.parse(readFileSync(new URL("../release.json", import.meta.url), "utf8"));
+const target = process.argv[2];
+const address = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const url = target === "netlify" ? netlify : target === "vercel"
+  ? (process.env.SITE_URL || (address ? "https://" + address + "/" : netlify))
+  : pages;
 const base = new URL(url).pathname;
 siteSettings(base, url, repository);
 const env = { ...process.env, VITE_BASE_PATH: base, SITE_URL: url, PROJECT_REPOSITORY: repository };
