@@ -102,6 +102,13 @@ export function scanDist(dist, options = {}) {
       errors.push(`${rel}: source map shipped. It exposes source paths and code; remove it from the deployment.`);
     if (!TEXT_EXT.has(ext)) continue;
     let text = fs.readFileSync(file, "utf8");
+    // Links in the generated plain-text licenses are citations. Limit the exception
+    // to the exact file independently checked by the notice generator.
+    if (rel === "THIRD_PARTY_NOTICES.txt") {
+      const expected = fs.readFileSync(new URL("../public/THIRD_PARTY_NOTICES.txt", import.meta.url), "utf8");
+      if (text !== expected) errors.push("Bundled notices differ from the generated file.");
+      continue;
+    }
     if (rel === "index.html") text = withoutMetadata(text);
     if (
       site?.address &&
@@ -148,7 +155,7 @@ export function scanDist(dist, options = {}) {
       "robots.txt",
       "social-preview.png",
       "social-preview.svg",
-      "THIRD-PARTY-NOTICES.md",
+      "THIRD_PARTY_NOTICES.txt",
     ];
     if (site.address) expected.push("sitemap.xml");
     const found = new Set(sizes.map((item) => item.file));
@@ -195,7 +202,7 @@ export function scanDist(dist, options = {}) {
     if ((head.match(/rel="canonical"/g) ?? []).length !== (site.address ? 1 : 0))
       errors.push("Unexpected canonical link count.");
     for (const filename of [
-      "THIRD-PARTY-NOTICES.md",
+      "THIRD_PARTY_NOTICES.txt",
       "social-preview.png",
       "social-preview.svg",
       "manifest.webmanifest",

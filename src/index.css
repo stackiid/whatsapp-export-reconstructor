@@ -1,7 +1,7 @@
 @import "tailwindcss" source("./");
 
 /* =====================================================================
-   Design system — WhatsApp-inspired, independent of any WhatsApp asset.
+   Design system - WhatsApp-inspired, independent of any WhatsApp asset.
 
    Layers
      1. Brand palette      (raw colours chosen for this project)
@@ -19,7 +19,7 @@
      #1C1E21  Blue Gray       -> --text (primary text, light theme)
 
    Supporting tokens added for accessibility (documented in
-   docs/ui-design-system.md): --brand (text-safe deep green), --brand-deep,
+   docs/UI_DESIGN_SYSTEM.md): --brand (text-safe deep green), --brand-deep,
    --brand-ink, status colours and their soft surfaces.
 
    WHY TWO GREENS: #25D366 is ~1.9:1 on white, so it can never be a text
@@ -1165,7 +1165,11 @@ mark.hit {
 .print-copy h1 {font:700 21pt/1.2 "Figtree Variable","Noto Naskh Arabic",sans-serif;margin:0 0 4pt}
 .print-copy header{border-bottom:2pt solid #0d6f5d;padding-bottom:14pt;break-after:avoid}
 .print-copy small{display:block;color:#405d57;font-size:9pt}
-.print-copy article{border-bottom:0.5pt solid #d5dfda;padding:8pt 0;break-inside:avoid}
+.print-copy article{width:fit-content;max-width:88%;margin:5pt 0;border:.6pt solid #d5dfda;background:#fff;padding:5pt 9pt;break-inside:avoid;border-radius:1pt 9pt 9pt;print-color-adjust:exact}
+.print-copy article.sent{margin-left:auto;background:#d9fdd3;border-radius:9pt 1pt 9pt 9pt;border-color:#b7dfc6}
+.print-copy article.event{margin:7pt auto;text-align:center;background:#f5f2ed;border-radius:8pt}
+.print-copy article > div{font-size:9pt;color:#465b5a}
+.print-copy article.long{width:100%}
 .print-copy b{color:#12564c}
 .print-copy p{white-space:pre-wrap;margin:3pt 0;orphans:2;widows:2}
 .print-copy article.long{break-inside:auto}

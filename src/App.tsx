@@ -244,7 +244,7 @@ function NotFound() {
       </span>
       <h1 className="mt-5 text-[clamp(1.75rem,4.4vw,2.5rem)]">404</h1>
       <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-2)]">
-        This screen does not exist. Nothing was lost — your session, if you had one, is untouched.
+        This screen does not exist. Nothing was lost - your session, if you had one, is untouched.
       </p>
       <button type="button" className="btn btn-primary mt-6" onClick={() => setScreen("landing")}>
         <IconUpload size={16} /> Back to import

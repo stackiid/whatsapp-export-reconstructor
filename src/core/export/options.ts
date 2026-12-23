@@ -1,6 +1,16 @@
 import type { AttachmentCategory, ChatAttachment, ChatDocument, DateOrder, Platform } from "../types";
 
-export type ExportFormat = "svg" | "png" | "pdf" | "html" | "json" | "txt" | "csv" | "zip" | "documentation" | "print";
+export type ExportFormat =
+  | "svg"
+  | "png"
+  | "pdf"
+  | "html"
+  | "json"
+  | "txt"
+  | "csv"
+  | "zip"
+  | "documentation"
+  | "print";
 
 export type SelectionMode = "all" | "date-range" | "participants" | "selected" | "marked" | "matches" | "month";
 
@@ -16,6 +26,7 @@ export interface ExportSelection {
 export interface ExportOptions {
   selection: ExportSelection;
   includeMedia: boolean;
+  snapshotMedia?: boolean;
   /** Restricts which media categories are embedded/copied/listed. Empty or undefined means all categories. */
   mediaCategories?: AttachmentCategory[];
   includeSystemEvents: boolean;
@@ -29,7 +40,7 @@ export interface ExportOptions {
   anonymizeMediaNames?: boolean;
   appearance: "faithful" | "modern";
   theme: "light" | "dark";
-  /** PNG/PDF raster scale. 1 = screen, 2 = high resolution, 3 = print. */
+  /** PNG/PDF raster scale. 1 = screen, 2 = high resolution, 3 = print, 4 = ultra. */
   scale: number;
   pageWidth: number;
   pageHeight: number;
@@ -56,7 +67,8 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
 export const PAGE_PRESETS: { id: string; label: string; width: number; height: number }[] = [
   { id: "a4", label: "A4 portrait (96 dpi)", width: 794, height: 1123 },
   { id: "letter", label: "US Letter portrait", width: 816, height: 1056 },
-  { id: "phone", label: "Phone screen", width: 420, height: 900 },
+  { id: "phone", label: "Phone screen", width: 390, height: 844 },
+  { id: "web", label: "Web chat", width: 960, height: 720 },
   { id: "wide", label: "Wide single column", width: 1000, height: 1400 },
 ];
 
@@ -76,7 +88,12 @@ export const FORMAT_INFO: { id: ExportFormat; label: string; kind: string; note:
     note: "Selectable text using the browser print dialog. No media files.",
   },
   { id: "html", label: "HTML", kind: "Document", note: "Self-contained file, media embedded as data URIs." },
-  { id: "json", label: "JSON", kind: "Data", note: "Normalized schema including detection evidence and diagnostics." },
+  {
+    id: "json",
+    label: "JSON",
+    kind: "Data",
+    note: "Normalized schema including detection evidence and diagnostics.",
+  },
   { id: "txt", label: "TXT", kind: "Text", note: "Readable transcript preserving source order and line breaks." },
   {
     id: "csv",

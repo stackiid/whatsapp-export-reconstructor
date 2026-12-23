@@ -68,7 +68,12 @@ export function reviewMedia(
                     (a.status === "unsupported" ||
                       !entry.mime?.startsWith("image/") ||
                       entry.flags.includes("active-content"))
-                  ? "Image preview unavailable"
+                  ? options.snapshotMedia &&
+                    a.status === "matched" &&
+                    !entry.flags.includes("active-content") &&
+                    /^(audio|video)\//.test(entry.mime ?? "")
+                    ? "Original omitted. Static preview if available."
+                    : "Image preview unavailable"
                   : !archive && size > htmlLimit
                     ? "Over the 12 MiB embedding limit"
                     : "";

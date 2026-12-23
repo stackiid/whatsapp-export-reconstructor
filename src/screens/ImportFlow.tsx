@@ -528,7 +528,7 @@ function DetectionCard({
           />
 
           <p className="hint">Applied date order · {d.dateOrder === "unknown" ? "Undetermined" : d.dateOrder} ({d.dateState})</p>
-          <label className="flex cursor-pointer items-center gap-2 text-[14px]">
+          <label className="review-scope flex cursor-pointer items-center gap-2 text-[14px]">
             <input type="checkbox" className="h-5 w-5" checked={override.partial ?? doc.historyScope === "partial"}
               onChange={e => setOverride(doc.sourceArchiveId ?? "",doc.importSummary.sourceFilePath,{ partial: e.target.checked })} />
             This export contains only part of the history
@@ -620,7 +620,7 @@ function ConversationCard({ row, doc, previews, details, onOpen }: {
         </span>
         <span title={row.archiveName} className="hint block truncate"><bdi>{row.archiveName}</bdi>{row.marked?" · Marked":""}{resume?" · Resume":""}</span>
         {details && <span className="hint mt-1 block">
-          {row.archiveName} · {row.firstDate ?? "—"} → {row.lastDate ?? "—"}
+          {row.archiveName} · {row.firstDate ?? "-"} → {row.lastDate ?? "-"}
           {doc.importSummary.attachmentsOmitted > 0 && <> · {doc.importSummary.attachmentsOmitted} omitted</>}
           {row.importedAt && <> · Imported {new Date(row.importedAt).toLocaleString()}</>}
         </span>}

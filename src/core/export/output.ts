@@ -56,12 +56,16 @@ export async function generateOutput(request: OutputRequest): Promise<FileResult
       options.selection.mode === "month" ? "-" + options.selection.month + suffix : suffix,
     );
   let name = nameFor(format);
+  let visual:
+    | { pages: number; width: number; height: number; unit: string; scale: number; theme: string; appearance: string }
+    | undefined;
   let blob: Blob;
   let skipped: string[] = [];
   let manifestHash: string | undefined;
   const media = parts.map((part) => reviewMedia(part.messages, part.options, entries, multi ? "batch" : format));
   const files: { path: string; sizeBytes: number; sha256: string }[] = [];
-  const onProgress = (done: number, count: number, label: string) => progress(label, count ? done / count : undefined);
+  const onProgress = (done: number, count: number, label: string) =>
+    progress(label, count ? done / count : undefined);
   progress("Preparing a local copy");
   await pause(stop, 180);
   // Check fields before line wrapping, escaping, or conversion to pixels.
@@ -124,7 +128,9 @@ export async function generateOutput(request: OutputRequest): Promise<FileResult
       text = rendered.html;
       skipped = rendered.skippedMedia;
       if (rendered.embeddedMedia !== media[0].copies)
-        throw new Error("A planned attachment could not be embedded. Check the file or exclude media before exporting.");
+        throw new Error(
+          "A planned attachment could not be embedded. Check the file or exclude media before exporting.",
+        );
     } else
       text =
         format === "json"
@@ -165,6 +171,16 @@ export async function generateOutput(request: OutputRequest): Promise<FileResult
   } else {
     const result = await layout();
     const pages = result.pages;
+    const scale = format === "svg" ? 1 : options.scale;
+    visual = {
+      pages: pages.length,
+      width: options.pageWidth * scale,
+      height: options.pageHeight * scale,
+      unit: format === "svg" ? "viewBox" : "px",
+      scale,
+      theme: options.theme,
+      appearance: options.appearance,
+    };
     if (!pages.length) throw new Error("No pages were prepared.");
     if (result.embeddedMedia !== media[0].copies)
       throw new Error("A planned image could not be read. Exclude the image and try again.");
@@ -172,7 +188,7 @@ export async function generateOutput(request: OutputRequest): Promise<FileResult
       guard([{ name: "page-" + (i + 1) + ".svg", text: page.svg }], protectedStrings);
     if (format === "pdf") {
       progress("Encoding image pages");
-      blob = await renderPdf(pages, Math.min(options.scale, 2), stop);
+      blob = await renderPdf(pages, options.scale, stop);
     } else {
       const zip = new JSZip();
       const single = pages.length === 1;
@@ -199,6 +215,7 @@ export async function generateOutput(request: OutputRequest): Promise<FileResult
           JSON.stringify(
             {
               files,
+              visual,
               records: total,
               history: selectionHistory(first),
               media: media[0],
@@ -221,6 +238,14 @@ export async function generateOutput(request: OutputRequest): Promise<FileResult
     {
       generatedAt: new Date().toISOString(),
       output,
+      format,
+      visual,
+      selections: parts.map((part) => ({
+        mode: part.options.selection.mode,
+        records: part.messages.length,
+        firstSourceRecord: part.messages[0].sequence + 1,
+        lastSourceRecord: part.messages[part.messages.length - 1].sequence + 1,
+      })),
       manifestHash,
       records: total,
       redacted,

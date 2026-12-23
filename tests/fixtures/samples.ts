@@ -1,5 +1,5 @@
 /**
- * TEST FIXTURES — READ THIS BEFORE USING THEM.
+ * TEST FIXTURES - READ THIS BEFORE USING THEM.
  *
  * These are STRUCTURAL SAMPLES of the publicly documented WhatsApp export line
  * shapes. They are NOT taken from any user's archive: the reference archive
@@ -23,7 +23,7 @@
  *     Sender: Missed voice call
  *
  * Real-data verification against an actual export corpus is tracked as an open
- * item in docs/reports/phase-report.md.
+ * item in docs/TESTING.md.
  */
 
 /** Android export, group chat, media included. Invisible U+200E marks included where WhatsApp puts them. */

@@ -1,5 +1,5 @@
 import { Choice } from "@/components/Choice";
-import {useLayoutEffect} from "react";
+import { useLayoutEffect } from "react";
 import type { PrintData } from "@/core/export/print";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExportReview, PrintReview, RecordReview, type ExportPart } from "./ExportReview";
@@ -27,7 +27,17 @@ import { prepareExport } from "@/core/export/prepare";
 import { EMPTY_RULES, rulesActive, REDACTED_SOURCE, type RedactionRules } from "@/core/redaction";
 import { renderSvgPages } from "@/core/export/svg";
 import { downloadBlob } from "@/core/export/raster";
-import { IconAlert, IconArrowLeft, IconCheck, IconClose, IconDownload, IconDoc, IconLayers } from "@/components/icons";
+import {
+  IconPhone,
+  IconDesktop,
+  IconAlert,
+  IconArrowLeft,
+  IconCheck,
+  IconClose,
+  IconDownload,
+  IconDoc,
+  IconLayers,
+} from "@/components/icons";
 import { Callout, Divider, Progress, Segmented, Sheet, Spinner, Switch } from "@/components/ui";
 
 function describeRules(r: RedactionRules, participantTotal: number): string[] {
@@ -82,14 +92,18 @@ export default function ExportScreen() {
   const setScreen = useApp((s) => s.setScreen);
   const appTheme = useApp((s) => s.theme);
   const exportPane = useRef<HTMLDivElement>(null);
-  const sourceId = useApp((s) => s.screen === "export" ? s.activeConversationId : null);
-  useLayoutEffect(()=>{
-    const node=exportPane.current;
-    if(!sourceId||!node)return;
-    node.scrollTop=useApp.getState().exportScroll[sourceId]??0;
-    return ()=>{useApp.setState(s=>s.indexes[sourceId]?{exportScroll:{...s.exportScroll,[sourceId]:node.scrollTop}}:{})};
-  },[sourceId]);
-  const appAppearance = useApp((s) => s.appearance === "modern" ? "modern" : "faithful");
+  const sourceId = useApp((s) => (s.screen === "export" ? s.activeConversationId : null));
+  useLayoutEffect(() => {
+    const node = exportPane.current;
+    if (!sourceId || !node) return;
+    node.scrollTop = useApp.getState().exportScroll[sourceId] ?? 0;
+    return () => {
+      useApp.setState((s) =>
+        s.indexes[sourceId] ? { exportScroll: { ...s.exportScroll, [sourceId]: node.scrollTop } } : {},
+      );
+    };
+  }, [sourceId]);
+  const appAppearance = useApp((s) => (s.appearance === "modern" ? "modern" : "faithful"));
   const meId = useApp((s) => s.meId);
   const selectedIds = useApp((s) => s.selectedIds);
   const conversations = useApp((s) => s.conversations);
@@ -129,6 +143,7 @@ export default function ExportScreen() {
   const [includeSystem, setIncludeSystem] = useState(true);
   const [title, setTitle] = useState("");
   const [header, setHeader] = useState("");
+  const [includePreviews, setIncludePreviews] = useState(false);
   const [pageNumbers, setPageNumbers] = useState(true);
   const [categories, setCategories] = useState<AttachmentCategory[]>([]);
   const {
@@ -168,6 +183,7 @@ export default function ExportScreen() {
   function share() {
     if (!doc) return;
     setIncludeMedia(false);
+    setIncludePreviews(false);
     setTitle("");
     setHeader("");
     setCategories([]);
@@ -204,6 +220,7 @@ export default function ExportScreen() {
         messageIds: selectedIds,
       },
       includeMedia: supportsMedia && includeMedia,
+      snapshotMedia: includePreviews && appearance === "faithful" && supportsMedia && includeMedia,
       mediaCategories: categories,
       includeSystemEvents: includeSystem,
       title,
@@ -224,6 +241,7 @@ export default function ExportScreen() {
       dateTo,
       participantIds,
       includeMedia,
+      includePreviews,
       categories,
       includeSystem,
       title,
@@ -399,11 +417,11 @@ export default function ExportScreen() {
         const rendered = await buildPages();
         setResult(
           rendered.pages.length.toLocaleString() +
-            " pages · " +
+            (rendered.pages.length === 1 ? " page · " : " pages · ") +
             count.toLocaleString() +
-            " records · " +
+            (count === 1 ? " record · " : " records · ") +
             rendered.embeddedMedia.toLocaleString() +
-            " images embedded.",
+            (rendered.embeddedMedia === 1 ? " photo or sticker embedded." : " photos or stickers embedded."),
         );
         return;
       }
@@ -570,14 +588,47 @@ export default function ExportScreen() {
                       ))}
                     {multi && (
                       <p className="hint">
-                        Each chat keeps its own redaction rules. The sharing preset and custom phrases also apply to the
-                        other chats. Review each chat before saving.
+                        Each chat keeps its own redaction rules. The sharing preset and custom phrases also apply to
+                        the other chats. Review each chat before saving.
                       </p>
                     )}
                   </fieldset>
                 )}
               </section>
               <section className="card p-4">
+                {!multi && (
+                  <div className="capture-presets">
+                    <h2 className="font-semibold">Chat screenshot</h2>
+                    <p className="hint">Save the selected messages as HD images. Longer chats split into pages.</p>
+                    <div className="grid grid-cols-2 gap-2 mt-3">
+                      {PAGE_PRESETS.filter((p) => p.id === "phone" || p.id === "web").map((p) => (
+                        <button
+                          type="button"
+                          className="capture-choice"
+                          key={p.id}
+                          aria-pressed={
+                            format === "png" && appearance === "faithful" && preset === p.id && scale === 3
+                          }
+                          onClick={() => {
+                            setPreset(p.id);
+                            setFormat("png");
+                            setAppearance("faithful");
+                            setScale(3);
+                            setTheme(appTheme);
+                          }}
+                        >
+                          {p.id === "phone" ? <IconPhone size={20} /> : <IconDesktop size={20} />}
+                          <span>
+                            <strong>{p.id === "phone" ? "Phone" : "Web"} screenshot</strong>
+                            <small>
+                              {p.width * 3} × {p.height * 3} px
+                            </small>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <span className="label">Format</span>
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   {FORMAT_INFO.filter((f) => !multi || f.id === "zip").map((item) => (
@@ -618,7 +669,9 @@ export default function ExportScreen() {
                         ["marked", "Marked"],
                         [
                           "selected",
-                          "Selected (" + chats.reduce((n, c) => n + (choices[c.id]?.selectedIds.length ?? 0), 0) + ")",
+                          "Selected (" +
+                            chats.reduce((n, c) => n + (choices[c.id]?.selectedIds.length ?? 0), 0) +
+                            ")",
                         ],
                         ["matches", "All search results"],
                       ] as const
@@ -641,7 +694,9 @@ export default function ExportScreen() {
                   <p className="hint mt-2">Only records attributed to the selected people are included.</p>
                 )}
                 {rangeMode === "marked" && (
-                  <p className="hint mt-2">Includes pins, favorites and bookmarks once each, in the original order.</p>
+                  <p className="hint mt-2">
+                    Includes pins, favorites and bookmarks once each, in the original order.
+                  </p>
                 )}
                 {rangeMode === "matches" && (
                   <p className="hint mt-2">
@@ -661,7 +716,11 @@ export default function ExportScreen() {
                       onChange={setMonth}
                       options={months.map(([key, n]) => ({
                         value: key,
-                        label: (key === "undated" ? "Undated or uncertain" : key) + " · " + n.toLocaleString() + " records",
+                        label:
+                          (key === "undated" ? "Undated or uncertain" : key) +
+                          " · " +
+                          n.toLocaleString() +
+                          " records",
                       }))}
                     />
                     <span className="hint mt-1 block">
@@ -746,6 +805,14 @@ export default function ExportScreen() {
                       onChange={setIncludeMedia}
                       label="Include media"
                       description="Include allowed attachments. ZIPs copy original bytes. Page layouts draw supported images."
+                    />
+                  )}
+                  {(format === "svg" || isRaster) && appearance === "faithful" && includeMedia && (
+                    <Switch
+                      checked={includePreviews}
+                      onChange={setIncludePreviews}
+                      label="Video frames and voice waveforms"
+                      description="Draw local previews when available. Video frames can reveal faces and text. Review them before sharing."
                     />
                   )}
                   <Switch
@@ -941,8 +1008,8 @@ export default function ExportScreen() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-[12px]">
                     <span>
-                      {redactMessageIds.length} record(s) marked in the reader, {redactAttachments.length} attachment(s)
-                      chosen.
+                      {redactMessageIds.length} record(s) marked in the reader, {redactAttachments.length}{" "}
+                      attachment(s) chosen.
                     </span>
                     <button type="button" className="btn btn-sm btn-outline" onClick={() => setAttachmentsOpen(true)}>
                       Choose attachments to remove
@@ -1002,7 +1069,8 @@ export default function ExportScreen() {
                       value={preset}
                       onChange={setPreset}
                       options={PAGE_PRESETS.map((p) => ({
-                        value: p.id, label: p.label + " — " + p.width + "×" + p.height,
+                        value: p.id,
+                        label: p.label + " - " + p.width + "×" + p.height,
                       }))}
                     />
                   </>
@@ -1011,7 +1079,7 @@ export default function ExportScreen() {
                 {isRaster && (
                   <div className="mt-3">
                     <label className="label" htmlFor="scale">
-                      Output scale — {scale}× ({Math.round(pagePreset.width * scale)}×
+                      Output scale - {scale}× ({Math.round(pagePreset.width * scale)}×
                       {Math.round(pagePreset.height * scale)} px per page)
                     </label>
                     <input
@@ -1022,10 +1090,12 @@ export default function ExportScreen() {
                       step={1}
                       value={scale}
                       onChange={(e) => setScale(Number(e.target.value))}
-                      className="w-full accent-[var(--brand)]"
+                      className="export-scale"
+                      style={{ "--filled": `${((scale - 1) * 100) / 3}%` } as React.CSSProperties}
                     />
                     <p className="hint mt-1">
-                      Higher scale means sharper text and much larger files. PDF uses at most 2× to stay openable.
+                      {scale * 96} pixels per inch at print size. Higher scales sharpen text and use more memory.
+                      Photos keep their original detail.
                     </p>
                   </div>
                 )}
@@ -1068,7 +1138,8 @@ export default function ExportScreen() {
                     disabled={disabled}
                     onClick={() => void run("preview")}
                   >
-                    {busy === "preview" ? <Spinner size={16} /> : <IconLayers size={16} />} {busy === "preview" ? "Rendering…" : "Preview layout"}
+                    {busy === "preview" ? <Spinner size={16} /> : <IconLayers size={16} />}{" "}
+                    {busy === "preview" ? "Rendering…" : "Preview layout"}
                   </button>
                 )}
                 {busy ? (
@@ -1107,8 +1178,8 @@ export default function ExportScreen() {
                     Download file report
                   </button>
                   <p className="hint mt-2">
-                    Includes the file name, omissions, processing history and SHA-256. A checksum identifies file bytes.
-                    It cannot establish who wrote the conversation.
+                    Includes the file name, omissions, processing history and SHA-256. A checksum identifies file
+                    bytes. It cannot establish who wrote the conversation.
                   </p>
                 </div>
               )}
@@ -1172,8 +1243,8 @@ export default function ExportScreen() {
                       <IconLayers size={20} />
                       <p className="text-[14px] font-semibold">Render a preview</p>
                       <p className="max-w-[38ch] text-[12px] leading-snug text-[var(--text-3)]">
-                        The preview is produced by the same renderer that writes the file, so what you see is what gets
-                        exported.
+                        The preview is produced by the same renderer that writes the file, so what you see is what
+                        gets exported.
                       </p>
                     </div>
                   )}

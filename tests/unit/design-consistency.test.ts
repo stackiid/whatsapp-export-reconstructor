@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * Guards the visual system documented in docs/ui-design-system.md.
+ * Guards the visual system documented in docs/UI_DESIGN_SYSTEM.md.
  * It scans screen/component source for values that would reintroduce the
  * inconsistencies the redesign removed (arbitrary font sizes, icon sizes,
  * heavy weights, off-palette hex colours, brand-coloured fills).

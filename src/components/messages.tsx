@@ -336,7 +336,7 @@ function StatusLine({ attachment }: { attachment: ChatAttachment }) {
         {attachment.status === "unsupported" ? <IconInfo size={12} /> : <IconAlert size={12} />}
       </span>
       <span>
-        <span className="font-semibold uppercase tracking-[0.04em]">{attachment.status}</span> —{" "}
+        <span className="font-semibold uppercase tracking-[0.04em]">{attachment.status}</span> -{" "}
         {attachment.statusReason}
       </span>
     </div>

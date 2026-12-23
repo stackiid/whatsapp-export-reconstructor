@@ -4,15 +4,8 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { registry } from "@/core/resources";
 import type { ArchiveEntry } from "@/core/types";
 
-// Only a decoded signal may supply the amplitude display. Silent bins stay silent.
-export function peaks(samples: Float32Array, count = 56) {
-  const heights = Array<number>(count).fill(0);
-  for (let i = 0; i < samples.length; i++) {
-    const bin = Math.floor((i * count) / samples.length);
-    heights[bin] = Math.max(heights[bin], Math.abs(samples[i]));
-  }
-  return heights;
-}
+import {peaks} from "@/core/waveform";
+export {peaks};
 
 function useWaveform(audio: HTMLAudioElement | null, entry: ArchiveEntry) {
   const [signal, setSignal] = useState<number[]>([]);

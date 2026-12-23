@@ -39,6 +39,7 @@ export function ReaderPreferences() {
         <input
           type="checkbox"
           role="switch"
+          className="switch"
           checked={original}
           onChange={(e) => useApp.setState({ originalText: e.target.checked })}
         />

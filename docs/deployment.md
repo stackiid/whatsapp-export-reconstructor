@@ -42,7 +42,7 @@ The default root build discourages indexing and has no canonical URL. A public b
 - `404.html` sends visitors back to the project import screen, even from a missing nested path.
 - `manifest.webmanifest`, `icon.png`, `social-preview.png` and `social-preview.svg` are local assets. The share card can be regenerated with `npm run social` after a build with Chromium installed. Rebuild and recheck afterward.
 - `sitemap.xml` lists the single public entry point. Hash routes are excluded. Crawlers look for [the host-level robots file](https://stackiid.github.io/robots.txt). The copy at the project path cannot set rules for that host. Configure the host root separately if you control it. A crawler directive cannot protect private data.
-- `THIRD-PARTY-NOTICES.md` provides attribution. The separate source ZIP includes the tests and documentation.
+- `THIRD_PARTY_NOTICES.txt` provides attribution. The separate source ZIP includes the tests and documentation.
 
 Other projects hosted on the same HTTPS origin can share access to browser storage. Keep the default memory-only mode for sensitive work and avoid saving private data on a shared browser. Review every download before sharing.
 
@@ -52,7 +52,7 @@ Other projects hosted on the same HTTPS origin can share access to browser stora
 2. Wait for **Validate project** to succeed on the exact main revision. Review all five browser jobs and the Pages path check. A failed browser job can publish a short-lived diagnostic containing synthetic test context. Never use personal fixtures.
 3. In [Settings → Pages](https://github.com/stackiid/whatsapp-export-reconstructor/settings/pages) set **Build and deployment → Source** to **GitHub Actions**. Confirm the intended URL and HTTPS. Restrict the `github-pages` environment to main and use a reviewer when available.
 4. In [Actions](https://github.com/stackiid/whatsapp-export-reconstructor/actions/workflows/deploy.yml) select **Publish approved revision to GitHub Pages**. Run it on **main**, supply the approved 40-character SHA and check **publish**. The workflow checks the SHA, repository, reported Pages URL and current public main. Only the deployment job can publish.
-5. Open the target from desktop and a phone. Follow the [release checklist](release-checklist.md). Record the successful run link, browser versions, date, target and observed results. Keep the candidate status until the public checks pass.
+5. Open the target from desktop and a phone. Follow the [release checklist](RELEASE_CHECKLIST.md). Record the successful run link, browser versions, date, target and observed results. Keep the candidate status until the public checks pass.
 6. Tag the verified revision and create the matching GitHub prerelease. Attach the complete source ZIP, its SHA-256 checksum and release notes. Do not attach traces, user content or private settings.
 
 ## Recovery
@@ -63,7 +63,7 @@ For a later rollback, restore the previous verified tree through a reviewed reve
 
 ## If validation fails
 
-Check the job and failing assertion before changing the deploy configuration. For the earlier WebKit cancellation, see the [Phase 10 report](reports/phase-10-release.md). To exercise just that regression locally, use the following command.
+Check the job and failing assertion before changing the deploy configuration. For an offline WebKit failure, confirm that the context returns online before reloading the reader. To exercise just that regression locally, use the following command.
 
 ```sh
 npm run test:e2e -- --project=desktop-webkit --project=mobile-safari --workers=2 --repeat-each=10 -g "renamed TXT"

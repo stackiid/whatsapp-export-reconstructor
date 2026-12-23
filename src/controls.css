@@ -1,0 +1,241 @@
+/* Native form behaviour and labels, with the same control colours in every view. */
+input:is([type="checkbox"], [type="radio"]):not([role="switch"]) {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  margin: 0;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--text-3);
+  background: var(--surface);
+  color: var(--surface);
+  transition:
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+input:is([type="checkbox"], [type="radio"]):not([role="switch"])::before {
+  content: "\f00c";
+  font: 900 13px/1 "FA Solid";
+  transform: scale(0.4);
+  opacity: 0;
+  transition:
+    transform 0.16s var(--ease-out),
+    opacity 0.14s;
+}
+input:is([type="checkbox"], [type="radio"]):not([role="switch"]):is(:checked, :indeterminate) {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+input:is([type="checkbox"], [type="radio"]):not([role="switch"]):is(:checked, :indeterminate)::before {
+  transform: scale(1);
+  opacity: 1;
+}
+input[type="checkbox"]:not([role="switch"]):indeterminate::before {
+  content: "\f068";
+}
+input[type="radio"]:not([role="switch"]) {
+  border-radius: 50%;
+}
+input[type="radio"]:not([role="switch"])::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+}
+input:is([type="checkbox"], [type="radio"], [type="range"]):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+input.switch {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+}
+.switch,
+input.switch {
+  width: 42px;
+  height: 24px;
+  border: 0;
+  background: var(--text-3);
+}
+.switch::after {
+  width: 18px;
+  height: 18px;
+}
+.switch:is(:checked, [aria-checked="true"]),
+.switch:is(:checked, [aria-checked="true"]):hover {
+  background: var(--brand);
+  box-shadow: none;
+}
+.switch:is(:checked, [aria-checked="true"])::after {
+  transform: translateX(18px);
+  background: var(--surface);
+}
+.segmented {
+  border-radius: 18px;
+  gap: 2px;
+  padding: 3px;
+}
+.segmented button {
+  border-radius: 15px;
+}
+.segmented [role="radio"][aria-checked="true"] {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.segmented [role="radio"]:focus-visible,
+input:where([type="checkbox"], [type="radio"], [type="range"]):focus-visible,
+button.switch:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+.review-scope {
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  transition:
+    background-color 0.18s,
+    border-color 0.18s;
+}
+.review-scope:has(input:checked) {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  border-color: color-mix(in srgb, var(--brand) 34%, transparent);
+}
+@media (hover: hover) {
+  label:hover input:is([type="checkbox"], [type="radio"]):enabled,
+  button.switch:hover,
+  input[type="range"]:not(.clip-seek input):hover::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 13%, transparent);
+    border-color: var(--brand);
+  }
+}
+input[type="range"].export-scale {
+  width: 100%;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  height: 34px;
+  margin: 0;
+  background: linear-gradient(to right, var(--brand) var(--filled), var(--line-strong) var(--filled)) center / 100%
+    5px no-repeat;
+}
+.export-scale::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  background: var(--brand);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--brand);
+  border-radius: 50%;
+}
+.export-scale::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: var(--brand);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--brand);
+  border-radius: 50%;
+}
+input[type="date"] {
+  min-width: 0;
+  color-scheme: light;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] input[type="date"] {
+  color-scheme: dark;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.75;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 4px;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  background-color: var(--brand-soft);
+}
+input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+.home-foot .home-permission {
+  padding: 0 24px 18px;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  opacity: 0.86;
+  max-width: 920px;
+  margin: 0 auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  input,
+  input::before,
+  .review-scope,
+  .switch::after {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  input:is([type="checkbox"], [type="radio"], [type="range"]):not(.clip-seek input) {
+    appearance: auto;
+    forced-color-adjust: auto;
+  }
+  input:is([type="checkbox"], [type="radio"])::before,
+  input.switch::after {
+    display: none;
+  }
+  .segmented button[aria-checked="true"],
+  button.switch[aria-checked="true"] {
+    outline: 2px solid Highlight;
+  }
+}
+.capture-presets {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.capture-choice {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  font-size: 14px;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.capture-choice > :first-child {
+  color: var(--brand);
+}
+.capture-choice small {
+  display: block;
+  color: var(--text-2);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.capture-choice:hover,
+.capture-choice[aria-pressed="true"] {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+@media (max-width: 430px) {
+  .capture-choice {
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-start;
+    font-size: 13px;
+    padding: 10px;
+  }
+}

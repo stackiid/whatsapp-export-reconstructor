@@ -317,14 +317,14 @@ export function* parseConversationSteps(text: string, options: ParseOptions): St
         timeRaw: token.timeRaw,
         meridiem: token.meridiem,
         remainder: token.remainder,
-        rawTimestamp: stripDirectionalMarks(line.slice(0, token.remainderOffset)).trim().replace(/^\[|\]$|\s*[-–—]$/g, "").trim(),
+        rawTimestamp: stripDirectionalMarks(line.slice(0, token.remainderOffset)).trim().replace(/^\[|\]$|\s*[-\u2013-\u2014]$/g, "").trim(),
         patternId: token.pattern.id,
         lineStart: i,
         continuation: [],
         hadDirectionalMarks: token.hadDirectionalMarks,
       };
       records.push(current);
-    } else if (current && !/^\s*\[?\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}[\s,،]+\d{1,2}:.*(?:\]|\s[-–—]\s)/.test(line)) {
+    } else if (current && !/^\s*\[?\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}[\s,،]+\d{1,2}:.*(?:\]|\s[-\u2013-\u2014]\s)/.test(line)) {
       current.continuation.push(line);
     } else {
       if (pendingHeaderless.length === 0) pendingStart = i;

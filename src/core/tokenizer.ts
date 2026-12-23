@@ -52,7 +52,7 @@ export const BOUNDARY_PATTERNS: BoundaryPattern[] = [
     clock: "12h",
     bracketed: false,
     shape: "D/M/YY, H:MM AM/PM - Sender: message",
-    re: new RegExp(String.raw`^(${DATE})(?:[,،]\s*|\s+)(${TIME})\s*(${MERIDIEM})\s*[-–—]\s*`),
+    re: new RegExp(String.raw`^(${DATE})(?:[,،]\s*|\s+)(${TIME})\s*(${MERIDIEM})\s*[-\u2013-\u2014]\s*`),
   },
   {
     id: "dash-24h",
@@ -60,7 +60,7 @@ export const BOUNDARY_PATTERNS: BoundaryPattern[] = [
     clock: "24h",
     bracketed: false,
     shape: "DD/MM/YYYY, HH:MM - Sender: message",
-    re: new RegExp(String.raw`^(${DATE})(?:[,،]\s*|\s+)(${TIME})\s*[-–—]\s*`),
+    re: new RegExp(String.raw`^(${DATE})(?:[,،]\s*|\s+)(${TIME})\s*[-\u2013-\u2014]\s*`),
   },
   {
     id: "plain-24h",

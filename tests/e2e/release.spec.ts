@@ -29,7 +29,7 @@ test("public identity, support, privacy and license downloads stay at the config
     page.waitForEvent("download"),
     page.getByRole("link", { name: "Third-party notices" }).click(),
   ]);
-  expect(await readFile(await download.path())).toEqual(await readFile("public/THIRD-PARTY-NOTICES.md"));
+  expect(await readFile(await download.path())).toEqual(await readFile("public/THIRD_PARTY_NOTICES.txt"));
   await page.goto("./#/privacy");
   await expect(page).toHaveURL(baseURL + "#/privacy");
   await expect(page.getByRole("heading", { name: "Privacy policy", exact: true })).toBeVisible();

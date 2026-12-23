@@ -4,7 +4,7 @@
  * These render screens to static markup with react-dom/server so a broken
  * component, a missing hook or an invalid JSX branch fails the build gate. They
  * do not exercise effects, layout, media playback or the canvas-based export
- * renderer — those need a real browser and are covered by tests/e2e.
+ * renderer - those need a real browser and are covered by tests/e2e.
  */
 
 import { describe, expect, it } from "vitest";
@@ -74,7 +74,7 @@ describe("screens render without crashing", () => {
 
     const about = renderToStaticMarkup(<AboutView />);
     expect(about).toContain("Synthetic tests");
-    expect(about).toContain("THIRD-PARTY-NOTICES.md");
+    expect(about).toContain("THIRD_PARTY_NOTICES.txt");
     expect(about).not.toContain("Placeholder");
     expect(about).toContain("Open Font License");
   });

@@ -548,9 +548,10 @@ export function AboutView() {
       <p className="text-[12px] text-[var(--text-3)]">Figtree Variable and Noto Naskh Arabic are bundled under the SIL Open Font License 1.1. The print view uses local fonts and system fallback for emoji. Standalone HTML and SVG use the viewer’s fonts.</p>
 
       <H>Project license</H>
+      <P>Copying or duplicating without permission is strictly prohibited. The MIT license grants permission to copy, modify and distribute the software when you keep the copyright and license notices in copies or substantial portions. Private conversations and attachments require separate permission.</P>
       <P>Copyright © 2026 WhatsApp Export Reconstructor contributors. The MIT License is included in the source package.</P>
       <p className="mt-3 flex flex-wrap gap-3">
-        <a className="btn btn-outline" href="./THIRD-PARTY-NOTICES.md" download>Third-party notices</a>
+        <a className="btn btn-outline" href="./THIRD_PARTY_NOTICES.txt" download>Third-party notices</a>
       </p>
       <Divider />
       <button type="button" className="btn btn-outline" onClick={() => setScreen("landing")}>

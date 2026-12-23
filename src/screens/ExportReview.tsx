@@ -31,7 +31,12 @@ function Pager({ page, total, onPage }: { page: number; total: number; onPage: (
       <button className="btn btn-sm btn-ghost" disabled={page === last} onClick={() => onPage(page + 1)}>
         Next
       </button>
-      <button className="icon-btn" aria-label="Last preview page" disabled={page === last} onClick={() => onPage(last)}>
+      <button
+        className="icon-btn"
+        aria-label="Last preview page"
+        disabled={page === last}
+        onClick={() => onPage(last)}
+      >
         »
       </button>
     </nav>
@@ -96,15 +101,19 @@ export function RecordReview({ parts, changes = false }: { parts: ExportPart[]; 
             <strong>Title</strong> · {source.title} → {doc.title}
           </div>
           <div>
-            {number(records.length)} of {number(messages.length)} selected records change. Originals appear only in this
-            review.
+            {number(records.length)} of {number(messages.length)} selected records change. Originals appear only in
+            this review.
           </div>
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong className="text-sm" role="status">
           {records.length
-            ? number(start + 1) + "–" + number(Math.min(start + size, records.length)) + " of " + number(records.length)
+            ? number(start + 1) +
+              "–" +
+              number(Math.min(start + size, records.length)) +
+              " of " +
+              number(records.length)
             : "No records"}{" "}
           {changes ? "changed" : "selected"}
         </strong>
@@ -183,7 +192,8 @@ export function ExportReview({
       <h2 className="text-base font-semibold">Review before saving</h2>
       <p className="mt-1 text-sm" aria-live="polite">
         {number(count)} records · {parts.length} {parts.length === 1 ? "chat" : "separate chats"} ·{" "}
-        {number(media.reduce((n, m) => n + m.files, 0))} files used ({formatBytes(bytes)})
+        {number(media.reduce((n, m) => n + m.files, 0))}{" "}
+        {media.reduce((n, m) => n + m.files, 0) === 1 ? "file" : "files"} used ({formatBytes(bytes)})
       </p>
       <ul className="my-3 space-y-2 text-sm">
         {parts.map((part, i) => (
@@ -215,7 +225,9 @@ export function ExportReview({
               ? "Files up to 12 MiB each can be embedded."
               : format === "zip" || format === "documentation"
                 ? "Allowed originals are copied unchanged."
-                : "Only supported photos and stickers can be drawn on a page."}
+                : parts[0].options.snapshotMedia
+                  ? "Video and audio originals are omitted. Decodable frames and waveforms can still appear. Check the layout preview."
+                  : "Only supported photos and stickers can be drawn on a page."}
       </p>
       {omitted > 0 && (
         <>
@@ -280,7 +292,13 @@ export function PrintReview({ data }: { data: PrintData }) {
     <div className="print-copy">
       {heading}
       {data.rows.map((row) => (
-        <article key={row.sequence} className={row.text.length > 1000 || row.text.split("\n").length > 16 ? "long" : ""}>
+        <article
+          key={row.sequence}
+          className={[
+            row.event ? "event" : row.mine ? "sent" : "received",
+            row.text.length > 1000 || row.text.split("\n").length > 16 ? "long" : "",
+          ].join(" ")}
+        >
           <div>
             <b>
               <bdi>{row.by}</bdi>

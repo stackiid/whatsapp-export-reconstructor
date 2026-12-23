@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 10.5.0 · 21 December 2026
+
+### Reader and review
+
+- Restyled checkboxes, radio choices, switches, date inputs and the scale slider. The partial-history selection now highlights its entire row.
+- Added arrow, Home and End navigation within segmented groups, keyboard focus indicators and forced-colors support.
+- Reused search highlights while counting large result sets and limited intermediate repaints.
+- Added a permission notice to the footer and license screen with the MIT grant and separate guidance for private content.
+
+### Exports
+
+- Added Phone and Web screenshot presets at 3×. Both preserve selection and sharing rules. The chat layout uses a compact header, sender grouping, date labels, fitted images and sticker timestamps.
+- Added optional still frames and short audio waveforms for eligible media, with local decoding and a reference fallback.
+- Increased Image PDF output to 4×. Fixed the difference between JPEG pixel dimensions and page dimensions in points. Reused the vector layout at the requested pixel grid.
+- Updated HTML and print layouts, TXT selection context, JSON source boundaries, CSV text handling, visual manifests and file reports.
+
+### Maintenance
+
+- Consolidated documentation into six root documents and fourteen guides. Removed old comparison outputs and measurement dumps. Kept the blank device comparison tool and reproducible measurement scripts.
+- Renamed public notices to `THIRD_PARTY_NOTICES.txt`. Distribution inspection now compares that file byte for byte with the generated notices.
+- Standardized dash punctuation in source and documentation. The parser continues to recognize older Unicode separators in imported content.
+
 ## 10.4.0 · 21 December 2026
 
 - Fit photo and video bubbles to decoded proportions. Keep captions inside the frame width and place the time over a shaded edge on plain media.
@@ -45,7 +67,7 @@ All notable changes to this project are documented here. The format follows
 - Fixed a WebKit navigation race in the offline TXT and JPEG test. Failure handling for structurally truncated MP4 previews preserves original downloads.
 - Added per-browser validation, short-lived synthetic failure context and strict checks on public files. Deployment requires the approved main revision and the configured Pages URL.
 - Updated Vite and esbuild in the development toolchain. Kept the existing runtime dependency set and verified distribution notices.
-- Public launch and physical-device checks are pending. See the [candidate report](docs/reports/phase-10-release.md).
+- Public launch and physical-device checks are pending. See the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## Earlier development phases
 
@@ -104,24 +126,21 @@ All notable changes to this project are documented here. The format follows
 - Preserve blank lines, captions and multilingual continuations. Identify explicit edit and deletion markers without inventing missing content.
 - Leave export origin and history coverage unknown by default. Apply corrections to one entry and persist them with its saved source.
 - Write schema 2. Hold earlier marks with missing or changed line ranges until reviewed.
-- See [Phase 3 verification](docs/reports/phase-03-transcript.md).
 
 ### Phase 2 · 14 December 2026
 
 - Open ZIP and TXT exports together. Choose loose companion files for one transcript, cancel individual imports and retry failed inputs.
 - Check size before hashing, reuse source bytes, bound ZIP reads and yield during parsing, matching and indexing.
 - Save or replace one source explicitly. Opening another file preserves the saved copy. Removal failures keep the original session available.
-- See [Phase 2 verification](docs/reports/phase-02-import.md).
 
 ### Phase 1 · 14 December 2026
 
 - Restored the locked build and checks, including strict test type checking, distribution asset validation and generated dependency notices.
 - Fixed archive ownership, failed import cleanup, storage deletion and unknown routes. Removed the desktop shortcut that obscured export controls. Clearing remains available in Settings.
 - Added production browser checks and timings at the root and a project path. Split automatic validation from manual publication.
-- See the [baseline report](docs/reports/phase-01-baseline.md) for results and open questions.
 
 ### Earlier changes
-- Presentation-only redesign with a WhatsApp-inspired design system (see `docs/ui-design-system.md`): new palette tokens, Figtree typeface (bundled), Font Awesome icons, pill controls, restyled navigation, dialogs, toasts, landing screen and reader. `src/core` and `src/store.ts` are unchanged.
+- Presentation-only redesign with a WhatsApp-inspired design system (see `docs/UI_DESIGN_SYSTEM.md`): new palette tokens, Figtree typeface (bundled), Font Awesome icons, pill controls, restyled navigation, dialogs, toasts, landing screen and reader. `src/core` and `src/store.ts` are unchanged.
 - Consistency pass: one type scale (12/14/16/20 instead of 34 sizes), one icon scale, one weight for emphasis, one container width, one fill colour (WhatsApp Green) for every filled control, banded landing layout (canvas / deep teal / mint), light-weight headings.
 - `scripts/verify-dist.mjs`: allow-listed the inert `fontawesome.com` licence-banner URL that ships inside Font Awesome Free.
 
@@ -148,7 +167,7 @@ environment), Phase 6 documentation and static-host assets in place.
   described as supported; selection is deterministic regardless of entry order.
 - `scripts/verify-dist.mjs` (`npm run verify:dist`), a subpath Playwright config and a
   network-contract e2e spec (written, not run).
-- Opt-in benchmark suite and measured results (`docs/reports/performance.md`).
+- Opt-in benchmark suite and [measurement instructions](docs/PERFORMANCE.md).
 - Security, accessibility, compatibility and release-checklist documents.
 
 ### Fixed
@@ -257,7 +276,7 @@ environment), Phase 6 documentation and static-host assets in place.
 
 ### Known limitations
 
-See `docs/reports/phase-report.md`.
+See `docs/TESTING.md`.
 
 
 ## Audit-driven remediation (2026-11-28)

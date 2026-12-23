@@ -15,8 +15,8 @@ Vocabulary used across the documentation:
 
 | Coverage | Status |
 | --- | --- |
-| Device-verified chat exports | None recorded for this candidate. Use the [private comparison procedure](private-comparison.md) with permission. |
-| Fixture-only formats | Android and iPhone TXT patterns, nested ZIP, named media, companion files and partial Web exports. See the [support record](whatsapp-format-support.md) for scope and uncertainty. |
+| Device-verified chat exports | None recorded for this candidate. Use the [private comparison procedure](PRIVATE_COMPARISON.md) with permission. |
+| Fixture-only formats | Android and iPhone TXT patterns, nested ZIP, named media, companion files and partial Web exports. See the [support record](WHATSAPP_FORMAT_SUPPORT.md) for scope and uncertainty. |
 | Unsupported inputs | Encrypted databases, backups, other messaging services, deleted messages and any media omitted from the supplied files. |
 | Media playback | Decoding depends on the browser and codec. A malformed MP4 can fall back to the unmodified download. |
 | Visual accuracy | The reader reconstructs only evidence in the supplied export. It cannot establish the original app layout, all metadata, or message authenticity. |
@@ -56,7 +56,7 @@ Vocabulary used across the documentation:
 
 | Browser | Status |
 | --- | --- |
-| Desktop Chromium, Firefox and WebKit | Production flows tested locally. See [Phase 10 release checks](reports/phase-10-release.md). |
+| Desktop Chromium, Firefox and WebKit | The [browser test matrix](TESTING.md) covers production builds. Codec and print support vary by host. |
 | Pixel 7 and iPhone 13 profiles | Emulated in Chromium and WebKit. Physical phones and native Safari remain unverified. |
 | Project subpath | Local Chromium production preview at `/whatsapp-export-reconstructor/`. Live Pages verification is pending. |
 | Web Crypto (`crypto.subtle`) | Used for source duplicate detection. Download checksums use a bundled incremental SHA-256 implementation. |

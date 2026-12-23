@@ -98,6 +98,14 @@ export default function SearchScreen() {
   },[results, inSearch]);
   const first = view.page * PAGE_SIZE;
   const hits = useMemo(() => results?.hits.slice(first, first + PAGE_SIZE) ?? progress?.hits ?? [], [results, first, progress]);
+  // Highlight each visible hit once, even while the count keeps increasing.
+  const descriptions = useMemo(() => hits.map((ref) => {
+    const hitDoc = byId.get(ref.conversationId);
+    const message = hitDoc?.messages[ref.sequence];
+    if (!hitDoc || !message) return null;
+    const hit = describeHit(message, filters);
+    return {hitDoc, message, hit, snippet: makeSnippet(message.body, hit.ranges)};
+  }), [hits, byId, filters]);
   const pages = Math.ceil((results?.hits.length ?? 0) / PAGE_SIZE);
   const selected = docs.reduce((n, d) => n + (choices[d.id]?.selectedIds.length ?? 0), 0);
   const selectedChats = docs.filter((d) => choices[d.id]?.selectedIds.length);
@@ -132,9 +140,17 @@ export default function SearchScreen() {
     const task = new AbortController();
     controller.current = task;
     const timer = window.setTimeout(() => {
-      void countMatches(docs, indexes, filters, task.signal, (count, scanned, hits) =>
-        setProgress({ count, scanned, hits }),
-      ).then((result) => {
+      // The scan still yields to cancellation every slice. Updating a whole
+      // result list for every slice can keep slower devices busy painting.
+      let lastPaint = -Infinity;
+      let visible: readonly RecordRef[] = [];
+      void countMatches(docs, indexes, filters, task.signal, (count, scanned, hits) => {
+        const now = performance.now();
+        if (now - lastPaint < 160 && count !== PAGE_SIZE) return;
+        lastPaint = now;
+        if (visible.length < PAGE_SIZE) visible = hits;
+        setProgress({ count, scanned, hits: visible });
+      }).then((result) => {
         const latest = useApp.getState();
         if (
           result &&
@@ -452,11 +468,9 @@ export default function SearchScreen() {
               ) : (
                 <ul className="space-y-2">
                   {hits.map((ref, i) => {
-                    const hitDoc = byId.get(ref.conversationId);
-                    const message = hitDoc?.messages[ref.sequence];
-                    if (!hitDoc || !message) return null;
-                    const hit = describeHit(message, filters);
-                    const snippet = makeSnippet(message.body, hit.ranges);
+                    const item = descriptions[i];
+                    if (!item) return null;
+                    const {hitDoc, message, hit, snippet} = item;
                     const cursor = first + i;
                     return (
                       <li key={ref.conversationId + ":" + ref.messageId}>

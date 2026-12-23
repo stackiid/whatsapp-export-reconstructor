@@ -180,6 +180,21 @@ export function Segmented<T extends string>({
               key={option.value}
               type="button"
               role="radio"
+              tabIndex={active || (!options.some((o) => o.value === value) && option === options[0]) ? 0 : -1}
+              onKeyDown={(event) => {
+                const group = event.currentTarget.parentElement;
+                if (!group) return;
+                const radios = Array.from(group.querySelectorAll<HTMLButtonElement>('[role="radio"]:enabled'));
+                const direction = getComputedStyle(group).direction === "rtl" ? -1 : 1;
+                const step = {ArrowLeft:-direction, ArrowRight:direction, ArrowUp:-1, ArrowDown:1}[event.key];
+                if (!step && event.key !== "Home" && event.key !== "End") return;
+                event.preventDefault();
+                event.stopPropagation();
+                const index = event.key === "Home" ? 0 : event.key === "End" ? radios.length - 1 :
+                    (radios.indexOf(event.currentTarget) + (step ?? 0) + radios.length) % radios.length;
+                radios[index]?.focus();
+                radios[index]?.click();
+              }}
               aria-checked={active}
               onClick={() => onChange(option.value)}
               title={option.hint}

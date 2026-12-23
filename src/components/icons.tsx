@@ -74,3 +74,6 @@ export const IconUser = make("\uf007", "user");
 export const IconPause = make("\uf04c", "pause");
 export const IconExpand = make("\uf065", "expand");
 export const IconMusic = make("\uf001", "music");
+
+export const IconPhone = make("\uf3cd", "mobile-screen-button");
+export const IconDesktop = make("\uf390", "desktop");

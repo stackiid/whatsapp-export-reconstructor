@@ -286,6 +286,7 @@ export default function Landing() {
             <button onClick={() => setScreen("about")}>About &amp; licenses</button>
           </nav>
         </div>
+        <p className="home-permission">Copying or duplicating without permission is strictly prohibited. The MIT license grants permission for the code under its terms. Get permission before copying private chats or media.</p>
       </footer>
       {dragging && (
         <div className="home-drop" role="status">

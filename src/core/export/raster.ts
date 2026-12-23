@@ -37,7 +37,11 @@ export interface RasterPage {
 }
 
 async function svgToImage(svg: string, width: number, height: number): Promise<HTMLImageElement> {
-  const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+  // Keep the SVG viewBox in logical units, but ask the decoder for the final pixel grid.
+  const sized = svg.replace(/^<svg\b[^>]*>/, (root) =>
+    root.replace(/ width="[^"]+"/, ` width="${width}"`).replace(/ height="[^"]+"/, ` height="${height}"`),
+  );
+  const blob = new Blob([sized], { type: "image/svg+xml;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   try {
     const img = new Image();
@@ -57,6 +61,35 @@ async function svgToImage(svg: string, width: number, height: number): Promise<H
   }
 }
 
+async function rasterize(
+  svg: string,
+  width: number,
+  height: number,
+  scale: number,
+  mime: "image/png" | "image/jpeg",
+) {
+  const w = Math.round(width * scale),
+    h = Math.round(height * scale);
+  if (!(scale >= 1 && scale <= 4 && w > 0 && h > 0 && w * h <= 24_000_000))
+    throw new Error("Choose a smaller page or a scale between 1× and 4×.");
+  const img = await svgToImage(svg, w, h);
+  const canvas = document.createElement("canvas");
+  try {
+    canvas.width = w;
+    canvas.height = h;
+    const c = canvas.getContext("2d");
+    if (!c) throw new Error("Canvas unavailable. Lower the output scale or choose SVG.");
+    c.imageSmoothingQuality = "high";
+    c.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, 0.96));
+    if (!blob || blob.type !== mime) throw new Error("Encoding failed. Try a lower scale or SVG.");
+    return { blob, width: w, height: h };
+  } finally {
+    canvas.width = canvas.height = 0;
+    img.removeAttribute("src");
+  }
+}
+
 export async function svgToPng(
   svg: string,
   width: number,
@@ -64,40 +97,7 @@ export async function svgToPng(
   scale: number,
   index: number,
 ): Promise<RasterPage> {
-  const img = await svgToImage(svg, width, height);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  const c = canvas.getContext("2d");
-  if (!c) throw new Error("Canvas 2D is unavailable in this browser, so PNG export cannot run");
-  c.imageSmoothingQuality = "high";
-  c.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("PNG encoding failed in this browser");
-  return { blob, width: canvas.width, height: canvas.height, index };
-}
-
-async function svgToJpegBytes(
-  svg: string,
-  width: number,
-  height: number,
-  scale: number,
-): Promise<{ bytes: Uint8Array; width: number; height: number }> {
-  const img = await svgToImage(svg, width, height);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  const c = canvas.getContext("2d");
-  if (!c) throw new Error("Canvas 2D is unavailable in this browser, so PDF export cannot run");
-  c.fillStyle = "#ffffff";
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  c.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return { bytes, width: canvas.width, height: canvas.height };
+  return { ...(await rasterize(svg, width, height, scale, "image/png")), index };
 }
 
 export async function renderPdf(
@@ -105,13 +105,14 @@ export async function renderPdf(
   scale: number,
   stop?: () => boolean,
 ): Promise<Blob> {
-  const images: { bytes: Uint8Array; w: number; h: number }[] = [];
+  const images: PdfPageInput[] = [];
   for (const page of pages) {
     await pause(stop);
-    const { bytes, width, height } = await svgToJpegBytes(page.svg, page.width, page.height, scale);
-    images.push({ bytes, w: width, h: height });
+    const { blob, width, height } = await rasterize(page.svg, page.width, page.height, scale, "image/jpeg");
+    images.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), widthPx: width, heightPx: height, scale });
   }
-  const pdf = buildPdf(images.map((im) => ({ jpeg: im.bytes, widthPx: im.w / scale, heightPx: im.h / scale })));
+  check(stop);
+  const pdf = buildPdf(images);
   return new Blob([pdf as unknown as BlobPart], { type: "application/pdf" });
 }
 
@@ -119,6 +120,7 @@ export interface PdfPageInput {
   jpeg: Uint8Array;
   widthPx: number;
   heightPx: number;
+  scale?: number;
 }
 
 /** Minimal PDF 1.4 writer: one DCTDecode image per page, uncompressed content streams. */
@@ -142,7 +144,9 @@ export function buildPdf(pages: PdfPageInput[]): Uint8Array {
   };
   const endObject = () => pushText("\nendobj\n");
 
-  pushBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+  pushBytes(
+    new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]),
+  );
 
   startObject(1);
   pushText("<< /Type /Catalog /Pages 2 0 R >>");
@@ -158,8 +162,8 @@ export function buildPdf(pages: PdfPageInput[]): Uint8Array {
     const contentObj = 4 + i * 3;
     const imageObj = 5 + i * 3;
     // 96 css px -> 72 pt
-    const wPt = Math.round((page.widthPx / 96) * 72 * 100) / 100;
-    const hPt = Math.round((page.heightPx / 96) * 72 * 100) / 100;
+    const wPt = Math.round((page.widthPx / (page.scale ?? 1) / 96) * 72 * 100) / 100;
+    const hPt = Math.round((page.heightPx / (page.scale ?? 1) / 96) * 72 * 100) / 100;
 
     startObject(pageObj);
     pushText(
@@ -286,7 +290,11 @@ export async function buildZipBundle(input: ZipBundleInput): Promise<ZipBundleRe
         mediaSkipped.push(`${label} (could not be extracted)`);
         continue;
       }
-      const ext = anonymous ? (entry.extension ? `.${entry.extension.replace(/[^a-z0-9]/gi, "").slice(0, 8)}` : "") : "";
+      const ext = anonymous
+        ? entry.extension
+          ? `.${entry.extension.replace(/[^a-z0-9]/gi, "").slice(0, 8)}`
+          : ""
+        : "";
       const baseName = anonymous
         ? `attachment-${String(done).padStart(4, "0")}${ext}`
         : safeDownloadName(entry.name, `attachment-${done}`);
@@ -310,7 +318,7 @@ export async function buildZipBundle(input: ZipBundleInput): Promise<ZipBundleRe
   manifest.push(
     "",
     "Omitted attachment references: " + mediaReview.omitted.length,
-    ...mediaReview.omitted.map((row) => "#" + row.record + " " + row.file + " — " + row.reason),
+    ...mediaReview.omitted.map((row) => "#" + row.record + " " + row.file + " - " + row.reason),
     hashNote,
   );
   const report = manifest.join("\n");

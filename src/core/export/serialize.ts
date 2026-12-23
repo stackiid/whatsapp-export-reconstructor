@@ -57,6 +57,10 @@ export function toTxt(doc: ChatDocument, messages: ChatMessage[], meta: ExportMe
   lines.push(
     `# Source platform: ${doc.sourcePlatform} | Date convention: ${doc.dateConvention} | Records: ${messages.length}`,
   );
+  if (messages.length)
+    lines.push(
+      `# Source records ${messages[0].sequence + 1} to ${messages[messages.length - 1].sequence + 1} (selected records only, in file order)`,
+    );
   lines.push(`# Participants: ${doc.participants.map((p) => p.displayName).join(", ") || "none identified"}`);
   lines.push("");
   let lastDay = "";
@@ -104,8 +108,10 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportM
       title: exportTitle(doc, meta),
       header: exportHeader(meta) || null,
       recordCount: messages.length,
+      firstSourceRecord: messages.length ? messages[0].sequence + 1 : null,
+      lastSourceRecord: messages.length ? messages[messages.length - 1].sequence + 1 : null,
       schemaNote:
-        "schemaVersion identifies the layout of this file; see docs/export-schema.md. Provenance is in conversation.importSummary and conversation.detection; diagnostics are per record and in importSummary.diagnostics.",
+        "schemaVersion identifies the layout of this file; see docs/EXPORT_SCHEMA.md. Provenance is in conversation.importSummary and conversation.detection; diagnostics are per record and in importSummary.diagnostics.",
     },
     conversation: {
       id: doc.id,
@@ -176,7 +182,12 @@ export function toJson(doc: ChatDocument, messages: ChatMessage[], meta: ExportM
 }
 
 const escapeHtml = (value: string): string =>
-  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 export interface HtmlExportResult {
   html: string;
@@ -212,7 +223,7 @@ export async function toHtml(
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`,
   );
   parts.push(`<meta name="referrer" content="no-referrer">`);
-  parts.push(`<title>${escapeHtml(exportTitle(doc, options))} — reconstructed chat</title>`);
+  parts.push(`<title>${escapeHtml(exportTitle(doc, options))} - reconstructed chat</title>`);
   parts.push(`<style>
 :root{color-scheme:${dark ? "dark" : "light"}}
 *{box-sizing:border-box}
@@ -238,6 +249,30 @@ h1{font-size:22px;margin:0 0 6px;letter-spacing:-0.01em}
 .att audio,.att video{width:260px;max-width:100%;display:block}
 footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};padding-top:12px;color:${palette.meta};font-size:12px}
 .legend{margin-top:8px}
+.wrap{overflow-wrap:anywhere}
+header.doc,footer.doc{background:${palette.chip};padding:16px;border-radius:16px}
+header.doc .meta{margin-top:4px}
+header.doc summary{cursor:pointer;font-size:13px;font-weight:600;color:${dark ? "#8be7b9" : "#116859"};padding-top:6px}
+.row{margin:5px 0}
+.bubble{max-width:min(86%,620px);padding:6px 10px;border-radius:10px}
+.stamp{float:right;line-height:16px;margin:4px 0 0 12px;font-variant-numeric:tabular-nums}
+.sys .stamp{float:none;text-align:center;margin:1px 0}
+.body{display:inline;unicode-bidi:plaintext;white-space:pre-wrap}
+.att:has(img),.att:has(video){padding:0;border:none;background:none;margin:0 -6px 3px}
+.att img,.att video{max-width:100%;width:auto;height:auto;max-height:420px;object-fit:contain;border-radius:8px}
+.att.sticker img{width:128px;max-height:128px}
+.att div{padding:3px 6px;font-size:11px;overflow-wrap:anywhere}
+${
+  faithful
+    ? `body{background-image:radial-gradient(${dark ? "#d1ede617" : "#81562914"} 1px,transparent 1px);background-size:18px 18px}
+.in .bubble{border-top-left-radius:1px}.out .bubble{border-top-right-radius:1px}
+.bubble::before{content:"";position:absolute;top:0;border:5px solid transparent}
+.in .bubble::before{right:100%;border-top-color:${palette.in};border-right-color:${palette.in}}
+.out .bubble::before{left:100%;border-top-color:${palette.out};border-left-color:${palette.out}}`
+    : ""
+}
+@media(max-width:540px){.wrap{padding:12px 14px}.bubble{max-width:89%}}
+@media print{body{background:none}.row,.sys{break-inside:avoid}.bubble{border:1px solid #b8c6c4}.day{break-after:avoid}.wrap{max-width:none;padding:0}}
 </style></head><body><div class="wrap">`);
 
   parts.push(`<header class="doc"><h1>${escapeHtml(exportTitle(doc, options))}</h1>`);
@@ -247,10 +282,10 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
     `<div class="meta">${doc.kind === "group" ? "Group conversation" : doc.kind === "direct" ? "One-to-one conversation" : "Conversation type not determinable"} · ${messages.length.toLocaleString()} records · ${doc.participants.length} participant(s)</div>`,
   );
   parts.push(
-    `<div class="meta">Source platform: ${doc.sourcePlatform} · date convention: ${doc.dateConvention} · encoding: ${doc.importSummary.encoding}</div>`,
+    `<details><summary>About this reconstruction</summary><div class="meta">Source platform: ${doc.sourcePlatform} · date convention: ${doc.dateConvention} · encoding: ${doc.importSummary.encoding}</div>`,
   );
   parts.push(
-    `<div class="meta">Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.</div><div class="meta">Participants: ${escapeHtml(doc.participants.map((p) => p.displayName).join(", ") || "none identified")}</div></header>`,
+    `<div class="meta">Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.</div><div class="meta">Participants: ${escapeHtml(doc.participants.map((p) => p.displayName).join(", ") || "none identified")}</div></details></header>`,
   );
 
   let lastDay = "";
@@ -271,14 +306,14 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
     }
     const mine = options.meId !== undefined && m.senderId === options.meId;
     parts.push(`<div class="row ${mine ? "out" : "in"}"><div class="bubble">`);
-    if (m.senderName || m.systemActor) {
+    if ((!faithful || !mine) && (m.senderName || m.systemActor)) {
       parts.push(`<div class="sender" dir="auto">${escapeHtml(m.senderName ?? m.systemActor ?? "")}</div>`);
     }
     for (const a of m.attachments) {
-      const cls = a.status === "matched" ? "att" : `att ${a.status}`;
+      const cls = `att ${a.status}${a.category === "sticker" ? " sticker" : ""}`;
       let inner = "";
       const entry = a.entryId ? findEntry(a.entryId) : null;
-      if (mediaAllowed(a, options) && a.status !== "missing" && entry) {
+      if (!a.redacted && mediaAllowed(a, options) && a.status !== "missing" && entry) {
         const dataUrl = await registry.getDataUrl(entry);
         if (dataUrl) {
           embeddedMedia += 1;
@@ -301,11 +336,13 @@ footer.doc{margin-top:32px;border-top:1px solid ${dark ? "#2a3a35" : "#dfe5e2"};
         inner = "";
       }
       parts.push(
-        `<div class="${cls}">${inner}<div>${escapeHtml(a.filename || `${a.category} attachment`)} · ${a.status}${linkLabel(a) ? ` · ${linkLabel(a)} · ${escapeHtml(a.linkedFilename ?? "")}` : ""}${a.status === "missing" || a.status === "ambiguous" ? ` — ${escapeHtml(a.statusReason)}` : ""}</div></div>`,
+        `<div class="${cls}">${inner}<div>${escapeHtml(a.filename || `${a.category} attachment`)} · ${a.status}${linkLabel(a) ? ` · ${linkLabel(a)} · ${escapeHtml(a.linkedFilename ?? "")}` : ""}${a.status === "missing" || a.status === "ambiguous" ? ` - ${escapeHtml(a.statusReason)}` : ""}</div></div>`,
       );
     }
     if (m.body) parts.push(`<div class="body" dir="auto">${escapeHtml(m.body)}</div>`);
-    parts.push(`<div class="stamp">${escapeHtml(m.rawTimestamp)}</div>`);
+    parts.push(
+      `<div class="stamp" title="${escapeHtml(m.rawTimestamp)}">${escapeHtml(faithful && day ? m.timestampIso?.slice(11, 16) || m.rawTimestamp : m.rawTimestamp)}</div>`,
+    );
     parts.push(`</div></div>`);
     onProgress?.(i + 1, messages.length);
   }
@@ -348,7 +385,9 @@ export function describeSelection(doc: ChatDocument, options: ExportOptions): st
     case "date-range":
       return `date range ${day(sel.dateFrom)} to ${day(sel.dateTo)} (wall-clock dates as written in the export)`;
     case "participants": {
-      const names = (sel.participantIds ?? []).map((id) => doc.participants.find((p) => p.id === id)?.displayName ?? id);
+      const names = (sel.participantIds ?? []).map(
+        (id) => doc.participants.find((p) => p.id === id)?.displayName ?? id,
+      );
       return `participants: ${names.join(", ") || "none selected"}`;
     }
     case "month":
@@ -372,7 +411,8 @@ export function buildExportSummary(
   options: ExportOptions,
   generatedAt = new Date(),
 ): string[] {
-  const cats = options.mediaCategories && options.mediaCategories.length > 0 ? options.mediaCategories.join(", ") : "all";
+  const cats =
+    options.mediaCategories && options.mediaCategories.length > 0 ? options.mediaCategories.join(", ") : "all";
   const first = messages.find((m) => m.timestampIso)?.timestampIso;
   const last = [...messages].reverse().find((m) => m.timestampIso)?.timestampIso;
   const attachments = messages.reduce((n, m) => n + m.attachments.length, 0);

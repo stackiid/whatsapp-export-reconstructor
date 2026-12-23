@@ -12,7 +12,7 @@ Core domain      src/core/*                           no React import anywhere i
 
 The dependency rule is one-directional: screens import core, core never imports
 screens or React. That is verified by reading the import graph (`src/core/*`
-imports only other core modules plus `jszip`), and it is what allows the whole
+imports only other core modules plus `jszip` and `@noble/hashes`), and it is what allows the whole
 engine to be unit-tested in plain Node.
 
 ## Data flow
@@ -27,14 +27,14 @@ engine to be unit-tested in plain Node.
 `ChatDocument` (schema v3) is the single normalized shape read by the UI and by
 every export format:
 
-- `participants[]` — id, display name, source name, first-seen sequence, count
-- `messages[]` — sequence, `rawTimestamp` (written date and clock), optional `timestampIso`
+- `participants[]` - id, display name, source name, first-seen sequence, count
+- `messages[]` - sequence, `rawTimestamp` (written date and clock), optional `timestampIso`
   and `timestampMs` (wall clock, UTC-normalized for ordering only), precision,
   sender, optional `systemActor`, type, body, attachments, `isSystemEvent`,
   source line range, diagnostics
-- `detection` — platform, confidence, evidence, date order, ambiguity flag,
+- `detection` - platform, confidence, evidence, date order, ambiguity flag,
   clock, encoding, boundary pattern id
-- `importSummary` — measured counts, timings, diagnostics, unreferenced media
+- `importSummary` - measured counts, timings, diagnostics, unreferenced media
 
 Id prefixes make provenance unambiguous: `p-` participants, `m-` messages,
 `a-` attachments, `c-` conversations. They are generated locally by a
@@ -60,7 +60,7 @@ parser. The viewing device, file name and clock never establish export origin. O
 
 The parser retains decoded lines, unparsed blocks and separators in a session-only weak map keyed by the original document. A redacted copy has no access to these lines. Corrections rebuild just the affected entry from those lines and check each message ID and source range before replacing the document and its index. No second ZIP inspection is needed. An unexpected boundary change keeps the previous document intact.
 
-Saved sources retain their original file. Applied review settings are stored in the same IndexedDB transaction on save, scoped to the source ID and entry path. A later correction updates only the matching saved slot. Each saved mark has its source range checked on restore. Older marks without anchors or with changed boundaries are held for explicit review. The migration of normalized v1 and v2 documents and the v3 fields are documented in [the schema reference](export-schema.md).
+Saved sources retain their original file. Applied review settings are stored in the same IndexedDB transaction on save, scoped to the source ID and entry path. A later correction updates only the matching saved slot. Each saved mark has its source range checked on restore. Older marks without anchors or with changed boundaries are held for explicit review. The migration of normalized v1 and v2 documents and the v3 fields are documented in [the schema reference](EXPORT_SCHEMA.md).
 
 ### Integrity and health
 
@@ -92,11 +92,11 @@ Opening, selecting and re-parsing never write a new file to the saved slot. A sa
 
 `ExportReview.tsx` and `core/export/output.ts` share these prepared records and the file policy from `core/export/review.ts`. A changed selection clears the previous preview and receipt. The layout renderer supplies SVG, PNG and the image PDF. The print view uses escaped React text nodes and a separate print stylesheet. Its browser-generated output is outside the app.
 
-For a redacted copy, checks cover the fields before layout and the generated text and names, including decoded markup attributes and reopened ZIP entries. A match prevents download. Binary media and rendered pixels require human inspection. File checksums use incremental SHA-256 over 1 MiB slices. Source deduplication retains its separate Web Crypto limit. A cancellation flag is checked between work batches and again before starting a download. See [export formats](export-formats.md).
+For a redacted copy, checks cover the fields before layout and the generated text and names, including decoded markup attributes and reopened ZIP entries. A match prevents download. Binary media and rendered pixels require human inspection. File checksums use incremental SHA-256 over 1 MiB slices. Source deduplication retains its separate Web Crypto limit. A cancellation flag is checked between work batches and again before starting a download. See [export formats](EXPORT_FORMATS.md).
 
 ## Media lifecycle
 
-The matching index belongs to a single inventory. Nested ZIPs have independent path and name maps. Matching starts after parsing identifies the actual transcript folders. See the [association rules](parser-specification.md#7-association).
+The matching index belongs to a single inventory. Nested ZIPs have independent path and name maps. Matching starts after parsing identifies the actual transcript folders. See the [association rules](PARSER_SPECIFICATION.md#7-association).
 
 Messages hold identifiers and metadata. `ResourceRegistry` owns the ZIPs and loose files. The reader and gallery request previews near the viewport with a 180 px margin. Two preview jobs can run at once. Consumers of the same entry and preview mode share a reference-counted URL. Large gallery previews use a canvas with a maximum dimension of 360 pixels when supported. The full viewer and original downloads use the source bytes.
 
@@ -130,8 +130,16 @@ Threats and the mitigation that answers each one:
 | Script injection through message text | React text nodes everywhere; no `dangerouslySetInnerHTML` for imported content; export serializers escape `< > & " '`; the export preview is rasterized through an `<img>` instead of being injected |
 | Memory exhaustion | lazy extraction, capped base64 embedding, 50 rendered results per page, 96 reader records, cancellable counting, revocation on clear |
 | Accidental transmission | Production browser tests exercise offline import, reading, search, redaction and CSV download, plus the TXT companion flow. |
-| Secret leakage | no API keys, no `.env` values, nothing to leak — `docs/deployment.md` includes a scan step |
+| Secret leakage | no application credentials are required - `docs/DEPLOYMENT.md` includes a scan step |
 
 A frontend-only app cannot defend against a compromised browser, a malicious
 extension or a compromised device. The privacy policy says so plainly instead
 of implying protection it cannot provide.
+
+## Chat page pipeline
+
+`ExportScreen` creates the options and `prepare.ts` derives the scoped document. When redaction changes identifiers, the outgoing identity is remapped with the same participant map. The layout cache belongs to the current inputs. A change to selection, theme or media clears the previous layout.
+
+`svg.ts` measures Unicode text with Canvas, wraps long tokens, groups adjacent senders and starts a fresh page when a block would cross the footer. It escapes all imported text. The page model carries its logical size and a stable page index. `snapshotMedia.ts` reads eligible local media only for an enabled chat preview, uses a temporary object URL, releases it on completion and falls back to the reference on a decoding failure.
+
+`raster.ts` preserves the logical SVG viewBox while rasterizing to scaled dimensions. PNG and JPEG share one bounded canvas path. The PDF image object describes the actual JPEG width and height. The page box uses the logical dimensions converted from CSS pixels to points. `output.ts` checks the generated payload and creates a report. Print uses separate React text nodes to keep text selectable.

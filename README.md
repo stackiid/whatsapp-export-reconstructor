@@ -1,224 +1,323 @@
 # WhatsApp Export Reconstructor
 
-A mobile-first, privacy-first, **frontend-only** reader that reconstructs a WhatsApp chat export (`.zip` or `.txt`) into a navigable conversation: text and multiline messages, system and group events, and media matched to the message that references it.
+Open an exported WhatsApp ZIP or TXT in your browser, read the conversation in source order, find a message or attachment and save a selected copy. A chat can stay in the current tab for the whole session. You can also save one source in this browser for later.
 
-Everything happens in the browser tab. There is no backend, no upload endpoint, no account, no AI/LLM, no external API and no tracking. Conversation statistics run locally.
+[Project site](https://stackiid.github.io/whatsapp-export-reconstructor/) · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [Report an issue](https://github.com/stackiid/whatsapp-export-reconstructor/issues) · [Changes in 10.5.0](CHANGELOG.md)
 
-> Independent open-source tool. Not affiliated with, sponsored by, or endorsed by WhatsApp or Meta.
+This independent, open-source reader has no affiliation with or endorsement from WhatsApp or Meta. It works with exported files. It cannot access your account, open encrypted backups, recover absent history, send messages or restore a conversation into WhatsApp.
 
-**Version 10.4.0** · [Source](https://github.com/stackiid/whatsapp-export-reconstructor) · [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues)
+> **Before using a private archive**
+>
+> Use a browser profile you trust. Opening the site contacts the host. The reader processes selected files locally, without a chat upload service, analytics SDK or sign-in. Opening an external link can contact another service. Saved browser data and downloads have separate lifetimes. Read the [privacy guide](PRIVACY.md) before sharing a device or a result.
 
-The planned [GitHub Pages address](https://stackiid.github.io/whatsapp-export-reconstructor/) requires a separate publication decision. To use this version now, see [Quick start](#quick-start). The full release ZIP includes the [verification report](docs/reports/phase-10.3-experience.md) and [visual comparison](docs/reports/phase-10.3-comparison.html).
+## Contents
 
-Use only invented examples in public issues. Never share a chat, private media, identifying filenames, real screenshots or browser traces. See [Contributing](CONTRIBUTING.md) and [Reporting sensitive issues](SECURITY.md).
+- [First conversation](#first-conversation)
+- [Chat screenshots](#chat-screenshots)
+- [Choosing an export](#choosing-an-export)
+- [How it works](#how-it-works)
+- [Local development](#local-development)
+- [Project structure](#project-structure)
+- [Verification](#verification)
+- [Publishing](#publishing)
+- [Compatibility and limits](#compatibility-and-limits)
+- [Troubleshooting](#troubleshooting)
+- [Documentation](#documentation)
+- [Contributing and licensing](#contributing-and-licensing)
 
----
+## First conversation
 
-## What it does
+1. In WhatsApp, use the conversation's **Export chat** action. Include media if you want to view attachments. The site's **How to export** guide covers the available source formats.
+2. Select **Import WhatsApp Chat** or drop the ZIP or TXT onto the page. A single recognized chat can open directly. For multiple conversations, find the title in **Chats** and open it.
+3. Check the first and last records. In **Review transcript**, compare ambiguous dates with known events. Confirm the origin only when you know it. Check **This export contains only part of the history** for a known gap or limited range. Apply changes to that transcript.
+4. Use **Which participant are you?** to search for a name or digits from a phone number. Choose **This is me** to align your messages on the right. Leaving identity unset keeps sender labels available.
+5. Try **Search** with a quoted phrase, a participant, an attachment name or a date range. Use **Jump** to reach a day or source record. **Message actions** provides the original lines and bookmarks. Find bookmarks in **Saved**.
+6. Check any missing or ambiguous attachments. Choose a matching local file if one is available. Review the conversation and sharing options before exporting.
+7. When finished, clear the session. Remove any saved source separately if you no longer need it. Files in Downloads remain on disk.
 
-| Area | Behavior |
-| --- | --- |
-| Import | Open or drop one or more ZIPs and TXTs, including renamed transcripts with recognizable WhatsApp headers. Nested ZIPs are supported. |
-| Inspection | Real inventory: entry count, sizes, nesting depth, signatures, duplicate names, safety flags |
-| Detection | Clock, calendar order, encoding, media and format evidence. Export origin stays unknown until you identify Android, iPhone or Web. |
-| Overrides | Apply export origin, date order and partial-history status to one source entry. Uncertain dates stay out of date filters and totals. |
-| Reconstruction | Multiline bodies, sender names, system events, group events with actors, attachment references |
-| Media | Photos, GIFs, stickers, voice notes, audio, video and documents. Automatic matching uses a path or a unique filename within the source. |
-| Missing media | Omitted, missing and ambiguous items have separate states. A file can remain linked even when its preview is unsupported. |
-| Workspace | One view on phones. Wider windows show the list and navigation rail in Chat only. Search, Media and Export have their own pages. |
-| Reader | Jump by record number, date or mark. A sliding window of up to 96 messages keeps the top message in place as images load. |
-| Search | Search one or all open chats. Combine quoted phrases with sender, date, type, attachment filename and media status. Cancel counting, browse 50 results per page and return to the same match. |
-| Views | Automatic, Android, iPhone and Modern reading styles. System, Light and Dark themes are independent of the export format. |
-| Gallery | Find links and documents in context without web previews. Compare candidates, link or undo a file, inspect unused files, download originals or save a counts-only summary. |
-| Export | Review every selected record, then save TXT, JSON, CSV, HTML, SVG, PNG, Image PDF, ZIP or a documentation bundle. Print a text transcript through the browser. |
-| Redaction | Share a redacted copy starts with media off. Preview names, phones, emails, phrases, file names, records, dates and attachments. Detected protected values block downloads. |
-| Analytics | Open the first record of a day. Check the imported period, partial histories and uncertain dates. Every chart has a table alternative. |
-| Multi-archive | Mixed ZIP and TXT batches, SHA-256 duplicate detection up to 64 MiB when available, health reports, cancellation and retry |
-| Storage | Memory by default. Save one original source after confirmation. Opening a different chat leaves that copy unchanged. |
-| Limits | 2 GiB default ZIP size, 64 MiB per-entry uncompressed size, 4 GiB total uncompressed size, 32 MiB text file size |
+### Try an invented transcript
 
-## Moving between conversations
+Save this UTF-8 text as `WhatsApp Chat with Riverside.txt`. The second message spans two lines. The final reference intentionally has no image file.
 
-Open multiple files and pick a chat. On a wide screen the list stays on the left. **Groups** uses the conversation type, **Marked** includes chats with a pin, bookmark or favorite, and **With media** includes chats with linked files. The list search matches titles, participants and source filenames. Use the conversation search for message content.
-
-Message excerpts start hidden. **Show previews** displays an excerpt of each final record. **Hide previews** removes these excerpts from the list. Chat names, filenames and the active conversation remain visible. Return to the import screen before sharing a screen that needs to hide the chat itself.
-
-| In the reader | Shortcut |
-| --- | --- |
-| Find a chat | Ctrl or Command + K |
-| Search messages | Ctrl or Command + Shift + F |
-| Switch between filtered chats | Alt + Up or Down |
-| Next or previous match | F3 or Shift + F3 |
-| Close a sheet or return from a panel | Esc |
-| Show keyboard shortcuts outside a text field | ? |
-
-The reader menu offers the keyboard guide. Browser Back closes the top sheet first. In-memory history remembers the active chat within the tab. Reloading returns to the import page for a transient chat. If you enabled saving, use the explicit restore control there.
-
-## What it cannot do
-
-- Recover deleted messages, reactions, read receipts, delivery states or original WhatsApp message ids — exports do not contain them.
-- Open backups (`.db`, `.crypt14`) or single-message shares.
-- Guarantee codec playback: AMR, HEIC and some MP4 profiles have no browser-native decoder. Files remain downloadable, unmodified.
-- Certify anything. Hashes identify bytes; they do not show who made a file or that its content is genuine, and nothing here is a statement about legal or institutional acceptability.
-- Guarantee that redaction found everything. It removes what you select and what its patterns find; nicknames, misspellings, text in images and media content are not covered.
-- Process exports from any messaging service other than WhatsApp. This application intentionally supports WhatsApp exports only.
-- Resolve an ambiguous date convention on its own. If no sampled date has a component above 12, day and month are indistinguishable, so the app flags it and asks.
-
----
-
-## Quick start
-
-```bash
-npm ci
-npm run dev          # local development server
-npm run build        # production build including dist/index.html
-npm run preview      # serve the production build
+```text
+16/04/2026, 18:32 - Rosa: Did you make it to the lake?
+16/04/2026, 18:33 - Maya: Just in time for sunset.
+The last train leaves at eight.
+16/04/2026, 18:34 - Maya: IMG-20260416-WA0001.jpg (file attached)
 ```
 
-The tested toolchain is Node 22.24.0 and npm 10.9.11. With nvm, run `nvm install` and `nvm use` in this folder first. Use a local HTTP preview to test the static app. The production site needs no application server.
+Search for `"last train"`. Inspect the source lines, choose Maya as your side of the conversation and preview a phone screenshot. The missing image should stay identifiable. A reader cannot infer its contents from the filename.
+
+## Chat screenshots
+
+Choose **Export** in an open chat. Select **Phone screenshot** or **Web screenshot**. Both shortcuts set PNG, the chat appearance, the current app theme and 3× output. Recheck the selection, participant alignment and media controls. Use **Preview layout** to examine each page. **Generate PNG** saves a single image or a ZIP of numbered images and a manifest.
+
+| Canvas | Logical layout | 3× download | 4× download |
+| --- | ---: | ---: | ---: |
+| Phone | 390 × 844 | 1170 × 2532 | 1560 × 3376 |
+| Web | 960 × 720 | 2880 × 2160 | 3840 × 2880 |
+| A4 | 794 × 1123 | 2382 × 3369 | 3176 × 4492 |
+| US Letter | 816 × 1056 | 2448 × 3168 | 3264 × 4224 |
+| Wide | 1000 × 1400 | 3000 × 4200 | 4000 × 5600 |
+
+**Page size** changes how much text fits. **Output scale** changes the pixel density of that layout. Raising the scale sharpens the type and drawn shapes. Original image detail still depends on the supplied files. Large pages require more memory.
+
+The renderer builds pages from the reviewed records. It can include messages outside the visible reader window while keeping toolbars, unrelated chats and browser chrome out of the image. The date chips, sender grouping, compact timestamps, wallpaper, proportionally fitted photos and stickers use the chat appearance. **Modern** provides a report layout with more source context.
+
+With **Include media** enabled, you can also enable **Video frames and voice waveforms** for chat pages. A supported clip can contribute a still, and a short decodable audio file can contribute its measured waveform. Unsupported items fall back to references. These static previews may disclose information. Inspect each page before sharing.
+
+The footer identifies a reconstruction. Missing messages, read receipts, delivery state and a participant's identity cannot be established from appearance. Keep the original file for comparison.
+
+## Choosing an export
+
+Narrow the selection by the available date, month, participant, search or record controls. **Review** shows the count, attachment policy and omissions. **Preview selected records** allows inspection independently of visual pagination.
+
+| Goal | Format | What you receive |
+| --- | --- | --- |
+| Read or quote the words | TXT | Raw clock text, day separators, file markers, original order and multiline content |
+| Analyse rows | CSV | UTF-8 with BOM, CRLF, quoted multiline cells and protection for formula-like values |
+| Process records programmatically | JSON | Schema 3, local IDs, source positions, date confidence, diagnostics and attachment metadata |
+| Read offline with media | HTML | Escaped standalone document, inline styles, permitted small embedded files and native playback |
+| Enlarge text and drawings | SVG | Scalable text and shapes with raster images, split into pages where needed |
+| Share an image | PNG | Lossless page images at 1× through 4× |
+| Keep a fixed layout | Image PDF | Paginated JPEG images at the chosen scale. Text is rasterized |
+| Select text in a PDF | Print / Save as PDF | Browser print dialog with text and attachment references. Check font coverage and pagination |
+| Keep original attachments | ZIP | Transcripts, selected original files and a manifest. Multi-chat ZIP uses separate TXT and JSON folders without media |
+| Inspect processing | Documentation bundle | Transcripts, processing details, file checksums and eligible originals according to the review |
+
+**Share a redacted copy** applies protective defaults. Inspect the proposed changes, title, header and filenames. Exclude any file that could identify someone. Automatic checks have limits, particularly with images, voices and metadata. A checksum identifies bytes and cannot establish authorship. See [export rules](docs/EXPORT_FORMATS.md) and [field definitions](docs/EXPORT_SCHEMA.md).
+
+## How it works
+
+### 1. Source intake
+
+```mermaid
+flowchart LR
+  A[Choose files] --> B{Source type}
+  B -->|TXT| C[Read transcript]
+  B -->|ZIP| D[Check archive limits]
+  D --> E[Inventory entries]
+  E --> C
+  D -->|Rejected| F[Explain and retry]
+```
+
+Each source has its own inventory and health information. The reader can keep successful sources when a different input fails. It uses bounded reads for large ZIPs and reads eligible attachment data on demand.
+
+### 2. Reconstruction and corrections
+
+```mermaid
+flowchart LR
+  A[Decode text] --> B[Find message boundaries]
+  B --> C[Group continuation lines]
+  C --> D[Resolve senders and dates]
+  D --> E[Build ordered records]
+  E --> F{Review needed}
+  F -->|Apply correction| D
+  F -->|Ready| G[Open chat]
+```
+
+The parser retains source positions. Dates are wall-clock values. Unknown dates and ambiguous date conventions require care. A reparse operates on the selected transcript and keeps the source available.
+
+### 3. Attachment matching
+
+```mermaid
+flowchart LR
+  A[Reference] --> B[Search source inventory]
+  B --> C{Unique match}
+  C -->|Yes| D[Check preview type]
+  C -->|No| E[Show missing or ambiguous state]
+  E --> F[Choose a file]
+  F --> D
+  D --> G[Preview or show reference]
+```
+
+A successful match and browser playback are separate results. A codec failure does not imply that the original is missing. Attachment overrides can be reviewed and undone.
+
+### 4. Navigation
+
+```mermaid
+flowchart LR
+  A[Ordered records] --> B[Search index]
+  B --> C[Combine filters]
+  C --> D[Result list]
+  D --> E[Jump to record]
+  A --> F[Calendar and bookmarks]
+  F --> E
+  E --> G[Inspect original lines]
+```
+
+The reader renders a window of the conversation. Search results, dates and bookmarks point back to records. Analytics summarizes imported records only. A partial export cannot establish a person's total activity.
+
+### 5. Preparing a copy
+
+```mermaid
+flowchart LR
+  A[Select records] --> B[Apply sharing rules]
+  B --> C[Review changes]
+  C --> D{Protected value found}
+  D -->|Yes| E[Block and revise]
+  E --> B
+  D -->|No| F[Prepare output]
+  F --> G[Check the generated file]
+```
+
+The sharing pipeline works on a derived document. The original remains available. Review the final file yourself, including metadata and visible pixels.
+
+### 6. Visual output
+
+```mermaid
+flowchart LR
+  A[Prepared chat] --> B[Measure text and media]
+  B --> C[Paginate bubbles]
+  C --> D[SVG layout]
+  D --> E[Preview or save SVG]
+  D --> F[Rasterize at selected scale]
+  F --> G[PNG pages]
+  F --> H[Image PDF]
+```
+
+A shared page model keeps the preview and download aligned. Higher-resolution PDF pages use their actual image dimensions while the physical paper size stays fixed. Browser print follows a separate text layout.
+
+### 7. Session and storage
+
+```mermaid
+flowchart LR
+  A[Open source] --> B[Current tab]
+  B --> C{Save explicitly}
+  C -->|Yes| D[One saved source in IndexedDB]
+  D --> E[Reopen after reload]
+  E --> B
+  C -->|No| F[Clear session]
+  D --> G[Remove saved copy]
+```
+
+Saving a TXT retains its transcript. Separately chosen companion files must be selected again. Confirm replacement before switching the saved source. IndexedDB is local browser storage and anyone with access to that profile may be able to open it.
+
+## Local development
+
+Use Node.js **22.24.0** from [the pinned version](.nvmrc) and npm **10.9.11**. The lockfile fixes the dependency tree. If using the source ZIP, extract it and start with `npm ci` in the directory containing `package.json`.
+
+```sh
+git clone https://github.com/stackiid/whatsapp-export-reconstructor.git
+cd whatsapp-export-reconstructor
+npm ci
+npm run dev
+```
+
+Open the address printed by Vite. A repository checkout follows the selected Git branch. For the precise packaged version, use the matching release source. There is no application server, database provisioner or secret to configure.
+
+### Stack
+
+| Area | Implementation |
+| --- | --- |
+| Interface | React and React DOM 19.2.6, TypeScript 5.9.3, Zustand 5.1.0 |
+| Styling | Tailwind CSS 4.1.17, local CSS, clsx and tailwind-merge |
+| Files | JSZip 3.10.2, File and Blob APIs, browser decompression, Web Crypto and @noble/hashes 1.8.0 |
+| Rendering | SVG, Canvas 2D, HTML media elements, Web Audio and browser printing |
+| Assets | Figtree Variable, Noto Naskh Arabic and Font Awesome Free Solid 6.7.2 |
+| Tooling | Vite 7.3.8, vite-plugin-singlefile, Vitest, Playwright, Oxlint and Sharp |
+
+### Build settings
+
+The development defaults work without environment variables. The build reads process variables. [The environment example](.env.example) describes local use. Keep credentials and user content out of the build.
+
+| Setting | Purpose |
+| --- | --- |
+| `VITE_BASE_PATH` | Base path, default `/`. A project site uses a path with leading and trailing slashes |
+| `SITE_URL` | HTTPS site address for public metadata and crawler files |
+| `PROJECT_REPOSITORY` | GitHub owner and repository for public links |
+| `VITE_TEST_BASE_PATH` | Optional local override for the Playwright subpath suite |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` | Optional path to an existing Chromium executable for browser tests |
+| `BENCH_OUT` | Optional output path when measuring performance |
+
+## Project structure
+
+| Path | Responsibility |
+| --- | --- |
+| [src/App.tsx](src/App.tsx) and [src/store.ts](src/store.ts) | Hash routes, session state, import lifecycle and screen transitions |
+| [src/components](src/components) and [src/screens](src/screens) | Reusable controls, reader, review, gallery, analytics and export workflow |
+| [src/core](src/core) | Source limits, decoding, parsing, normalization, matching, search, calendar, analytics and storage |
+| [src/core/export](src/core/export) | Selection, serializers, print data, page layout, encoding and file reports |
+| [src/core/redaction](src/core/redaction) and [src/core/evidence](src/core/evidence) | Derived copies, protected-value checks and documentation bundles |
+| [public](public) | Local icons, manifest, legal notices, social cards and route fallback assets |
+| [scripts](scripts) | Distribution checks, site metadata, asset tools and performance probes |
+| [tests](tests) | Synthetic fixtures, unit, integration, performance and browser tests |
+| [.github/workflows](.github/workflows) | Validation and approved publication |
 
 ## Verification
 
-```bash
+```sh
 npm run check
 npx playwright install --with-deps chromium firefox webkit
 npm run test:e2e -- --workers=2
 npm run test:e2e:subpath -- --workers=2
-npm run build:pages
-npm run verify:pages
-npm run test:bench
 ```
 
-The default build is a local preview. The Pages build reads the public repository and HTTPS address from `release.json` and verifies the distribution. The subpath tests use the same address and path. See [Testing](docs/testing.md) and [Deployment](docs/deployment.md) in the full repository.
+The first command runs type checking, lint, the regular Vitest suite, third-party notice checks, a production build and distribution inspection. The root browser suite runs desktop Chromium, Firefox and WebKit plus mobile Chromium and WebKit profiles. The project-path suite uses Chromium. Tests generate fictional data. Mobile emulation cannot validate physical phones.
 
-## Using it
+| Task | Command |
+| --- | --- |
+| Type checking and lint | `npm run typecheck` and `npm run lint` |
+| Unit and integration tests | `npm test` |
+| Optional large synthetic cases | `npm run test:bench` |
+| Production preview | `npm run build` then `npm run preview` |
+| Inspect local distribution | `npm run verify:dist -- dist` |
+| Regenerate and check attribution | `npm run notices` then `npm run verify:notices` |
+| Regenerate brand or social assets | `npm run brand` or `npm run social` |
+| Public build and recheck | `npm run build:pages` then `npm run verify:pages` |
 
-1. Choose **How to export** on the home page. Select Android, iPhone or Web and follow the three steps. Use a mobile export if you need attachments. A database backup cannot be opened as a chat.
-2. Choose **Import WhatsApp Chat** or drop ZIP or TXT files onto the landing page. A renamed TXT needs recognizable timestamp headers. Use **Choose companion files** in the reader to select photos, voice notes and documents together for one transcript. New selections replace its companion set.
-   A single chat opens directly. For multiple chats, search by title, participant or file. **Show previews** displays the last record of each chat. **Hide previews** removes the snippets. Each new visit starts with previews hidden. **Sort and filter** also offers file details and grouping by archive.
-3. **Cancel this file** stops just the current input in a batch. Use **Retry** on that row or **Try again** on a single failure. Successful chats stay open.
-4. Read in source order. Open **Message actions → Original text** to inspect the lines behind a message. **Review transcript** or **Detection & inventory** opens date comparisons and unparsed blocks. Choose a date convention only if known. Mark partial exports and choose **Apply to this transcript**. Use **Settings → Open another ZIP or TXT** to add another source.
-5. In **Media → Review**, compare the paths and thumbnails of files with the same name. You can also open **Compare files** from a message. **Choose from device** links a separately saved file. **Your links → Undo link** restores automatic matching. These choices stay in the tab until removal, a reload or replacement of the companion files.
-6. **Media → Counts → Download counts only** saves anonymous totals for the current archive. The full health report includes filenames, paths and conversation titles. Check it before sharing.
-7. **Save on this device** stores one source in this browser. A ZIP includes its media. A saved TXT reopens by itself, so select its files again after reload. **Replace saved copy** asks for confirmation. **Open saved copy** restores it.
-8. **Remove** closes a source and removes its saved copy if it owns the slot. **Delete saved copy** leaves the open conversation in memory. **Settings → Clear all data** closes all chats and deletes local app data. Original files and previous downloads remain untouched.
+## Publishing
 
-Choose **Storage** from the home menu, or **Settings → View storage**, to inspect the saved file, open sources and search history. The source size is exact. The browser’s usage estimate covers the entire origin and can include other sites under the same GitHub Pages account. The app does not encrypt stored copies.
+[Release settings](release.json) target the project path `/whatsapp-export-reconstructor/`. After the project-path tests, run `npm run build:pages` and compare `dist/` with `dist-subpath/`. Only the verified contents of `dist/` belong on the static host. Serve them over HTTP or HTTPS. The source ZIP includes development files that should stay out of the public build.
 
-The full release ZIP includes the source, documentation, tests and workflows. The public build includes the reader and attribution files.
+[Validation](.github/workflows/validate.yml) checks the application and browser profiles. [Publication](.github/workflows/deploy.yml) requires a manual confirmation and the approved full commit SHA on main. The public build supplies canonical and social metadata, a manifest, a sitemap and a 404 page. The local build discourages indexing. Hash routes keep the reader under a project path and private conversations have no public page URLs.
 
-### Large ZIP archives
+See the [deployment guide](docs/DEPLOYMENT.md) for Pages permissions, post-release checks and recovery. A successful local build alone cannot confirm which version the live site serves.
 
-The initial ZIP limit is 2,147,483,648 bytes. Files above 64 MiB stay file-backed while the reader inspects their directory and entry headers. It reads transcripts and requested media as needed. Use standard single-disk ZIP32 archives with stored or DEFLATE entries. Large compressed ZIPs require browser support for raw DEFLATE streams. The directory can be up to 32 MiB. Password-protected and multi-volume files are unsupported.
+## Compatibility and limits
 
-The per-file, transcript, count and expansion limits still apply. A large ZIP can include media that exceeds the per-file limit. Check the import review for skipped items. Large exports, optional storage and previews also depend on available memory and browser quota.
+| Resource | Default |
+| --- | --- |
+| ZIP input | 2 GiB, or 2,147,483,648 bytes |
+| Entries and nesting | 20,000 entries and depth 3 |
+| Expanded content | 64 MiB per entry and 4 GiB total, with a separate nested archive budget |
+| Conversation text | 32 MiB |
+| Whole-file duplicate detection | Up to 64 MiB when Web Crypto is available |
+| HTML and page images | Up to 12 MiB per embedded source file |
+| PNG and Image PDF | Up to 30,000 selected records, subject to device memory |
 
-### Reading on a phone
+Large ZIPs use sliced ZIP32 access. Browser support for raw decompression, video codecs, storage quota, font fallback, Canvas limits and available memory varies. The initial ZIP limit does not guarantee that every file inside can be processed. See [compatibility](docs/COMPATIBILITY.md).
 
-1. Open a chat at its newest record. Choose **Which participant are you?** or tap the title. Search for your name, local label or phone digits, then choose **This is me**. If only a name appears in the export, search by name. Dismiss the prompt to keep everything on the left.
-2. Choose **Conversation options** in the top bar to change the style, theme or **View original text**. Automatic uses the device reading the file. These choices stay in this session. A style change never changes the export’s origin, date order or message text.
-3. Use **Jump → First message** for the beginning. Scroll up to reveal the round double arrow at the lower right. Click it to jump to the last message. The reader remembers where you left off when you open search or the gallery. On returning to a chat, **Resume reading** takes you to the remembered record when one is available.
-4. Press and hold a message or choose **Message actions → Select for export**. Add messages with their selection controls. Copy the selected text with or without its source sender and time, or choose **Export selected**. Review personal details before sharing.
-5. Choose **Message actions → Bookmark** and return using **Saved**. Expand **Original text** in the message actions to inspect the transcript lines. The reader also shows literal formatting markers on highlighted matches so the source offsets stay accurate.
-6. Tap a photo or sticker to see the whole image. Swipe between items or pinch to zoom. Tap the zoom percentage to reset. Use **Download original** for the unchanged file.
-7. For video, press the centre play button to watch in the chat. The upper left button opens the viewer and the upper right downloads the original. While watching inline, use the close button to return to the paused frame.
-8. Tap play on a voice message, drag the playhead to seek, or cycle through **1×**, **1.5×** and **2×**. The avatar opens the larger player. A seek bar replaces the waveform for long, silent or unsupported waveform sources. The browser determines which media formats can play. If a preview fails, choose **Download original**.
+The reader uses a single-pane layout on narrow screens, a chat list on wider screens, keyboard focus indicators, light and dark palettes and reduced-motion handling. Custom checkboxes and switches preserve control semantics. Use arrow keys to move within a segmented radio group and Space to toggle a checkbox. The [accessibility guide](docs/ACCESSIBILITY.md) covers manual checks.
 
-The bottom bar is read-only. You cannot send messages. Reading styles are separate from the two existing HTML export templates. Android, iPhone and Automatic default to the standard export template. Modern defaults to the Modern export template.
+## Troubleshooting
 
-### Finding a message
-
-- Choose **Jump** to enter a record number or pick a day. The calendar uses the source clock. Confirm ambiguous dates in **Review transcript** to include them.
-- Search for a phrase in quotes. Choose **Show surrounding messages** and use **Previous** or **Next** to move between matches. **Return to results** restores focus on the current match. The back arrow returns to where you were reading.
-- **Select page** and **Select all** replace prior selections in the search scope. Open the export screen from a result, choose other chats to include, then choose **All search results**. The ZIP keeps a separate folder for each chat.
-- Open the conversation details to change alignment or assign a local label. Labels appear alongside the original names. Labels, alignment, selection and redaction settings belong to the chat and last only for this session. Marks and reading position can be saved with the source.
-- **Media → Links** lists clickable addresses. Choose **View message** to jump to the conversation. Opening a link may contact a third party or launch another app. **Documents** locates files and references, including unresolved ones.
-
----
-
-## Saving and sharing
-
-1. Choose **Export** and set the range. **Marked** combines pins, bookmarks and favorites. **By month** saves one month at a time. Unconfirmed dates appear separately.
-2. Choose **Share a redacted copy** to start with HTML and original media switched off. Enter one custom phrase per line. Mark individual messages for removal in the reader. Check **Preview what changes** for each chat.
-3. Choose **Review** to check counts, missing attachments and all selected records. For page formats, **Preview layout** reaches the last page. A cancelled export leaves your source available.
-4. After generating a file, **Download file report** saves its checksum, size, history and omissions. Check the final file yourself. Photos, audio, metadata and context may identify people.
-5. For reliably selectable text, choose **HTML** or **TXT**. **Image PDF** contains page images. Browser printing can produce selectable text, but right-to-left extraction varies. See [export formats](docs/export-formats.md).
-
-## Project layout
-
-```
-src/
-  core/            domain layer, no React
-    archive.ts     safe ZIP inspection, limits, traversal/ratio guards, lazy header sniffing
-    signatures.ts  magic-byte file identification
-    decoding.ts    BOM/UTF-8/windows-1252/UTF-16 decoding with evidence
-    tokenizer.ts   message-boundary patterns + sender split
-    detection.ts   observed header shapes, clock and date evidence
-    calendar.ts    possible dates and wall-clock validation
-    review.ts      scoped reparse, saved settings and mark reconciliation
-    parser.ts      staged WhatsApp reconstruction, system events, attachments, diagnostics
-    whatsapp.ts    WhatsApp-only filename recognition and parsing entry point
-    associate.ts   source-scoped matching and archive counts
-    mediaLinks.ts  session links, undo and counts-only diagnostics
-    resources.ts   lazy Blob/object-URL registry with revocation
-    search.ts      index, phrase search, filters, day buckets
-    source.ts      size preflight, shared source bytes and companion inventory
-    importWork.ts  cooperative work slices and cancellation points
-    pipeline.ts    stage orchestration, measured progress, cancellation
-    storage.ts     optional IndexedDB persistence
-    export/        options, serializers (txt/json/html), svg layout, png/pdf/zip writers
-  components/      icons (inline SVG), UI primitives, message rendering, media viewer
-  screens/         landing, import flow, review, library, conversation, search, gallery, export, settings, legal
-  store.ts         session state (zustand)
-tests/
-  fixtures/        structural samples (labelled; not real user data)
-  unit/            core engine suite
-  e2e/             Playwright workflow spec
-docs/              architecture, parser spec, compatibility, export formats, deployment, testing, reports
-public/            robots.txt, manifest, 404, icons, social preview
-release.json       approved public addresses for the Pages build
-```
+| Symptom | Next step |
+| --- | --- |
+| No conversation found | Check for a WhatsApp TXT in the archive. Export a chat from the app if you selected a backup |
+| Dates appear reversed | Compare two identifiable days in **Review transcript**, choose the order and apply it to that transcript |
+| All bubbles are on the left | Pick your participant in the reader and reopen Export |
+| Attachment missing or ambiguous | Inspect the reference and candidate files. Supply a companion file or choose a match manually |
+| Video or audio will not play | Check the original in a trusted local player. The browser may lack the codec |
+| Download blocked by privacy check | Inspect the title, header, filenames and proposed replacements. Remove the exposed value and preview again |
+| Blank page or interrupted image export | Try 2× or a smaller range. Choose SVG for vector text or TXT for very large selections |
+| Saved TXT reopens without photos | Select the companion files again. Only the source transcript is saved |
+| Pages opens the wrong path | Recheck the base path, site URL, workflow SHA and the deployed artifact |
 
 ## Documentation
 
-- [Phase 10.4 media in chat](docs/reports/phase-10.4-media.md) and [screen comparison](docs/reports/phase-10.4-comparison.html)
-- [Phase 10.3 experience](docs/reports/phase-10.3-experience.md) and [screen comparison](docs/reports/phase-10.3-comparison.html)
-- [Phase 10.2 interface refinements](docs/reports/phase-10.2-controls.md) and [screen comparison](docs/reports/phase-10.2-comparison.html)
-- [Phase 10.1 reader updates](docs/reports/phase-10.1-reader.md) and [screen comparison](docs/reports/phase-10.1-comparison.html)
-- [Phase 10 release](docs/reports/phase-10-release.md) and [screen comparison](docs/reports/phase-10-comparison.html)
-- [Phase 9 workspace](docs/reports/phase-09-workspace.md) and [screen comparison](docs/reports/phase-09-comparison.html)
-- [Phase 8 phone reader](docs/reports/phase-08-reader.md) and [screen comparison](docs/reports/phase-08-comparison.html)
-- [Phase 7 mobile website and first import](docs/reports/phase-07-import.md) and [screen comparison](docs/reports/phase-07-comparison.html)
-- [Phase 6 exports and sharing](docs/reports/phase-06-export.md) and [screen comparison](docs/reports/phase-06-comparison.html)
-- [Phase 5 navigation, search and statistics](docs/reports/phase-05-navigation.md) and [screen comparison](docs/reports/phase-05-comparison.html)
-- [Phase 4 media matching and preview tests](docs/reports/phase-04-media.md)
-- [Phase 3 transcript verification](docs/reports/phase-03-transcript.md) and [private comparison guide](docs/private-comparison.md)
-- [Phase 2 import and storage report](docs/reports/phase-02-import.md)
-- [Phase 1 report and regression table](docs/reports/phase-01-baseline.md)
-- [November remediation handoff (historical)](docs/reports/remediation-2026-11-28.md)
+| Topic | Guides |
+| --- | --- |
+| Inputs | [WhatsApp formats](docs/WHATSAPP_FORMAT_SUPPORT.md), [parser specification](docs/PARSER_SPECIFICATION.md), [compatibility](docs/COMPATIBILITY.md) |
+| Application | [Architecture](docs/ARCHITECTURE.md), [interface design](docs/UI_DESIGN_SYSTEM.md), [accessibility](docs/ACCESSIBILITY.md) |
+| Exports | [Formats and sharing](docs/EXPORT_FORMATS.md), [schema](docs/EXPORT_SCHEMA.md) |
+| Quality | [Tests](docs/TESTING.md), [performance](docs/PERFORMANCE.md), [private comparison](docs/PRIVATE_COMPARISON.md), [security review](docs/SECURITY_REVIEW.md) |
+| Release | [Deployment](docs/DEPLOYMENT.md), [release checklist](docs/RELEASE_CHECKLIST.md) |
 
-- [Architecture](docs/architecture.md)
-- [Parser specification & compatibility matrix](docs/parser-specification.md)
-- [Archive inspection report](docs/reports/archive-inspection-report.md)
-- [Export formats](docs/export-formats.md)
-- [GitHub Pages deployment and rollback](docs/deployment.md)
-- [Testing](docs/testing.md)
-- [Capability and compatibility matrix](docs/compatibility.md)
-- [WhatsApp format support record](docs/whatsapp-format-support.md)
-- [Export schema reference](docs/export-schema.md)
-- [Security review](docs/reports/security-review.md), [accessibility review](docs/reports/accessibility.md), [performance measurements](docs/reports/performance.md)
-- [Release checklist](docs/release-checklist.md)
-- [Earlier phase report and known issues (historical)](docs/reports/phase-report.md)
-- Privacy policy and Terms are in the app under Settings.
+## Contributing and licensing
 
-## Privacy
+Report reproducible problems through [GitHub Issues](https://github.com/stackiid/whatsapp-export-reconstructor/issues) using invented examples. For sensitive reports, follow [SECURITY.md](SECURITY.md). Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md) before submitting changes.
 
-Chat content stays in tab memory by default. The production browser test turns the network off after loading the page, then imports, searches, examines analytics, previews redaction and downloads CSV. See the report for the exact scope. IndexedDB can store one selected source with its marks and positions. Optional search history covers all open chats, including chats kept in memory. It is off by default. The app does not encrypt browser storage. Anyone with access to the browser profile may read it, and the browser may clear it.
+Copyright © 2026 WhatsApp Export Reconstructor contributors. The project is open source under the [MIT License](LICENSE). Keep the copyright and permission notice in copies or substantial portions of the software. See the [third-party notices](public/THIRD_PARTY_NOTICES.txt) for dependencies, fonts and icons.
 
-## Bundled assets
-
-The app bundles Figtree Variable and Noto Naskh Arabic under SIL OFL 1.1. Download checksums use `@noble/hashes` under MIT. Font Awesome Free Solid by Fonticons, Inc. is an embedded webfont under SIL OFL 1.1. The independent two-bubble project mark is shared by the site, browser tab and app manifest. Run `npm run brand` to regenerate its PNGs. HTML and SVG exports and the fallback 404 page use system fonts. See [third-party notices](public/THIRD-PARTY-NOTICES.md) for the dependency inventory. After a dependency change, run `npm run notices`, review the result and run `npm run verify:notices`.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+**Copying or duplicating without permission is strictly prohibited.** The MIT license supplies permission for the project's code under its terms. Obtain separate permission for private conversations, media and other material outside that license.

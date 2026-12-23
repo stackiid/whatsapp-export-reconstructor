@@ -15,7 +15,7 @@ npm run verify:pages
 npm run test:bench
 ```
 
-`npm run check` runs strict type checking (app, tests and configs), lint, the ordinary Vitest suite, dependency notice verification, the production build and distribution inspection. The four opt-in performance cases run separately with `npm run test:bench`. On a POSIX shell, `BENCH_OUT=bench-results.json npm run test:bench` records a fresh run. Keep the checked-in [baseline](reports/phase-01-baseline.md) for comparison. The benchmarks generate up to 250,000 records and require substantial memory.
+`npm run check` runs strict type checking (app, tests and configs), lint, the ordinary Vitest suite, dependency notice verification, the production build and distribution inspection. The four opt-in performance cases run separately with `npm run test:bench`. On a POSIX shell, `BENCH_OUT=bench-results.json npm run test:bench` records a fresh run. Run the previous revision on the same device for comparison. The benchmarks generate up to 250,000 records and require substantial memory.
 
 ## Chat media checks
 
@@ -91,16 +91,7 @@ They are synthetic and contain no real person's data. The file header states
 this explicitly. Synthetic fixtures do not establish compatibility with every
 WhatsApp version, language or device release.
 
-When a real archive becomes available, derive fixtures from it by:
-
-1. copying one or two representative **lines** (not whole chats),
-2. replacing names with neutral ones and phone numbers with reserved ranges,
-3. keeping the structural characteristics intact (separator style, clock,
-   marker wording, invisible marks, multiline shape),
-4. storing them in `tests/fixtures/` and labelling them
-   `derived from real export, redacted`,
-5. never committing media bytes from a real conversation —
-   `tests/fixtures/private/` is git-ignored for that purpose.
+Keep real archives outside the project. To model a newly observed format, write fictional lines from scratch using the same separators, direction markers and clock convention. Include a counterexample that should stay inside the body. Generate attachment bytes locally or use the synthetic media fixtures. Do not commit actual lines with names changed.
 
 ## Browser checks
 
@@ -117,7 +108,7 @@ Playwright retains traces of failures locally. Use synthetic data only. Keep tra
 
 ## Accessibility
 
-Review the automated results for [the reader](reports/phase-09-accessibility.json) and [the release pages](reports/phase-10-accessibility.json). Check these behaviors manually as well.
+Follow the [accessibility walkthrough](ACCESSIBILITY.md) and check these properties.
 
 - semantic landmarks (`header`, `main`, `nav`, `aside`, `footer`), one `h1` per screen
 - `role="status"` live region announcing the current import stage
@@ -131,13 +122,13 @@ Review the automated results for [the reader](reports/phase-09-accessibility.jso
 
 Automated scans cover specific screens and viewports. Check actual zoom, contrast across themes and assistive technology on real devices before making accessibility claims.
 
-## Phase 4 attachment checks
+## attachment checks
 
 Run `npm test -- tests/unit/phase4-media.test.ts` for matching, source ownership, undo, export labels, schema migration, original bytes and preview lifetime. Run `npm run test:e2e -- attachments.spec.ts --workers=3` for candidate comparison, downloads, undo, repeated opens, a 320 px reader, voice playback teardown and the failed-video fallback.
 
 Keep the root preview directory stable during browser runs. A separate `npm run build` or `npm run check` can replace the files under a running preview. Run those checks first or use another extraction.
 
-## Phase 6 export checks
+## export checks
 
 Use only synthetic input. Run the focused tests from the project directory.
 
@@ -151,22 +142,22 @@ BENCH_OUT=/tmp/phase-06-node.json npm run test:bench
 
 The optional last argument to the browser measurement retains the PNG and Image PDF samples for local inspection. It starts a Vite preview on port 4219. A fresh Pixel 7 profile goes offline after loading. The script checks every downloaded TXT row and timestamp at three sizes, cancellation during HTML writing, all PNG page digests, an image PDF and the HTML boundary using four synthetic files. Timings include reading back the downloads. A heap snapshot excludes native buffers. Repeat on physical phones before setting practical device limits.
 
-The browser suite reopens ZIPs with CRC checks, compares included files to independent Node SHA-256 values, checks a protected title blocks a download and verifies a previously hidden last page against the generated SVG. For print, use English, Urdu, Arabic, combined emoji, multiline text and a note spanning several pages. Compare both the rendered page and extracted text, confirm record numbers and the final marker, and check the final print dialog settings. The browser owns the printed file. The tested limits are recorded in the [Phase 6 report](reports/phase-06-export.md).
+The browser suite reopens ZIPs with CRC checks, compares included files to independent Node SHA-256 values, checks a protected title blocks a download and verifies a previously hidden last page against the generated SVG. For print, use English, Urdu, Arabic, combined emoji, multiline text and a note spanning several pages. Compare both the rendered page and extracted text, confirm record numbers and the final marker, and check the final print dialog settings. The browser owns the printed file. See the [visual export limits](EXPORT_FORMATS.md#originals-and-limits).
 
-## Phase 7 first import
+## first import
 
 Run `npm run check`, the root and subpath browser suites, then measure a quiet production build.
 
 ```sh
-BENCH_OUT=docs/reports/phase-07-node.json npm run test:bench
-BENCH_OUT=docs/reports/phase-07-browser.json node scripts/measure-import.mjs
+BENCH_OUT=../phase-07-node.json npm run test:bench
+BENCH_OUT=../phase-07-browser.json node scripts/measure-import.mjs
 ```
 
 The mobile test uses 360 × 640 for the picker and 320 × 740 for reflow. It checks an offline file selection, a multi-chat list with private previews, the active transcript’s date choices, invalid or empty files, a TXT one byte above the limit, keyboard focus, 200% root text size and reduced motion. The storage test uses a temporary persistent WebKit profile to exercise IndexedDB file storage. The interface check confirms the source download is absent from Home, the mobile menu and About.
 
 The measurement script uses a 360 px Chromium viewport. It reports cold in-browser imports, the JS heap before, during and after clearing, and 20 stops during parsing. The first run uses a file selection and the others retry that same source. The script measures event-to-DOM and next animation frame separately. These timings exclude OS picker latency. Browser emulation cannot establish physical presentation, native file-picker behavior or assistive technology support. Repeat on mid-range hardware and test the actual export menus before release.
 
-## Phase 8 phone reader
+## phone reader
 
 Run the following from the project directory with the project’s Node version and Playwright browsers installed.
 
@@ -176,14 +167,14 @@ npm run test:e2e -- --workers=2 --grep 'phone styles|long press selects|photo sw
 npm run test:e2e:subpath -- --workers=2
 npm run build:pages
 npm run verify:pages -- --workers=2
-node scripts/measure-navigation.mjs docs/reports/phase-08-browser.json
+node scripts/measure-navigation.mjs ../phase-08-browser.json
 ```
 
 The phone tests use synthetic inputs and the production build. They check four widths, landscape, both themes, reduced motion, 200% root text, profile changes, the visible viewport above a simulated keyboard, clipboard contents, playback controls and synthetic pointer events. The browser measurement alternates between **Jump → First message** and **Latest**. Its timing includes opening the Jump sheet.
 
 For the next device pass, open the same permission-cleared test transcript in the native app and the reader. Record the app version, OS version, day, logical screen width, text size and theme. Choose the same participant and final visible record. Compare labels, tails, captions and timestamp wrapping. Repeat in landscape with the real keyboard and with larger text. Do not add private transcripts or identifying screenshots to this repository.
 
-## Phase 9 workspace
+## workspace
 
 Start with the phone layout. Open three synthetic chats with two and three participants, one ZIP with an image and one link. In a wide window, filter by speaker or filename and check the four category buttons. A reading position alone must leave Marked empty. Save a message, switch chats, resize and return. Compare the first visible record and its pixel offset. Check the selected records and the gallery tab. In search, open filters and use browser Back to close the sheet, then follow a hit and return to the results. Check Forward, reload and the explicit restore option.
 
@@ -206,23 +197,29 @@ The gallery benchmark builds 2,000 uniquely named copies of a small generated im
 
 Before public release, repeat the import-to-export journey with real touch input on Android Chrome and iPhone Safari. Repeat with TalkBack, VoiceOver and a desktop screen reader. Record the versions, device, theme and text size, focus order, chart table access, progress announcements and any missed content. Use only synthetic or permission-cleared test data. Compare zoom at 200% with a 320 px layout. Record browser zoom separately from enlarged root text. Run the full browser matrix on the actual release revision.
 
-## Phase 10 release verification
+## release verification
 
 - `tests/unit/release.test.ts` verifies HTTPS and repository matching, host and path rejection, separation of public metadata from generated transcripts, approval controls, and bounded checks for malformed MP4 boxes.
 - `tests/e2e/release.spec.ts` checks the rendered version, public support link, canonical URL, social image, privacy and terms, notice file bytes and nested 404 recovery. The missing-path test uses the built 404 page as a synthetic HTTP 404 response.
 - `tests/e2e/import-flow.spec.ts` returns to the reader with Back after offline import. The test waits for the chat route and rendered record count before one reload. The saved TXT must reopen without the loose JPEG.
 - `tests/e2e/export-review.spec.ts` checks the downloaded HTML for accidental release tags. `attachments.spec.ts` checks both failure modes for video preview and compares the original download.
-- `npm run build:pages` produces a strict public build. Compare it with `dist-subpath` following [Deployment](deployment.md). Keep root output stable until browser tests finish. Do not use a real conversation as a test fixture.
+- `npm run build:pages` produces a strict public build. Compare it with `dist-subpath` following [Deployment](DEPLOYMENT.md). Keep root output stable until browser tests finish. Do not use a real conversation as a test fixture.
 
-## Version 10.3
+## Links and transitions
 
 Run `npm test -- tests/unit/links.test.tsx` to check address boundaries and escaping. Run `npm run test:e2e:subpath -- experience.spec.ts` to exercise the interactive tour, FAQ, theme controls and the link click. The link test intercepts a fictional destination. It verifies no request before activation, one request on click and no opener or referrer at the destination.
 
 For manual checks, slow the initial page response. The mark and progress track should appear while the rest arrives. In a long conversation, interrupt the latest-message scroll with a wheel or touch gesture. Open and quickly close Search and return to the selected result. Check keyboard focus and the reading position. With reduced motion selected, repeat these actions without animated travel.
 
-## Version 10.1
+## Large input and participant controls
 
 - The reader-polish browser suite imports a long synthetic title with 78 senders. It checks name and date bounds, the active chat rail, Search, Settings, Home, accessible participant filtering, local labels and reduced screen heights.
 - The reader-polish unit suite covers a virtual ZIP at the exact 2 GiB boundary and one byte over it, plus stored and compressed member checks. The release report also describes a separate file-backed browser run using a sparse ZIP.
 - When checking the loader, delay delivery immediately before the module in the single-file build. The opening status must be visible before the module arrives and disappear at the first application render. Slow down the CPU, import a chat and return Home. The progress bar must clear when each route paints. Never add a fixed delay to the operation itself.
 - For manual participant checks, import a synthetic group, scroll to the last member, then type part of a formatted number. Confirm the top match is visible above a phone keyboard. Select the participant, close the sheet and check that the correct messages align to the right.
+
+## Screenshot and control regression
+
+Run `npm run test:e2e -- chat-screenshot.spec.ts --workers=2`. Repeat with `test:e2e:subpath`. The tests select the phone and web presets, examine escaped SVG output, reopen PNG bytes through Sharp and inspect JPEG dimensions and the PDF MediaBox. They also check that the optional decoder is off initially and that turning off media suppresses generated previews. A separate case operates the actual partial-history checkbox and date-order radios by keyboard.
+
+Check a tall image with a short caption and a single long multi-page message. Compare the preview with the first, middle and last pages. Verify that outgoing alignment survives a sharing copy and that non-Latin text and emoji remain legible with the fonts installed on the recipient device. Check label and stamp widths at 320 CSS pixels. Use [export rules](EXPORT_FORMATS.md) to distinguish an excluded file from a decoder fallback.

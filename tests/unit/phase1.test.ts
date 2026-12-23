@@ -279,7 +279,7 @@ describe("Archive Health Report", () => {
   it("produces safe download file names", () => {
     expect(healthReportFileName("../../etc/Chat: Bob?.zip", "json")).toBe("etc_Chat_Bob_-health-report.json");
     expect(healthReportFileName("", "txt")).toBe("archive-health-report.txt");
-    expect(healthReportFileName("WhatsApp Chat — Zoë.zip", "txt").endsWith("-health-report.txt")).toBe(true);
+    expect(healthReportFileName("WhatsApp Chat - Zoë.zip", "txt").endsWith("-health-report.txt")).toBe(true);
     expect(healthReportFileName("a/b\\c.zip", "txt").includes("/")).toBe(false);
   });
 });
