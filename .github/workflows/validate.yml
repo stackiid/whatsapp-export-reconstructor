@@ -1,0 +1,96 @@
+name: Validate project
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      package_pages:
+        description: Package the tested site for the manual Pages job
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  browsers:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { profile: mobile-chrome, engine: chromium }
+          - { profile: mobile-safari, engine: webkit }
+          - { profile: desktop-chrome, engine: chromium }
+          - { profile: desktop-firefox, engine: firefox }
+          - { profile: desktop-webkit, engine: webkit }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Test production at root
+        run: npm run test:e2e -- --workers=2 --project=${{ matrix.profile }}
+      - name: Preserve synthetic test failure context
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-${{ matrix.profile }}-${{ github.run_attempt }}
+          path: test-results/root/*/error-context.md
+          if-no-files-found: ignore
+          retention-days: 7
+
+  pages-check:
+    needs: browsers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Test production at the configured Pages path
+        run: npm run test:e2e:subpath -- --workers=2
+      - name: Verify the exact files for release
+        run: |
+          npm run build:pages
+          diff -qr dist-subpath dist
+      - name: Preserve synthetic test failure context
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure-pages-${{ github.run_attempt }}
+          path: test-results/subpath/*/error-context.md
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Package the tested site for the approved deployment
+        if: inputs.package_pages && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist/

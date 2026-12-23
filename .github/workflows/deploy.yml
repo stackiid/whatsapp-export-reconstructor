@@ -1,0 +1,75 @@
+name: Publish approved revision to GitHub Pages
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the approved version of main to the public site
+        type: boolean
+        required: true
+        default: false
+      approved_sha:
+        description: Full approved 40-character commit SHA on main
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  approval:
+    runs-on: ubuntu-latest
+    outputs:
+      site: ${{ steps.target.outputs.site }}
+    steps:
+      - name: Require the approved main revision
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          test "$PUBLISH" = true
+          test "$GITHUB_REF" = refs/heads/main
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: release.json
+          sparse-checkout-cone-mode: false
+      - id: target
+        name: Confirm the intended repository and URL
+        run: |
+          test "$(jq -er .repository release.json)" = "$GITHUB_REPOSITORY"
+          echo "site=$(jq -er .url release.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: approval
+    if: inputs.publish && github.ref == 'refs/heads/main' && inputs.approved_sha == github.sha
+    uses: ./.github/workflows/validate.yml
+    with:
+      package_pages: true
+
+  deploy:
+    needs: [approval, build]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Confirm Pages URL and check that main has not moved
+        env:
+          REPORTED_URL: ${{ steps.pages.outputs.base_url }}
+          APPROVED_URL: ${{ needs.approval.outputs.site }}
+        run: |
+          test "${REPORTED_URL%/}/" = "$APPROVED_URL"
+          head_sha=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          test "$head_sha" = "$GITHUB_SHA"
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
